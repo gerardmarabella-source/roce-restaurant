@@ -867,7 +867,7 @@
     var h = rows.map(function (o) {
       var rf = Number(o.refunded_cents || 0), open = o.total_cents - rf; if (o.payment_status === 'table') pend += o.total_cents; else tot += o.total_cents; ret += rf;
       var items = (o.app_order_items || []).map(function (l) { return l.qty + '× ' + esc(l.name) + (l.variant ? ' (' + esc(l.variant) + ')' : ''); }).join(', ');
-      var where = o.mode === 'mesa' ? 'Mesa ' + esc(o.table_name || '') : 'Recoger';
+      var where = o.mode === 'mesa' ? 'Mesa ' + esc(o.table_name || '') : 'Recoger ' + (o.pickup_at ? 'a las ' + hm(o.pickup_at) : 'cuanto antes');
       var st = o.payment_status === 'table' ? '<span class="ad-tag is-red" title="El cliente eligió pagar en mesa: cóbrale en el TPV al servirle">A cobrar en mesa</span>' : o.payment_status === 'refunded' ? '<span class="ad-tag is-red">Devuelto</span>' : rf > 0 ? '<span class="ad-tag">Devuelto ' + eur(rf) + '</span>' : '';
       var ag = !o.agora_status || (o.payment_status !== 'paid' && o.payment_status !== 'table' && o.payment_status !== 'refunded') ? '' :
         o.agora_status === 'sent' ? ' <span class="ad-tag is-green" title="El pedido ya está en Ágora">En Ágora</span>' :
@@ -883,14 +883,21 @@
       var btns = o.payment_status === 'paid' && open > 0
         ? '<div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin:0.3rem 0 0.9rem"><button type="button" class="ad-btn is-small is-ghost" data-apprefund="full" data-id="' + o.id + '" data-open="' + open + '" data-ref="' + esc(o.ref) + '">Devolver ' + eur(open) + '</button>' +
           '<button type="button" class="ad-btn is-small is-ghost" data-apprefund="part" data-id="' + o.id + '" data-open="' + open + '" data-ref="' + esc(o.ref) + '">Devolver una parte</button></div>' : '';
+      /* Para recoger: «Listo» avisa al cliente por email y en «Mis pedidos»; después, «Entregado». */
+      var pk = '';
+      if (o.mode === 'recoger' && o.payment_status === 'paid') {
+        if (o.status === 'ready') pk = '<div style="margin:0.3rem 0 0.4rem"><span class="ad-tag is-green">Listo · cliente avisado</span> <button type="button" class="ad-btn is-small is-ghost" data-appst="served" data-id="' + o.id + '" data-ref="' + esc(o.ref) + '">Entregado</button></div>';
+        else if (o.status === 'served') pk = '<div style="margin:0.3rem 0 0.4rem"><span class="ad-tag">Entregado</span></div>';
+        else if (o.status === 'paid' || o.status === 'preparing') pk = '<div style="margin:0.3rem 0 0.4rem"><button type="button" class="ad-btn is-small" data-appst="ready" data-id="' + o.id + '" data-ref="' + esc(o.ref) + '">Listo para recoger · avisar</button></div>';
+      }
       var when = showDate && o.paid_at ? new Intl.DateTimeFormat('es-ES', { timeZone: TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(o.paid_at)) + ' · ' : '';
-      return '<p><b>' + esc(o.ref) + '</b> · ' + when + where + ' · ' + esc(o.name || '') + ' · ' + eur(o.total_cents) + ' ' + st + ag + '<br><span class="ad-meta">' + items + '</span></p>' + agbtn + btns;
+      return '<p><b>' + esc(o.ref) + '</b> · ' + when + where + ' · ' + esc(o.name || '') + ' · ' + eur(o.total_cents) + ' ' + st + ag + '<br><span class="ad-meta">' + items + '</span></p>' + pk + agbtn + btns;
     }).join('');
     return h + '<p class="ad-meta"><b>Cobrado por la app ' + (label || 'hoy') + ': ' + eur(tot) + (ret ? ' · devuelto ' + eur(ret) : '') + '</b>' + (pend ? ' · <b>A cobrar en mesa (no incluido): ' + eur(pend) + '</b>' : '') + '</p>';
   }
   function loadAppDay() {
     var from = A.madridToISO(S.date + 'T05:00'), to = A.madridToISO(addDays(S.date, 1) + 'T05:00');
-    var base = 'app_orders?select=id,ref,mode,table_name,name,total_cents,status,payment_status,paid_at,app_order_items(name,qty,variant)&paid_at=gte.' + encodeURIComponent(from) + '&paid_at=lt.' + encodeURIComponent(to) + '&order=paid_at.desc';
+    var base = 'app_orders?select=id,ref,mode,table_name,pickup_at,name,total_cents,status,payment_status,paid_at,app_order_items(name,qty,variant)&paid_at=gte.' + encodeURIComponent(from) + '&paid_at=lt.' + encodeURIComponent(to) + '&order=paid_at.desc';
     // Con app_devoluciones.sql ejecutado también llega lo ya devuelto; sin él, la lista sale igual y los botones no funcionan todavía.
     return api(base.replace('select=id,', 'select=id,refunded_cents,agora_status,agora_error,agora_refund_status,agora_refund_note,')).catch(function () { return api(base.replace('select=id,', 'select=id,refunded_cents,')); }).catch(function () { return api(base); })
       .then(function (rows) { S.appDayRows = rows || []; S.appDayErr = ''; })
@@ -902,7 +909,7 @@
   function loadOrdersView() {
     var key = S.ordRange || 'today', n = ORD_RANGES[key][1], t0 = today();
     var from = A.madridToISO(addDays(t0, -n) + 'T05:00'), to = A.madridToISO(addDays(t0, key === 'yesterday' ? 0 : 1) + 'T05:00');
-    var base = 'app_orders?select=id,ref,mode,table_name,name,total_cents,status,payment_status,paid_at,app_order_items(name,qty,variant)&paid_at=gte.' + encodeURIComponent(from) + '&paid_at=lt.' + encodeURIComponent(to) + '&order=paid_at.desc';
+    var base = 'app_orders?select=id,ref,mode,table_name,pickup_at,name,total_cents,status,payment_status,paid_at,app_order_items(name,qty,variant)&paid_at=gte.' + encodeURIComponent(from) + '&paid_at=lt.' + encodeURIComponent(to) + '&order=paid_at.desc';
     return api(base.replace('select=id,', 'select=id,refunded_cents,agora_status,agora_error,agora_refund_status,agora_refund_note,')).catch(function () { return api(base.replace('select=id,', 'select=id,refunded_cents,')); }).catch(function () { return api(base); })
       .then(function (rows) { S.ordRows = rows || []; S.ordErr = ''; })
       .catch(function () { S.ordRows = []; S.ordErr = 'Los pedidos de la app se activan al ejecutar app_rocecover.sql.'; });
@@ -928,6 +935,14 @@
       api('rpc/app_agora_retry', { method: 'POST', body: { p_order: rb.dataset.agoraretry } })
         .then(function () { flash('Pedido ' + rb.dataset.ref + ' marcado para reenviar a Ágora. Entra en menos de un minuto.', 'ok'); S.appDayRows = null; return (S.view === 'orders' ? loadOrdersView() : loadDay()).then(function () { render(); }); })
         .catch(function (x) { rb.disabled = false; flash(/forbidden/.test(x && x.message) ? 'No tienes permiso para reenviar pedidos.' : 'No se ha podido reenviar: ' + (x && x.message || x), 'error'); });
+      return;
+    }
+    var st = e.target.closest && e.target.closest('[data-appst]');
+    if (st) {
+      st.disabled = true;
+      api('rpc/app_order_set_status', { method: 'POST', body: { p_id: st.dataset.id, p_status: st.dataset.appst } })
+        .then(function () { flash(st.dataset.appst === 'ready' ? 'Pedido ' + st.dataset.ref + ' listo: se avisa al cliente.' : 'Pedido ' + st.dataset.ref + ' entregado.', 'ok'); S.appDayRows = null; return (S.view === 'orders' ? loadOrdersView() : loadDay()).then(function () { render(); }); })
+        .catch(function (x) { st.disabled = false; flash(/forbidden/.test(x && x.message) ? 'No tienes permiso para cambiar pedidos.' : 'No se ha podido cambiar: ' + (x && x.message || x), 'error'); });
       return;
     }
     var b = e.target.closest && e.target.closest('[data-apprefund]'); if (!b) return;

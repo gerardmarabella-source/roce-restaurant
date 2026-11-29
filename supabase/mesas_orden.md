@@ -42,3 +42,4 @@ Todos se pueden ejecutar más de una vez. Si se vuelve a ejecutar `mesas.sql` o 
 38. `app_tostadas_1230.sql` — las tostadas de la app se piden hasta las 12:30 (antes 12:00)
 39. `app_brunch_1230.sql` — toda la comida de brunch de la app se pide hasta las 12:30
 40. `mesas_ampliar.sql` — ampliar reservas confirmadas: desde el enlace del cliente solo si la web tiene sitio, y aceptando la garantía nueva; las ampliaciones del equipo quedan pendientes hasta que el cliente acepta. Después, desplegar la función «booking-email»
+41. `app_recogida.sql` — hora de recogida de los pedidos para recoger; después, desplegar «agora-sync» y «booking-email»

@@ -512,34 +512,41 @@ async function notifyStaff(b: any): Promise<void> {
 const AT = {
   es: {
     locale: "es-ES", ref: "Pedido", where: "Dónde", total: "Total", mesa: (m: string) => `Mesa ${m}`, pick: "Recoger en el local",
+    pickAt: "Hora de recogida", asap: "Lo antes posible",
     okSubject: (r: string) => `Pedido confirmado · ROCE · ${r}`, okTitle: "¡Pedido confirmado!",
     okMesa: (m: string) => `Hemos recibido tu pedido y lo estamos preparando. Te lo llevamos a la mesa ${m}.`,
     okPick: "Hemos recibido tu pedido y lo estamos preparando. Cuando esté listo, pasa a recogerlo por el local con tu número de pedido.",
     help: "¿Algún problema con tu pedido? Escríbenos a reservas@roce.es o por WhatsApp al +34 614 07 31 63.",
     privacy: "BRUNCH DINNER ETC. SL (ROCE) trata tus datos para gestionar tu pedido. Más información y tus derechos en https://roce.es/privacidad.html o escribiendo a reservas@roce.es.",
+    readySubject: (r: string) => `Tu pedido está listo · ROCE · ${r}`, readyTitle: "¡Listo para recoger!", readyIntro: (r: string) => `Tu pedido ${r} ya está listo. Pasa a recogerlo por el local cuando quieras y di tu número de pedido.`,
     rfSubject: (r: string) => `Devolución de tu pedido · ROCE · ${r}`, rfTitle: "Devolución realizada",
     rfIntro: (m: string) => `Hemos devuelto ${m} de tu pedido a la tarjeta con la que pagaste. Según tu banco puede tardar unos días en verse reflejado.`, rfAmount: "Importe devuelto",
   },
   en: {
     locale: "en-GB", ref: "Order", where: "Where", total: "Total", mesa: (m: string) => `Table ${m}`, pick: "Pickup at the venue",
+    pickAt: "Pickup time", asap: "As soon as possible",
     okSubject: (r: string) => `Order confirmed · ROCE · ${r}`, okTitle: "Order confirmed!",
     okMesa: (m: string) => `We have received your order and we are preparing it. We will bring it to table ${m}.`,
     okPick: "We have received your order and we are preparing it. When it is ready, come and pick it up at the venue with your order number.",
     help: "Any problem with your order? Write to us at reservas@roce.es or on WhatsApp at +34 614 07 31 63.",
     privacy: "BRUNCH DINNER ETC. SL (ROCE) processes your data to manage your order. More information and your rights at https://roce.es/privacidad.html or by writing to reservas@roce.es.",
+    readySubject: (r: string) => `Your order is ready · ROCE · ${r}`, readyTitle: "Ready for pickup!", readyIntro: (r: string) => `Your order ${r} is ready. Come and pick it up whenever you like and give your order number.`,
     rfSubject: (r: string) => `Refund for your order · ROCE · ${r}`, rfTitle: "Refund issued",
     rfIntro: (m: string) => `We have refunded ${m} of your order to the card you paid with. Depending on your bank it can take a few days to show up.`, rfAmount: "Amount refunded",
   },
 };
-async function sendAppOrderEmail(kind: "ok" | "refund", o: any, refundedNow = 0): Promise<Response> {
+async function sendAppOrderEmail(kind: "ok" | "refund" | "ready", o: any, refundedNow = 0): Promise<Response> {
   if (!o.email) return new Response("no email");
   const l = o.lang === "en" ? "en" : "es";
   const t = AT[l];
   const money = (c: number) => (c / 100).toLocaleString(t.locale, { style: "currency", currency: "EUR", minimumFractionDigits: c % 100 ? 2 : 0 });
   let title = t.okTitle, intro: string = o.mode === "mesa" ? t.okMesa(String(o.table_name ?? "")) : t.okPick, subject = t.okSubject(o.ref);
   let rows: string[][] = [[t.ref, o.ref], [t.where, o.mode === "mesa" ? t.mesa(String(o.table_name ?? "")) : t.pick]];
+  if (o.mode !== "mesa" && kind === "ok") rows.push([t.pickAt, o.pickup_at ? new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(o.pickup_at)) : t.asap]);
   let extra = "";
-  if (kind === "ok") {
+  if (kind === "ready") {
+    title = t.readyTitle; intro = t.readyIntro(String(o.ref)); subject = t.readySubject(o.ref);
+  } else if (kind === "ok") {
     const { data: items } = await serviceClient().from("app_order_items").select("name, qty, variant, extras, unit_cents").eq("order_id", o.id).order("id");
     const lines = (items ?? []).map((it: any) => {
       const ex = Array.isArray(it.extras) && it.extras.length ? ` + ${it.extras.join(", ")}` : "";
@@ -569,6 +576,8 @@ async function handleAppOrder(p: any): Promise<Response> {
   const n = p.record, o = p.old_record ?? {};
   if (p.type !== "UPDATE") return new Response("ignored");
   if (n.payment_status === "paid" && o.payment_status !== "paid") return await sendAppOrderEmail("ok", n);
+  // El equipo marca «Listo para recoger» en RoceCover.
+  if (n.mode === "recoger" && n.status === "ready" && o.status !== "ready") return await sendAppOrderEmail("ready", n);
   const now = Number(n.refunded_cents ?? 0), before = Number(o.refunded_cents ?? 0);
   if (now > before) return await sendAppOrderEmail("refund", n, now - before);
   return new Response("ignored");
