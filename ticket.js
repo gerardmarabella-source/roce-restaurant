@@ -20,10 +20,10 @@
         { t: new Array(W + 1).join('-'), fast: 1 },
         { t: 'ALL DAY KITCHEN', top: 1, pre: 300 },
         { t: '' },
-        row(en ? 'Kitchen' : 'Cocina', 'healthy', 650, 200),
-        row(en ? 'Coffee' : 'Café', 'specialty', 650, 200),
-        row('Bakery', en ? 'not so healthy' : 'no tan healthy', 1100, 200),
-        row('', en ? 'but really tasty ;)' : 'pero muy rico ;)', 0, 1100),
+        row(en ? 'Kitchen' : 'Cocina', 'healthy', 550, 200),
+        row(en ? 'Coffee' : 'Café', 'specialty', 550, 200),
+        row('Bakery', en ? 'not so healthy' : 'no tan healthy', 700, 200),
+        row('', en ? 'but really tasty ;)' : 'pero muy rico ;)', 0, 450),
         { t: '' },
         { t: en ? 'Ground floor · No booking' : 'Planta baja · Sin reserva', pre: 250 },
         { t: 'Gran Vía Marqués del Túria, 16', pre: 120 }
@@ -36,7 +36,7 @@
       clearTimers(); body.innerHTML = ''; body.style.maxHeight = '';
       var area = document.createElement('div'); area.className = 'rt-print'; body.appendChild(area);
       var go = document.createElement('a'); go.className = 'rt-go'; go.href = 'https://app.roce.es/'; go.textContent = lang() === 'en' ? 'See menu ↗' : 'Ver carta ↗'; body.appendChild(go);   // visible desde el primer toque, al pie del papel
-      var L = lines(), K = 0.8, delay = 200, STEP = 32 * K;
+      var L = lines(), K = 0.68, delay = 200, STEP = 32 * K;
       L.forEach(function (ln) {
         var el = document.createElement(ln.href ? 'a' : 'span'); el.className = 'rt-l' + (ln.top ? ' rt-top' : '');
         if (ln.href) el.href = ln.href;
