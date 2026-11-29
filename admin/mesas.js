@@ -857,18 +857,28 @@
     if (S.appDayOpen && !S.appDayRows && !S.appDayLoading) { S.appDayLoading = true; setTimeout(function () { loadAppDay().then(function () { S.appDayLoading = false; }); }, 0); }
     var n = S.appDayRows ? S.appDayRows.length : null;
     return '<details class="mt-more" id="appDayBox"' + (S.appDayOpen ? ' open' : '') + '><summary>Pedidos de la app de hoy' + (n != null ? ' · ' + n : '') + ' (cobros y devoluciones)</summary>' +
-      '<div id="appDay">' + (S.appDayRows ? appDayHtml(S.appDayRows) : '<p class="ad-meta">Cargando…</p>') + '</div></details>';
+      '<div id="appDay">' + (S.appDayRows ? appDayHtml(S.appDayRows, '', false, A.madridToISO(S.date + 'T05:00')) : '<p class="ad-meta">Cargando…</p>') + '</div></details>';
   }
-  function appDayHtml(rows, label, showDate) {
+  /* Pedidos de un periodo: los cobrados en él y los programados para recoger en él (aunque se pagaran antes). */
+  function appRange(from, to) {
+    var q = function (c) { return 'and(' + c + '.gte."' + from + '",' + c + '.lt."' + to + '")'; };
+    return '&paid_at=not.is.null&or=' + encodeURIComponent('(' + q('paid_at') + ',' + q('pickup_at') + ')');
+  }
+  function dayShort(iso) { return new Intl.DateTimeFormat('es-ES', { timeZone: TZ, weekday: 'short', day: 'numeric' }).format(new Date(iso)); }
+  function appDayHtml(rows, label, showDate, from) {
     if (S.appDayErr) return '<p class="ad-meta">' + esc(S.appDayErr) + '</p>';
     if (!rows.length) return '<p class="ad-meta">Hoy no hay pedidos cobrados por la app.</p>';
     var tot = 0, ret = 0, pend = 0;
     var h = rows.map(function (o) {
-      var rf = Number(o.refunded_cents || 0), open = o.total_cents - rf; if (o.payment_status === 'table') pend += o.total_cents; else tot += o.total_cents; ret += rf;
+      var rf = Number(o.refunded_cents || 0), open = o.total_cents - rf;
+      if (!from || new Date(o.paid_at) >= new Date(from)) { if (o.payment_status === 'table') pend += o.total_cents; else tot += o.total_cents; ret += rf; }   /* lo cobrado en el periodo */
       var items = (o.app_order_items || []).map(function (l) { return l.qty + '× ' + esc(l.name) + (l.variant ? ' (' + esc(l.variant) + ')' : ''); }).join(', ');
-      var where = o.mode === 'mesa' ? 'Mesa ' + esc(o.table_name || '') : 'Recoger ' + (o.pickup_at ? 'a las ' + hm(o.pickup_at) : 'cuanto antes');
+      var otherDay = o.pickup_at && o.paid_at && dayShort(o.pickup_at) !== dayShort(o.paid_at);
+      var where = o.mode === 'mesa' ? 'Mesa ' + esc(o.table_name || '') : 'Recoger ' + (o.pickup_at ? (otherDay ? 'el ' + dayShort(o.pickup_at) + ' ' : '') + 'a las ' + hm(o.pickup_at) : 'cuanto antes');
+      var waiting = o.agora_status === 'pending' && o.pickup_at && new Date(o.pickup_at) - Date.now() > 30 * 60000;
       var st = o.payment_status === 'table' ? '<span class="ad-tag is-red" title="El cliente eligió pagar en mesa: cóbrale en el TPV al servirle">A cobrar en mesa</span>' : o.payment_status === 'refunded' ? '<span class="ad-tag is-red">Devuelto</span>' : rf > 0 ? '<span class="ad-tag">Devuelto ' + eur(rf) + '</span>' : '';
       var ag = !o.agora_status || (o.payment_status !== 'paid' && o.payment_status !== 'table' && o.payment_status !== 'refunded') ? '' :
+        waiting ? ' <span class="ad-tag" title="Entra en Ágora 30 minutos antes de la recogida">Programado · a Ágora a las ' + hm(new Date(new Date(o.pickup_at) - 30 * 60000)) + '</span>' :
         o.agora_status === 'sent' ? ' <span class="ad-tag is-green" title="El pedido ya está en Ágora">En Ágora</span>' :
         o.agora_status === 'error' ? ' <span class="ad-tag is-red" title="' + esc(o.agora_error || '') + '">Error al enviar a Ágora</span>' :
         o.agora_status === 'skipped' ? ' <span class="ad-tag" title="Pedido anterior a la conexión con Ágora">Sin enviar a Ágora</span>' :
@@ -896,19 +906,20 @@
   }
   function loadAppDay() {
     var from = A.madridToISO(S.date + 'T05:00'), to = A.madridToISO(addDays(S.date, 1) + 'T05:00');
-    var base = 'app_orders?select=id,ref,mode,table_name,pickup_at,name,total_cents,status,payment_status,paid_at,app_order_items(name,qty,variant)&paid_at=gte.' + encodeURIComponent(from) + '&paid_at=lt.' + encodeURIComponent(to) + '&order=paid_at.desc';
+    var base = 'app_orders?select=id,ref,mode,table_name,pickup_at,name,total_cents,status,payment_status,paid_at,app_order_items(name,qty,variant)' + appRange(from, to) + '&order=paid_at.desc';
     // Con app_devoluciones.sql ejecutado también llega lo ya devuelto; sin él, la lista sale igual y los botones no funcionan todavía.
     return api(base.replace('select=id,', 'select=id,refunded_cents,agora_status,agora_error,agora_refund_status,agora_refund_note,')).catch(function () { return api(base.replace('select=id,', 'select=id,refunded_cents,')); }).catch(function () { return api(base); })
       .then(function (rows) { S.appDayRows = rows || []; S.appDayErr = ''; })
       .catch(function () { S.appDayRows = []; S.appDayErr = 'Los pedidos de la app se activan al ejecutar app_rocecover.sql.'; })
-      .then(function () { var el = document.getElementById('appDay'); if (el) el.innerHTML = appDayHtml(S.appDayRows); var sm = document.querySelector('#appDayBox summary'); if (sm) sm.textContent = 'Pedidos de la app de hoy · ' + S.appDayRows.length + ' (cobros y devoluciones)'; });
+      .then(function () { var el = document.getElementById('appDay'); if (el) el.innerHTML = appDayHtml(S.appDayRows, '', false, from); var sm = document.querySelector('#appDayBox summary'); if (sm) sm.textContent = 'Pedidos de la app de hoy · ' + S.appDayRows.length + ' (cobros y devoluciones)'; });
   }
   // ─── Pestaña «Pedidos app»: todos los pedidos cobrados (hoy, ayer, última semana o mes) con sus botones de devolución ───
   var ORD_RANGES = { today: ['Hoy', 0, 'hoy'], yesterday: ['Ayer', 1, 'ayer'], week: ['Últimos 7 días', 6, 'en los últimos 7 días'], month: ['Últimos 30 días', 29, 'en los últimos 30 días'] };
   function loadOrdersView() {
     var key = S.ordRange || 'today', n = ORD_RANGES[key][1], t0 = today();
     var from = A.madridToISO(addDays(t0, -n) + 'T05:00'), to = A.madridToISO(addDays(t0, key === 'yesterday' ? 0 : 1) + 'T05:00');
-    var base = 'app_orders?select=id,ref,mode,table_name,pickup_at,name,total_cents,status,payment_status,paid_at,app_order_items(name,qty,variant)&paid_at=gte.' + encodeURIComponent(from) + '&paid_at=lt.' + encodeURIComponent(to) + '&order=paid_at.desc';
+    S.ordFrom = from;
+    var base = 'app_orders?select=id,ref,mode,table_name,pickup_at,name,total_cents,status,payment_status,paid_at,app_order_items(name,qty,variant)' + appRange(from, to) + '&order=paid_at.desc';
     return api(base.replace('select=id,', 'select=id,refunded_cents,agora_status,agora_error,agora_refund_status,agora_refund_note,')).catch(function () { return api(base.replace('select=id,', 'select=id,refunded_cents,')); }).catch(function () { return api(base); })
       .then(function (rows) { S.ordRows = rows || []; S.ordErr = ''; })
       .catch(function () { S.ordRows = []; S.ordErr = 'Los pedidos de la app se activan al ejecutar app_rocecover.sql.'; });
@@ -917,7 +928,7 @@
     var key = S.ordRange || 'today';
     var h = '<h2 class="ad-sub">Pedidos de la app</h2><p class="ad-meta">Aquí están los pedidos cobrados con tarjeta y los que el cliente paga en mesa (marcados «A cobrar en mesa»: se cobran en el TPV, no se devuelven desde aquí). Para devolver el dinero, pulsa «Devolver» (todo) o «Devolver una parte» en el pedido.</p>' +
       '<label class="ad-field" style="max-width:16rem"><span>Periodo</span><select id="ordRange">' + Object.keys(ORD_RANGES).map(function (k) { return '<option value="' + k + '"' + (k === key ? ' selected' : '') + '>' + ORD_RANGES[k][0] + '</option>'; }).join('') + '</select></label>' +
-      '<div id="appDay">' + (S.ordErr ? '<p class="ad-meta">' + esc(S.ordErr) + '</p>' : appDayHtml(S.ordRows || [], ORD_RANGES[key][2], key !== 'today' && key !== 'yesterday')) + '</div>';
+      '<div id="appDay">' + (S.ordErr ? '<p class="ad-meta">' + esc(S.ordErr) + '</p>' : appDayHtml(S.ordRows || [], ORD_RANGES[key][2], key !== 'today' && key !== 'yesterday', S.ordFrom)) + '</div>';
     body.innerHTML = h;
   }
   root.addEventListener('change', function (e) { if (e.target && e.target.id === 'ordRange') { S.ordRange = e.target.value; loadOrdersView().then(function () { if (S.view === 'orders') render(); }); } });
@@ -1012,6 +1023,7 @@
     }
     var bd = document.getElementById('mtLive'); if (bd) bd.style.display = S.view === 'day' ? '' : 'none';
     if (live.busy || (!force && liveBlocked())) { if (!live.ok) livePing(); return; }
+    if (!S.date) return;   /* sin sesión iniciada todavía no hay día que refrescar */
     live.busy = true; live.pending = false;
     var day = S.date, from = A.madridToISO(day + 'T05:00'), to = A.madridToISO(addDays(day, 1) + 'T05:00');
     Promise.all([

@@ -516,6 +516,7 @@ const AT = {
     okSubject: (r: string) => `Pedido confirmado · ROCE · ${r}`, okTitle: "¡Pedido confirmado!",
     okMesa: (m: string) => `Hemos recibido tu pedido y lo estamos preparando. Te lo llevamos a la mesa ${m}.`,
     okPick: "Hemos recibido tu pedido y lo estamos preparando. Cuando esté listo, pasa a recogerlo por el local con tu número de pedido.",
+    okSched: "Hemos recibido tu pedido. Lo prepararemos para la hora que has elegido: pasa por el local con tu número de pedido.",
     help: "¿Algún problema con tu pedido? Escríbenos a reservas@roce.es o por WhatsApp al +34 614 07 31 63.",
     privacy: "BRUNCH DINNER ETC. SL (ROCE) trata tus datos para gestionar tu pedido. Más información y tus derechos en https://roce.es/privacidad.html o escribiendo a reservas@roce.es.",
     readySubject: (r: string) => `Tu pedido está listo · ROCE · ${r}`, readyTitle: "¡Listo para recoger!", readyIntro: (r: string) => `Tu pedido ${r} ya está listo. Pasa a recogerlo por el local cuando quieras y di tu número de pedido.`,
@@ -528,6 +529,7 @@ const AT = {
     okSubject: (r: string) => `Order confirmed · ROCE · ${r}`, okTitle: "Order confirmed!",
     okMesa: (m: string) => `We have received your order and we are preparing it. We will bring it to table ${m}.`,
     okPick: "We have received your order and we are preparing it. When it is ready, come and pick it up at the venue with your order number.",
+    okSched: "We have received your order. We will have it ready for the time you chose: come to the venue with your order number.",
     help: "Any problem with your order? Write to us at reservas@roce.es or on WhatsApp at +34 614 07 31 63.",
     privacy: "BRUNCH DINNER ETC. SL (ROCE) processes your data to manage your order. More information and your rights at https://roce.es/privacidad.html or by writing to reservas@roce.es.",
     readySubject: (r: string) => `Your order is ready · ROCE · ${r}`, readyTitle: "Ready for pickup!", readyIntro: (r: string) => `Your order ${r} is ready. Come and pick it up whenever you like and give your order number.`,
@@ -540,9 +542,18 @@ async function sendAppOrderEmail(kind: "ok" | "refund" | "ready", o: any, refund
   const l = o.lang === "en" ? "en" : "es";
   const t = AT[l];
   const money = (c: number) => (c / 100).toLocaleString(t.locale, { style: "currency", currency: "EUR", minimumFractionDigits: c % 100 ? 2 : 0 });
-  let title = t.okTitle, intro: string = o.mode === "mesa" ? t.okMesa(String(o.table_name ?? "")) : t.okPick, subject = t.okSubject(o.ref);
+  let title = t.okTitle, intro: string = o.mode === "mesa" ? t.okMesa(String(o.table_name ?? "")) : o.pickup_at ? t.okSched : t.okPick, subject = t.okSubject(o.ref);
   let rows: string[][] = [[t.ref, o.ref], [t.where, o.mode === "mesa" ? t.mesa(String(o.table_name ?? "")) : t.pick]];
-  if (o.mode !== "mesa" && kind === "ok") rows.push([t.pickAt, o.pickup_at ? new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(o.pickup_at)) : t.asap]);
+  if (o.mode !== "mesa" && kind === "ok") {
+    let when: string = t.asap;
+    if (o.pickup_at) {
+      const at = new Date(o.pickup_at), paid = new Date(o.paid_at ?? o.created_at);
+      const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(d);
+      when = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+      if (day(at) !== day(paid)) when = `${new Intl.DateTimeFormat(t.locale, { timeZone: "Europe/Madrid", weekday: "long", day: "numeric", month: "long" }).format(at)} · ${when}`;
+    }
+    rows.push([t.pickAt, when]);
+  }
   let extra = "";
   if (kind === "ready") {
     title = t.readyTitle; intro = t.readyIntro(String(o.ref)); subject = t.readySubject(o.ref);
