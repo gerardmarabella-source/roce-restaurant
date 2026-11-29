@@ -2,7 +2,7 @@
 .mt-nav { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1rem; }
 .mt-day { display: flex; align-items: center; gap: 0.4rem; }
 .mt-day input[type="date"] { padding: 0.5rem 0.6rem; border: 1px solid var(--fg); background: transparent; }
-.mt-sum { margin: 0 0 1rem; font-size: 0.95rem; }
+
 .mt-mapbar { align-items: flex-end; }
 .mt-zones { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .mt-time { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
@@ -45,8 +45,7 @@
 .mt-pick.is-busy { opacity: 0.45; }
 .mt-pick small { opacity: 0.6; }
 .mt-foot { display: flex; gap: 0.6rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 1rem; }
-.mt-days { display: flex; flex-wrap: wrap; gap: 0.35rem 0.8rem; font-size: 0.9rem; }
-.mt-days label { display: inline-flex; align-items: center; gap: 0.3rem; cursor: pointer; }
+
 .mt-h3 { margin: 1.2rem 0 0.4rem; font-family: var(--display); font-weight: 400; font-size: 1.1rem; text-transform: uppercase; }
 .mt-cfg { display: block; }
 .mt-tbl input[type="text"], .mt-tbl input:not([type]), .mt-tbl input[type="number"] { width: 100%; min-width: 3rem; padding: 0.35rem 0.4rem; border: 1px solid var(--line); background: transparent; }

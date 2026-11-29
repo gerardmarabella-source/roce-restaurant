@@ -29,7 +29,6 @@
     gl_consent: { es: 'Confirmo que mis invitados me han autorizado a facilitar su nombre y email a ROCE para esta lista y para enviarles su entrada con QR. Más información en la <a href="/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.', en: 'I confirm my guests have authorised me to give their name and email to ROCE for this list and to send them their QR ticket. More information in the <a href="/privacidad.html" target="_blank" rel="noopener">privacy policy</a>.' },
     gl_qr_note: { es: 'Cada invitado recibe su entrada personal con QR en su email cuando la lista se cierra (a la hora indicada) o cuando tú la confirmas. Por eso necesitamos su email.', en: 'Each guest gets their personal QR ticket by email when the list closes (at the time shown) or when you confirm it. That is why we need their email.' },
     gl_email: { es: 'Email del invitado', en: 'Guest email' },
-    gl_dni: { es: 'DNI / NIE / pasaporte', en: 'ID / passport number' },
     gl_err_guest: { es: 'Cada invitado necesita nombre y apellido y un email válido.', en: 'Each guest needs a full name and a valid email.' },
     gl_validate: { es: 'Confirmar lista y enviar entradas', en: 'Confirm list and send tickets' },
     gl_validate_confirm: { es: '¿Confirmar la lista? Ya no podrás cambiarla y cada invitado recibirá su entrada con QR en su email ahora mismo.', en: 'Confirm the list? You will not be able to change it and each guest will get their QR ticket by email right now.' },
@@ -56,9 +55,6 @@
     age_yes: { es: 'Sí, tengo 18 o más', en: "Yes, I'm 18 or older" },
     ev_day: { es: 'Día', en: 'Day' },
     ev_night: { es: 'Noche', en: 'Night' },
-    floor_ground: { es: 'Planta baja', en: 'Ground floor' },
-    floor_first: { es: 'Primera planta', en: 'First floor' },
-    home_events_none: { es: 'Próximos eventos', en: 'Upcoming events' },
     age_no: { es: 'No, ir a Coffee, Bakery & Kitchen', en: 'No, take me to Coffee, Bakery & Kitchen' },
     cookie_more_info: { es: 'Más información', en: 'More info' },
     cookie_reject: { es: 'Rechazar', en: 'Reject' },
@@ -79,7 +75,6 @@
     menu_eventos_title: { es: 'Eventos', en: 'Events' },
     cta_menu: { es: 'Carta', en: 'Menu' },
     cta_reservar_mesa: { es: 'Reservar', en: 'Book' },
-    cta_carta: { es: 'Carta', en: 'Menu' },
 
     // Newsletter (widget compartido, usado en home)
     newsletter_text: { es: 'Entérate antes que nadie de todo.', en: 'Be the first to know.' },
@@ -104,16 +99,7 @@
     reservar_h1: { es: 'Reserva<br>tu mesa', en: 'Book<br>your table' },
     rz_label: { es: '1 · Elige dónde quieres reservar', en: '1 · Choose where to book' },
     rz_up: { es: 'Primera planta', en: 'First floor' },
-    rz_down: { es: 'Planta baja', en: 'Ground floor' },
     rz_night_desc: { es: 'Comida 13:00–16:00 · Cena 20:00–02:00', en: 'Lunch 13:00–16:00 · Dinner 20:00–02:00' },
-    rz_day_desc: { es: 'Todos los días 9:00–20:00', en: 'Every day 9:00–20:00' },
-    rz_pick: { es: 'Elegir', en: 'Choose' },
-    rz_on: { es: '✓ Elegido', en: '✓ Chosen' },
-    hours_day: { es: 'Coffee, Bakery & Kitchen · Todos los días, de 9:00 a 20:00', en: 'Coffee, Bakery & Kitchen · Every day, 9:00 – 20:00' },
-    reservar_night: {
-      es: 'Reservas de noche solo para mayores de 18 años',
-      en: 'Restaurant & Cocktails bookings are for guests aged 18 and over',
-    },
 
     // Aviso de grupos grandes (reservar.html)
     group_notice: {
@@ -172,7 +158,6 @@
     evd_poster: { es: 'Ver el cartel', en: 'View the poster' },
     evd_dinner: { es: 'Reservar cena · incluye acceso', en: 'Book dinner · access included' },
     evd_party: { es: 'Comprar entrada · {price} con copa', en: 'Buy ticket · {price} with a drink' },
-    evd_dinner_note: { es: 'Si reservas cena ya tienes el acceso: no necesitas comprar entrada.', en: "If you book dinner you're already in: no ticket needed." },
     evd_age: { es: 'Evento solo para mayores de 18 años.', en: 'This is an 18+ event.' },
     evd_qr: { es: 'Recibirás tu entrada con QR por email al comprar. Es personal: enséñala en la puerta.', en: 'You will receive your QR ticket by email after buying. It is personal: show it at the door.' },
     evd_refund: { es: 'Las entradas no se devuelven ni se cambian. Solo si el evento se cancela o se aplaza te devolvemos el importe.', en: 'Tickets are non-refundable and non-exchangeable. Only if the event is cancelled or postponed will we refund you.' },
@@ -201,10 +186,6 @@
     tk_test_banner: { es: 'Modo prueba: de momento no se cobra nada.', en: 'Test mode: nothing is charged for now.' },
     tk_qty_label: { es: 'Nº de entradas', en: 'Number of tickets' },
     tk_soldout: { es: 'Agotado', en: 'Sold out' },
-    day_closed: { es: 'Cerrado', en: 'Closed' },
-    day_open_am: { es: 'Abrimos hoy a las 9:00', en: 'We open today at 9:00' },
-    day_open_pm: { es: 'Abrimos mañana a las 9:00', en: 'We open tomorrow at 9:00' },
-    day_opens_in: { es: 'Abrimos en {t}', en: 'We open in {t}' },
     ev_few: { es: 'Quedan pocas unidades', en: 'Only a few left' },
     tk_each: { es: 'Precio por entrada', en: 'Price per ticket' },
     tk_total: { es: 'Total', en: 'Total' },
@@ -234,7 +215,6 @@
     tc_unpaid: { es: 'Pago pendiente', en: 'Payment pending' },
     tc_hint: { es: 'Enseña este QR en la puerta. Sirve para entrar todas las personas de la compra: no lo compartas ni lo publiques.', en: 'Show this QR at the door. It admits everyone on the purchase: do not share or post it.' },
     tk_done_qr: { es: 'Tu entrada con QR', en: 'Your QR ticket' },
-    tk_done_qr_link: { es: 'Abrir mi entrada', en: 'Open my ticket' },
     tk_done_qr_hint: { es: 'Enseña este QR en la puerta. También te lo enviamos por email.', en: 'Show this QR at the door. We also email it to you.' },
     tk_r_dni: { es: 'DNI / NIE / pasaporte', en: 'ID / passport' },
     tk_r_contact: { es: 'Contacto', en: 'Contact' },
@@ -282,11 +262,6 @@
 
     // Elegir entre Day (día) y Night (noche)
     choose_now: { es: 'Ahora', en: 'Now' },
-    home_w1: { es: 'Todo', en: 'It all' },
-    home_w2: { es: 'empieza', en: 'starts' },
-    home_w3: { es: 'con', en: 'with' },
-    home_w4: { es: 'un', en: 'a' },
-    home_w5: { es: 'roce', en: 'roce' },
 
     // privacidad.html
     privacy_title: { es: 'Política de privacidad', en: 'Privacy Policy' },

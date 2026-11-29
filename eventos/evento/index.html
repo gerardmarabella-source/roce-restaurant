@@ -23,7 +23,7 @@
     document.documentElement.setAttribute('data-env', e.env);
   });
 </script>
-<link rel="stylesheet" href="/styles.css?v=79">
+<link rel="stylesheet" href="/styles.css?v=80">
 <style>
   html { --bg: var(--white); --fg: var(--black); --line: rgba(10, 10, 10, 0.2); --pad: 1.25rem; --accent: #7a6240; }
   html[data-env="night"] { --bg: var(--black); --fg: var(--white); --line: rgba(255, 255, 255, 0.25); --accent: #c9ab7a; }
@@ -60,7 +60,6 @@
   .evd-facts { list-style: none; display: grid; gap: 0.9rem; margin-top: 1.2rem; }
   .evd-facts li { display: grid; grid-template-columns: 1.4rem 1fr; gap: 0.8rem; font-size: 0.98rem; line-height: 1.5; opacity: 0.85; }
   .evd-facts svg { width: 1.3rem; height: 1.3rem; margin-top: 0.1rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .evd-map { display: inline-block; margin-top: 0.6rem; color: inherit; font-size: 0.95rem; }
 
   .evd-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--bg); border-top: 1px solid var(--line); }
   .evd-buywrap { display: flex; flex-direction: column; align-items: stretch; gap: 0.35rem; min-width: 0; flex: 1 1 auto; }
@@ -138,7 +137,7 @@
   }
 </style>
 <script src="/brand.js?v=1" defer></script>
-<link rel="stylesheet" href="/botones.css?v=5">
+<link rel="stylesheet" href="/botones.css?v=6">
 </head>
 <body>
 
@@ -207,7 +206,7 @@
   </div>
 </div>
 <script src="/cookies.js?v=6"></script>
-<script src="/i18n.js?v=125"></script>
+<script src="/i18n.js?v=126"></script>
 <script>
   window.ROCE_EVENTS_READY.then(function () {
     var U = window.ROCE_EVENT_UTIL, id = new URLSearchParams(location.search).get('e'), e = U.find(id);

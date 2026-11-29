@@ -86,7 +86,7 @@
 .mz-group { margin-bottom: 1.2rem; }
 .mz-group-h { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.7rem; }
 .mz-group-name { font-size: 1.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-.mz-tag { font-size: 0.7rem; border: 1px solid var(--mz-err); color: var(--mz-err); padding: 0.1rem 0.4rem; letter-spacing: 0.04em; }
+
 .mz-group-note { margin-left: auto; font-size: 0.78rem; color: var(--mz-soft); text-transform: uppercase; letter-spacing: 0.06em; }
 .mz-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); gap: 0.55rem; }
 .mz-slots:empty { display: none; }
