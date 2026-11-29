@@ -161,7 +161,7 @@ input.cfg-sw:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; 
 .cfg-card > .mt-h3:first-child { margin-top: 0; }
 .cfg-card .mt-tbl td { vertical-align: middle; padding: 0.35rem 0.5rem; }
 .cfg-card .mt-tbl input:not([type="checkbox"]) { min-height: 2.2rem; border: 0; border-radius: var(--pro-r-s); background: var(--pro-fill); padding: 0.3rem 0.6rem; }
-.mt-tbl input[type="checkbox"], .mt-check input[type="checkbox"], .mt-days input, .mt-pick input { accent-color: var(--fg); }
+.mt-tbl input[type="checkbox"], .mt-check input[type="checkbox"], .mt-pick input { accent-color: var(--fg); }
 .mt-tbl input[type="checkbox"] { width: 1.15rem; height: 1.15rem; }
 .cfg-bar.ad-permbar { bottom: 0.8rem; z-index: 30; margin-top: 0.8rem; padding: 0.65rem 0.7rem 0.65rem 1.1rem; border: 1px solid var(--pro-line); border-radius: 16px; background: rgba(255, 255, 255, 0.9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 14px 40px rgba(10, 10, 10, 0.16); }
 .cfg-bar.ad-permbar span { font-size: 0.9rem; font-weight: 700; letter-spacing: 0; text-transform: none; }

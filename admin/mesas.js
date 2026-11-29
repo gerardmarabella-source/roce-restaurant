@@ -10,7 +10,6 @@
 
   var ST = { pending: 'Pendiente de pago', confirmed: 'Confirmada', seated: 'En mesa', completed: 'Completada', cancelled: 'Anulada', no_show: 'No vino' };
   var SHAPE = { bench: [2.1, 2.3], square: [4.4, 4.4], rect: [6.2, 4.4], long: [10, 4.4], bar: [8, 3.2], sofa: [7, 5], round: [5.4, 5.4], balda: [7, 2.2] };
-  var PLAN_RATIO = 1660 / 1175;
 
   // Elementos fijos del local (barras, cocina, escaleras, aseos, columnas…) en gris claro, solo para situarse.
   // Coordenadas en el mismo plano de referencia que las mesas (1660 × 1175).

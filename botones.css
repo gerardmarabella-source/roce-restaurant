@@ -20,7 +20,7 @@ html body .cookie-accept, html body .cookie-reject, html body .age-actions butto
 input:not([type="radio"]):not([type="checkbox"]), select, textarea { border-radius: 0 !important; }
 
 /* ── Detalles que dan forma de botón a algunos textos que se pulsan ── */
-.ev-chips .ev-chip, button.ev-chip { padding: 0.45rem 1.05rem; border: 1px solid rgba(236, 231, 221, 0.3); }
+button.ev-chip { padding: 0.45rem 1.05rem; border: 1px solid rgba(236, 231, 221, 0.3); }
 button.ev-chip[aria-pressed="true"] { background: #ece7dd; border-color: #ece7dd; color: #0a0a0a; }
 .age-actions .age-no { border: 1px solid rgba(236, 231, 221, 0.3); }
 .mz-stub button.mz-stub-change { padding: 0.35rem 0.8rem; border: 1px solid #0a0a0a; text-decoration: none; }
