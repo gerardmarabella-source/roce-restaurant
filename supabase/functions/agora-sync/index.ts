@@ -89,6 +89,8 @@ function madrid(d: Date) {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
 }
 const businessDay = (d: Date) => madrid(new Date(d.getTime() - 5 * 3600_000)).slice(0, 10);
+// Un pedido programado cuenta en el día en que se recoge, no en el que se pagó.
+const orderDay = (ord: any) => businessDay(new Date(ord.mode !== "mesa" && ord.pickup_at ? ord.pickup_at : ord.paid_at ?? ord.created_at));
 
 function buildOrder(serie: string, ord: any, items: any[], agoraOf: Map<string, number>, prod: Map<number, any>, vats: Map<number, any>, fam: Map<number, string>, pt: Map<number, string>, po: Map<number, string>, status = "Pending", refundCents = 0, customer: any = CUSTOMER) {
   const paid = new Date(ord.paid_at ?? ord.created_at), now = madrid(paid);
@@ -136,7 +138,7 @@ function buildOrder(serie: string, ord: any, items: any[], agoraOf: Map<string, 
   const pickupNote = mesa ? "" : pickup ? `RECOGER A LAS ${pickup.slice(11, 16)}` : "PARA RECOGER · CUANTO ANTES";
   const notes = [pickupNote, aTable ? "COBRAR EN MESA" : "", ord.name ? `Cliente: ${ord.name}` : "", ord.notes].filter((x) => x && String(x).trim()).join(" · ").slice(0, 300);
   return {
-    Serie: serie, Number: ord.agora_number, Type: mesa ? "Table" : "TakeAway", VatIncluded: true, BusinessDay: businessDay(paid), Date: now, DeliveryDate: pickup ?? now,
+    Serie: serie, Number: ord.agora_number, Type: mesa ? "Table" : "TakeAway", VatIncluded: true, BusinessDay: orderDay(ord), Date: now, DeliveryDate: pickup ?? now,
     Guests: mesa ? ord.party ?? null : null, Status: status,
     // Comandas a cocina/barra solo la primera vez que entra (los reintentos no duplican). Para llevar manda la configuración de Ágora.
     AutoPrepare: "OnlyIfNew", AutoPrint: "Never", GlobalId: ord.id, CustomerDocumentNumber: ord.ref,
@@ -183,7 +185,7 @@ async function customerFor(db: any, base: string, token: string, uid: string | n
 // A veces Ágora guarda el pedido y corta la respuesta («unexpected end of file»): antes de dar un error se mira si el pedido ya está en Ágora.
 async function existsInAgora(base: string, token: string, serie: string, ord: any): Promise<boolean> {
   try {
-    const day = businessDay(new Date(ord.paid_at ?? ord.created_at));
+    const day = orderDay(ord);
     const r = await fetch(`${base}/api/export/?business-day=${day}&filter=SalesOrders&include-processed`, { headers: { "Api-Token": token }, signal: AbortSignal.timeout(20_000) });
     if (!r.ok) return false;
     const d = await r.json();
