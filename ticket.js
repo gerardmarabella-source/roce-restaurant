@@ -35,7 +35,7 @@
     function print(instant) {
       clearTimers(); body.innerHTML = ''; body.style.maxHeight = '';
       var area = document.createElement('div'); area.className = 'rt-print'; body.appendChild(area);
-      var go = document.createElement('a'); go.className = 'rt-go'; go.href = 'https://app.roce.es/'; go.textContent = lang() === 'en' ? 'Open app ↗' : 'Abrir app ↗'; body.appendChild(go);   // visible desde el primer toque, al pie del papel
+      var go = document.createElement('a'); go.className = 'rt-go'; go.href = 'https://app.roce.es/'; go.textContent = lang() === 'en' ? 'Open ordering app ↗' : 'Abrir app de pedidos ↗'; body.appendChild(go);   // visible desde el primer toque, al pie del papel
       var L = lines(), K = 0.68, delay = 200, STEP = 32 * K;
       L.forEach(function (ln) {
         var el = document.createElement(ln.href ? 'a' : 'span'); el.className = 'rt-l' + (ln.top ? ' rt-top' : '');
@@ -82,12 +82,12 @@
     document.querySelectorAll('[data-lang]').forEach(function (b) { b.addEventListener('click', function () { if (open) setTimeout(function () { clearTimers(); print(true); }, 60); }); });
     // Texto completo para lectores de pantalla y buscadores (el efecto de escritura es solo visual).
     var sr = document.createElement('p'); sr.className = 'rt-sr';
-    sr.innerHTML = 'Brunch, Bakery, Coffee. All day kitchen. Planta baja, sin reserva. Gran Vía Marqués del Túria, 16. <a href="https://app.roce.es/">Abrir app</a>';
+    sr.innerHTML = 'Brunch, Bakery, Coffee. All day kitchen. Planta baja, sin reserva. Gran Vía Marqués del Túria, 16. <a href="https://app.roce.es/">Abrir app de pedidos</a>';
     box.appendChild(sr);
   
     // Texto completo para lectores de pantalla y buscadores (el efecto de escritura es solo visual).
     var sr = document.createElement('p'); sr.className = 'rt-sr';
-    sr.innerHTML = 'Brunch, Bakery, Coffee. All day kitchen. Planta baja, sin reserva. Gran Vía Marqués del Túria, 16. <a href="https://app.roce.es/">Abrir app</a>';
+    sr.innerHTML = 'Brunch, Bakery, Coffee. All day kitchen. Planta baja, sin reserva. Gran Vía Marqués del Túria, 16. <a href="https://app.roce.es/">Abrir app de pedidos</a>';
     box.appendChild(sr);
   }
   function init() {
