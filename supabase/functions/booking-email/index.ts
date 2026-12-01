@@ -965,7 +965,7 @@ const AB = {
     tBtnCard: "Añadir tarjeta y confirmar", tBtnDep: "Pagar fianza y confirmar",
     eTitle: "Sigue con tu compra", eSubject: (t: string) => `Sigue con tu compra · ${t}`,
     eIntro: (q: number, t: string) => `Has dejado a medias la compra de ${q} entrada${q === 1 ? "" : "s"} para ${t}. Aún puedes terminarla.`,
-    eBtn: "Terminar mi compra", tail: "Si ya lo has completado o no quieres seguir, ignora este mensaje.",
+    eBtn: "Terminar mi compra", tail: "Si ya lo has completado o no quieres seguir, ignora este mensaje.", eTail: "Guardamos tus entradas solo unos minutos más; después se liberan. Si ya lo has completado o no quieres seguir, ignora este mensaje.",
   },
   en: {
     locale: "en-GB", ref: "Reference", date: "Day", time: "Time", party: "Guests", tickets: "Tickets", event: "Event", total: "Total",
@@ -975,7 +975,7 @@ const AB = {
     tBtnCard: "Add card and confirm", tBtnDep: "Pay deposit and confirm",
     eTitle: "Finish your purchase", eSubject: (t: string) => `Finish your purchase · ${t}`,
     eIntro: (q: number, t: string) => `You left your purchase of ${q} ticket${q === 1 ? "" : "s"} for ${t} halfway. You can still complete it.`,
-    eBtn: "Finish my purchase", tail: "If you already completed it or don't want to continue, just ignore this message.",
+    eBtn: "Finish my purchase", tail: "If you already completed it or don't want to continue, just ignore this message.", eTail: "We hold your tickets for just a few more minutes, then they are released. If you already completed it or don't want to continue, just ignore this message.",
   },
 };
 async function brevoSend(to: { email: string; name?: string }, subject: string, html: string): Promise<boolean> {
@@ -1013,7 +1013,7 @@ async function sendAbandonedEvent(b: any, ev: any): Promise<boolean> {
 <tr><td style="padding:0 24px 20px;color:#ddd;font:16px/1.5 Arial,sans-serif">${esc(a.eIntro(Number(b.qty), title))}</td></tr>
 <tr><td style="padding:0 24px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rowsHtml(rows)}</table></td></tr>
 ${btnHtml(`${SITE}/eventos/entradas/?e=${encodeURIComponent(b.event_id)}`, a.eBtn)}
-<tr><td style="padding:14px 24px 0;color:#aaa;font:13px/1.5 Arial,sans-serif">${esc(a.tail)}</td></tr>
+<tr><td style="padding:14px 24px 0;color:#aaa;font:13px/1.5 Arial,sans-serif">${esc(a.eTail)}</td></tr>
 <tr><td style="padding:24px 24px 32px;color:#777;font:11px/1.5 Arial,sans-serif">${esc(T[l].privacy)}</td></tr>`);
   return await brevoSend({ email: b.email, name: b.name }, a.eSubject(title), html);
 }
@@ -1044,6 +1044,23 @@ async function sweepAbandoned(): Promise<{ tables: number; events: number; skipp
   }
   return { tables, events, skipped };
 }
+// Entradas sin pagar: 5 minutos después del email «sigue con tu compra» la reserva se borra y la plaza queda libre del todo.
+// Solo si sigue «pendiente» y por cobrar; nunca si el banco la ha cobrado o hay un pago en marcha (un intento de los últimos 15 min:
+// si pagara después de borrarla, el cliente habría pagado sin entrada). Solo las de las últimas 24 h: lo anterior se deja como está.
+const PENDING_DELETE_MIN = 5, PAYMENT_QUIET_MIN = 15;
+async function sweepExpiredEvents(): Promise<number> {
+  const sb = serviceClient(), now = Date.now(), iso = (ms: number) => new Date(ms).toISOString();
+  const { data: old } = await sb.from("bookings").select("id").eq("status", "pending").eq("payment_status", "pending")
+    .not("abandon_mail_at", "is", null).lte("abandon_mail_at", iso(now - PENDING_DELETE_MIN * 60e3)).gt("created_at", iso(now - 24 * 3600e3)).limit(40);
+  let deleted = 0;
+  for (const b of old ?? []) {
+    const { data: pays } = await sb.from("payments").select("status, updated_at").eq("booking_id", b.id);
+    if ((pays ?? []).some((p: any) => p.status === "paid" || new Date(p.updated_at).getTime() > now - PAYMENT_QUIET_MIN * 60e3)) continue;
+    const { data: gone } = await sb.from("bookings").delete().eq("id", b.id).eq("status", "pending").eq("payment_status", "pending").select("id");
+    if (gone && gone.length) deleted++;
+  }
+  return deleted;
+}
 async function sweepTableMails(): Promise<Response> {
   const sb = serviceClient();
   const now = Date.now();
@@ -1070,7 +1087,8 @@ async function sweepTableMails(): Promise<Response> {
     }
   }
   const abandoned = await sweepAbandoned();
-  return new Response(JSON.stringify({ reminders, reviews, skipped, abandoned, review_url: !!GOOGLE_REVIEW_URL }), { headers: { "content-type": "application/json" } });
+  const expired = await sweepExpiredEvents();
+  return new Response(JSON.stringify({ reminders, reviews, skipped, abandoned, expired, review_url: !!GOOGLE_REVIEW_URL }), { headers: { "content-type": "application/json" } });
 }
 
 const CORS = {
