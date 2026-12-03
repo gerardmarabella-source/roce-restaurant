@@ -61,7 +61,10 @@
   }
 
   /* Filtros como pestañas de texto: la activa a todo color, el resto apagadas. */
-  .ev-filters { display: flex; flex-wrap: wrap; gap: 0.5rem 2.25rem; margin: 2.25rem 0 1.5rem; }
+  .ev-filters { display: flex; flex-wrap: nowrap; gap: 0.5rem clamp(0.4rem, 3vw, 2.25rem); margin: 2.25rem 0 1.5rem; }
+  /* Siempre en una sola línea: en pantallas estrechas los botones se ajustan en vez de bajar «Noche» a la segunda línea. */
+  .ev-filters .ev-chip { flex: 0 1 auto; min-width: 0; white-space: nowrap; }
+  @media (max-width: 400px) { .ev-filters button.ev-chip { padding: 0.45rem clamp(0.5rem, 3vw, 0.75rem); font-size: clamp(0.85rem, 4.3vw, 1.05rem); } }
   .ev-chip {
     padding: 0;
     border: 0;
