@@ -300,6 +300,8 @@
   @media (max-width: 640px) {
     .roce-ticket { right: 0.9rem; bottom: max(0.4rem, calc(env(safe-area-inset-bottom, 0px) - 1rem)); }
     .roce-ticket.is-side:not(.is-open) .rt-paper { transform: translateX(22%) rotate(-8deg) scale(0.78); }
+    /* Con el formulario de «Alquila el espacio» abierto el ticket cerrado se esconde: en pantallas bajas tapaba «Enviar por WhatsApp» y se llevaba el toque. */
+    body:has(#alquilerDetails[open]) .roce-ticket:not(.is-open) { display: none; }
   }
   .pe-details > summary {
     display: flex;
