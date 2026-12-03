@@ -18,6 +18,7 @@ html.cm-on, html.cm-on body { overflow: hidden; }
 .cm-tabs::-webkit-scrollbar { display: none; }
 .cm-tabs button { flex: 0 0 auto; padding: 0.5rem 0.75rem; border: 0; border-radius: 999px; background: transparent; color: #0a0a0a; font-family: var(--display); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
 .cm-tabs button[aria-selected="true"] { background: #0a0a0a; color: #fbfaf6; font-weight: 700; }
+.cm-close:focus:not(:focus-visible), .cm-tabs button:focus:not(:focus-visible) { outline: none; }
 .cm-close { flex: 0 0 auto; width: 2.5rem; height: 2.5rem; border: 0; border-radius: 50%; background: rgba(10, 10, 10, 0.07); color: #0a0a0a; font-size: 1rem; cursor: pointer; }
 
 .cm-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.6rem clamp(1rem, 5vw, 2.1rem) 2rem; -webkit-overflow-scrolling: touch; }
