@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Enlace privado de la propietaria (llega por email): no se indexa y no envía el enlace como referrer. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Validar ingreso — ROCE</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="stylesheet" href="/styles.css?v=80">
+<style>
+  html, body { background: #0a0a0a; color: #fff; }
+  body { min-height: 100vh; font-family: var(--body); }
+  .vi-top { display: flex; align-items: center; height: 64px; padding: 0 1.25rem; }
+  .vi-top a { font-family: var(--display); font-size: 1rem; letter-spacing: 0.04em; text-transform: uppercase; color: inherit; text-decoration: none; }
+  .vi-wrap { width: 100%; max-width: 560px; margin: 0 auto; padding: 1rem 1.25rem 3rem; }
+  .vi-kicker { font-family: var(--display); font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
+  .vi-title { margin: 0.4rem 0 1.2rem; font-family: var(--display); font-weight: 400; font-size: clamp(2rem, 9vw, 3.2rem); line-height: 0.95; text-transform: uppercase; }
+  .vi-box { margin: 0 0 1.2rem; padding: 1rem 1.1rem; border: 1px solid rgba(255, 255, 255, 0.3); font-size: 0.98rem; line-height: 1.6; }
+  .vi-box b { font-size: 1.15rem; }
+  .vi-proof { display: block; margin: 0 0 1.2rem; border: 1px solid rgba(255, 255, 255, 0.3); background: #111; }
+  .vi-proof img { display: block; width: 100%; height: auto; }
+  .vi-link { display: inline-block; margin: 0 0 1.2rem; color: #fff; }
+  .vi-hint { margin: 0 0 1.2rem; font-size: 0.9rem; line-height: 1.5; opacity: 0.8; }
+  .vi-field { display: block; margin: 0 0 1rem; }
+  .vi-field span { display: block; margin-bottom: 0.3rem; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
+  .vi-field input { width: 100%; padding: 0.8rem 0.85rem; border: 1px solid #fff; border-radius: 0; background: transparent; color: inherit; font: inherit; font-size: 1rem; }
+  .vi-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  .vi-btn { padding: 0.95rem 1.4rem; border: 2px solid #fff; border-radius: 0; background: #fff; color: #0a0a0a; font-family: var(--display); font-size: 1.05rem; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+  .vi-btn.is-ghost { background: none; color: #fff; }
+  .vi-btn:disabled { opacity: 0.35; cursor: default; }
+  .vi-ok { padding: 0.9rem 1rem; border: 1px solid #3fb871; color: #3fb871; line-height: 1.45; }
+  .vi-bad { padding: 0.9rem 1rem; border: 1px solid #e5453a; color: #e5453a; line-height: 1.45; }
+  [hidden] { display: none !important; }
+</style>
+<link rel="stylesheet" href="/botones.css?v=6">
+</head>
+<body>
+<header class="vi-top"><a href="/">ROCE</a></header>
+<main class="vi-wrap">
+  <p id="viLoading">Cargando…</p>
+  <div id="viMsg" hidden></div>
+  <section id="viMain" hidden>
+    <p class="vi-kicker">Bote prepagado · <span id="viAcc"></span></p>
+    <h1 class="vi-title">Validar ingreso</h1>
+    <div class="vi-box" id="viInfo"></div>
+    <div id="viProofWrap"></div>
+    <p class="vi-hint">Comprueba en el banco que la transferencia ha llegado por este importe. Mientras no lo valides, el ingreso <b>no cuenta como saldo</b>.</p>
+    <label class="vi-field"><span>Motivo (solo si lo rechazas)</span><input type="text" id="viReason" maxlength="300" placeholder="p. ej. La transferencia no ha llegado"></label>
+    <p class="vi-bad" id="viErr" hidden></p>
+    <div class="vi-actions">
+      <button type="button" class="vi-btn" id="viOk">Validar ingreso</button>
+      <button type="button" class="vi-btn is-ghost" id="viNo">Rechazar</button>
+    </div>
+  </section>
+</main>
+<script src="/eventos/config.js?v=3"></script>
+<script>
+(function () {
+  var cfg = window.ROCE_BACKEND || {}, $ = function (id) { return document.getElementById(id); };
+  var m = /[#&]t=([0-9a-f]{64})/.exec(location.hash), TOKEN = m ? m[1] : '';
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function eur(c) { return (c / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR' }); }
+  function when(iso) { return new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+  function call(body) {
+    return fetch(cfg.url + '/functions/v1/booking-email', { method: 'POST', headers: { apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+  function note(html, cls) { $('viLoading').hidden = true; $('viMain').hidden = true; var e = $('viMsg'); e.className = cls || 'vi-bad'; e.innerHTML = html; e.hidden = false; }
+  function summary(d) { return 'Cuenta: <b>' + esc(d.account) + '</b><br>Importe: <b>' + eur(d.amount_cents) + '</b><br>Concepto: ' + esc(d.note || '—') + '<br>Registrado por ' + esc(d.created_by || 'el equipo') + ' · ' + esc(when(d.created_at)); }
+  function show(d) {
+    if (d.state === 'invalid') return note('Este enlace no es válido o ya se ha sustituido por uno más nuevo. Si lo necesitas, pide en RoceCover que se reenvíe el aviso.');
+    if (d.state === 'expired') return note('Este enlace ha caducado. Pide en RoceCover que se reenvíe el aviso del ingreso.<br><br>' + summary(d));
+    if (d.state === 'validated') return note('Este ingreso ya está <b>validado</b> y cuenta como saldo.<br><br>' + summary(d), 'vi-ok');
+    if (d.state === 'rejected') return note('Este ingreso fue <b>rechazado</b> y no cuenta como saldo.' + (d.reject_reason ? '<br>Motivo: ' + esc(d.reject_reason) : '') + '<br><br>' + summary(d));
+    $('viLoading').hidden = true; $('viMsg').hidden = true; $('viMain').hidden = false;
+    $('viAcc').textContent = d.account;
+    $('viInfo').innerHTML = summary(d) + '<br>Saldo actual validado: ' + eur(d.balance_cents) + ' → con este ingreso: <b>' + eur(d.balance_cents + d.amount_cents) + '</b>';
+    var w = $('viProofWrap');
+    if (!d.proof_url) w.innerHTML = '<p class="vi-bad">No se ha podido cargar el justificante. Recarga la página.</p>';
+    else if (d.proof_pdf) w.innerHTML = '<a class="vi-link" href="' + esc(d.proof_url) + '" target="_blank" rel="noopener noreferrer">Abrir justificante (PDF)</a>';
+    else w.innerHTML = '<a class="vi-proof" href="' + esc(d.proof_url) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(d.proof_url) + '" alt="Justificante de la transferencia"></a>';
+  }
+  function decide(decision) {
+    var reason = $('viReason').value.trim(), err = $('viErr'); err.hidden = true;
+    if (decision === 'reject' && !reason && !confirm('¿Rechazar sin indicar el motivo?')) return;
+    if (decision === 'validate' && !confirm('¿Confirmas que la transferencia ha llegado y validas el ingreso?')) return;
+    $('viOk').disabled = $('viNo').disabled = true;
+    call({ action: 'topup_decide', token: TOKEN, decision: decision, reason: reason }).then(function (r) {
+      if (r.ok) return note(r.state === 'validated' ? 'Ingreso <b>validado</b>. Ya cuenta como saldo del bote.' : 'Ingreso <b>rechazado</b>. No se suma al saldo.', 'vi-ok');
+      if (r.state) return call({ action: 'topup_view', token: TOKEN }).then(show);
+      throw new Error('x');
+    }).catch(function () { $('viOk').disabled = $('viNo').disabled = false; err.textContent = 'No se ha podido guardar. Inténtalo de nuevo.'; err.hidden = false; });
+  }
+  $('viOk').addEventListener('click', function () { decide('validate'); });
+  $('viNo').addEventListener('click', function () { decide('reject'); });
+  if (!TOKEN || !cfg.url) return note('Este enlace no es válido.');
+  call({ action: 'topup_view', token: TOKEN }).then(show).catch(function () { note('No se ha podido conectar. Recarga la página.'); });
+})();
+</script>
+</body>
+</html>

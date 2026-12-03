@@ -153,7 +153,9 @@
     }).catch(function () { flash('No se ha podido crear la etiqueta: ejecuta primero mesas_etiquetas.sql en Supabase.', 'error'); });
   });
   // ─── Cuentas de empresa / grupo (saldo) ───
-  function accBal(id) { return (S.accMoves || []).reduce(function (n, m) { return m.account_id === id ? n + m.amount_cents : n; }, 0); }
+  // El saldo solo cuenta lo validado: un ingreso «pendiente» (esperando que la propietaria valide el justificante) o «rechazado» no suma.
+  function accBal(id) { return (S.accMoves || []).reduce(function (n, m) { return m.account_id === id && (m.status || 'validated') === 'validated' ? n + m.amount_cents : n; }, 0); }
+  function accPending(id) { return (S.accMoves || []).reduce(function (n, m) { return m.account_id === id && m.status === 'pending' ? n + m.amount_cents : n; }, 0); }
   function accOptions(sel) {
     var act = (S.accounts || []).filter(function (a) { return a.active || a.id === sel; });
     return '<option value="">Sin cuenta</option>' + act.map(function (a) { return '<option value="' + a.id + '"' + (a.id === sel ? ' selected' : '') + '>' + esc(a.name) + (a.kind === 'contado' ? ' · pago contado' : ' · ' + eur(accBal(a.id))) + '</option>'; }).join('');
@@ -1229,8 +1231,15 @@
     return fetch(A.cfg.url + '/storage/v1/object/booking-proofs/' + name, { method: 'POST', headers: h, body: file })
       .then(function (r) { if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error('No se ha podido subir el comprobante' + (d.message ? ': ' + d.message : '') + '. Admite JPG, PNG, WebP o PDF de hasta 10 MB.'); }); return name; });
   }
-  function trOpen(path) {
-    return fetch(A.cfg.url + '/storage/v1/object/sign/booking-proofs/' + path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, trAuth()), body: JSON.stringify({ expiresIn: 300 }) })
+  // Justificantes de ingresos a cuentas: bucket privado account-proofs (mismo método que los de transferencias de reservas).
+  function acUpload(file, accId) {
+    var name = accId + '/' + Date.now() + '-' + String(file.name || 'justificante').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').slice(-60), h = trAuth();
+    h['Content-Type'] = file.type || 'application/octet-stream';
+    return fetch(A.cfg.url + '/storage/v1/object/account-proofs/' + name, { method: 'POST', headers: h, body: file })
+      .then(function (r) { if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error('No se ha podido subir el justificante' + (d.message ? ': ' + d.message : '') + '. Admite JPG, PNG, WebP o PDF de hasta 10 MB.'); }); return name; });
+  }
+  function trOpen(path, bucket) {
+    return fetch(A.cfg.url + '/storage/v1/object/sign/' + (bucket || 'booking-proofs') + '/' + path, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, trAuth()), body: JSON.stringify({ expiresIn: 300 }) })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.signedURL) throw new Error('No se ha podido abrir el comprobante.'); window.open(A.cfg.url + '/storage/v1' + d.signedURL, '_blank', 'noopener'); }); });
   }
   // Bloque de formulario (edición de reserva): método de pago, importe, estado y comprobante.
@@ -1732,32 +1741,74 @@
   function addMove(accId, amount, kind, note, bookingId, ckeyV) {
     return api('dining_account_moves', { method: 'POST', prefer: 'return=minimal', body: { account_id: accId, amount_cents: amount, kind: kind, note: note || '', booking_id: bookingId || null, customer_key: ckeyV || '', created_by: A.session().email || '' } });
   }
+  // Ingreso a un bote: justificante obligatorio; queda «pendiente» hasta que la propietaria lo valida con el enlace del email.
+  function addTopup(accId, amount, note, file) {
+    return acUpload(file, accId).then(function (path) {
+      return api('dining_account_moves', { method: 'POST', prefer: 'return=representation', body: { account_id: accId, amount_cents: amount, kind: 'topup', note: note || '', proof_path: path, created_by: A.session().email || '' } });
+    }).then(function (r) { var row = Array.isArray(r) ? r[0] : r; return notifyTopup(row.id).then(function (sent) { return { id: row.id, sent: sent }; }); });
+  }
+  // Pide a la función de email que envíe (o reenvíe) el aviso de validación. Si falla, el ingreso queda pendiente y se puede reenviar.
+  function notifyTopup(id) {
+    var h = trAuth(); h['Content-Type'] = 'application/json';
+    return fetch(A.cfg.url + '/functions/v1/booking-email', { method: 'POST', headers: h, body: JSON.stringify({ action: 'topup_notify', move_id: id }) })
+      .then(function (r) { return r.ok; }).catch(function () { return false; });
+  }
+  var TOPUP_NEED = 'Ingresar saldo exige el justificante de la transferencia. ';
+  function topupModal(a) {
+    modal('<h2>Ingresar saldo en ' + esc(a.name) + '</h2><p class="ad-meta">Adjunta el justificante de la transferencia. El ingreso quedará <b>pendiente</b> y no sumará al saldo hasta que lo valides con el enlace que te llega por email.</p><p class="ad-msg is-error" id="tuMsg" hidden></p><div class="ad-grid">' +
+      '<label class="ad-field"><span>Importe entregado (€)</span><input type="number" id="tuAmt" min="0.01" step="0.01" required></label>' +
+      '<label class="ad-field"><span>Concepto</span><input type="text" id="tuNote" maxlength="120" placeholder="p. ej. Transferencia del 12/11"></label>' +
+      '<div class="ad-field full"><span>Justificante de la transferencia <b style="color:var(--red)">(obligatorio)</b></span><input type="file" id="tuFile" accept="image/jpeg,image/png,image/webp,application/pdf"></div></div>' +
+      '<div class="mt-foot"><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button><button type="button" class="ad-btn" id="tuSave">Enviar para validar</button></div>', function (m) {
+      m.querySelector('#tuSave').addEventListener('click', function () {
+        var msg = m.querySelector('#tuMsg'), btn = m.querySelector('#tuSave'), c = cents(m.querySelector('#tuAmt').value), file = m.querySelector('#tuFile').files[0];
+        msg.hidden = true;
+        if (c <= 0) { msg.textContent = 'Indica un importe válido.'; msg.hidden = false; return; }
+        if (!file) { msg.textContent = 'Adjunta el justificante de la transferencia: sin él no se puede registrar el ingreso.'; msg.hidden = false; return; }
+        btn.disabled = true; btn.textContent = 'Enviando…';
+        addTopup(a.id, c, m.querySelector('#tuNote').value.trim(), file).then(function (r) {
+          m.remove(); return loadConfig(true).then(function () { flash(r.sent ? 'Ingreso de ' + eur(c) + ' registrado. Pendiente de que lo valides con el email que te hemos enviado.' : 'Ingreso registrado, pero el aviso por email no se ha podido enviar. Pulsa «Reenviar aviso» en sus movimientos.', r.sent ? 'ok' : 'error'); S.accOpen = a.id; render(); });
+        }).catch(function (x) { btn.disabled = false; btn.textContent = 'Enviar para validar'; msg.textContent = errText(x); msg.hidden = false; });
+      });
+    });
+  }
   function renderAccounts(body) {
     var accs = S.accounts || [];
     body.innerHTML = '<p class="ad-meta" style="margin-bottom:0.9rem">Una cuenta guarda el dinero que una empresa o grupo ha entregado a cuenta (<b>bote</b>) para que sus clientes consuman contra él, o lo que se les ha consumido y toca <b>facturar</b>. Vincula a cada cliente a su cuenta en su ficha, y al editar una reserva con gasto puedes cargarlo al saldo. Saldo positivo = a favor del grupo; negativo = pendiente de facturar.</p>' +
       '<form class="ad-sheet-inline" id="acForm"><h2 class="ad-sub">Nueva cuenta</h2><p class="ad-msg is-error" id="acMsg" hidden></p><div class="ad-grid">' + accFields(null, 'ac') +
-      '<label class="ad-field"><span>Saldo inicial entregado (€, opcional)</span><input type="number" id="acInit" min="0" step="0.01"></label></div>' +
+      '<label class="ad-field"><span>Saldo inicial entregado (€, opcional)</span><input type="number" id="acInit" min="0" step="0.01"></label>' +
+      '<div class="ad-field"><span>Justificante de la transferencia <b style="color:var(--red)">(obligatorio si hay saldo inicial)</b></span><input type="file" id="acFile" accept="image/jpeg,image/png,image/webp,application/pdf"></div></div>' +
       '<button class="ad-btn" type="submit">Crear cuenta</button></form>' +
       '<h2 class="ad-sub" style="margin-top:1.75rem">Cuentas empresa</h2><ul class="ad-list">' + (accs.length ? accs.map(function (a) {
         var bal = accBal(a.id), mv = (S.accMoves || []).filter(function (m) { return m.account_id === a.id; }), open = S.accOpen === a.id;
         var linked = Object.keys(S.notes || {}).filter(function (k) { return (S.notes[k] || {}).account_id === a.id; }).length;
         return '<li class="ad-card mt-acc' + (a.active ? '' : ' is-past') + '"><div class="mt-acc-main"><div class="ad-name">' + esc(a.name) + ' <span class="ad-tag">' + esc(AK[a.kind] || a.kind) + '</span>' + (a.active ? '' : ' <span class="ad-tag is-red">cerrada</span>') + '</div>' +
           '<div class="ad-meta">' + (a.legal_name ? esc(a.legal_name) + ' · ' : '') + (a.tax_id ? 'CIF ' + esc(a.tax_id) + ' · ' : '') + linked + ' cliente' + (linked === 1 ? '' : 's') + ' vinculado' + (linked === 1 ? '' : 's') + ' · ' + mv.length + ' movimiento' + (mv.length === 1 ? '' : 's') + '</div>' + (accAddr(a) ? '<div class="ad-meta">Dirección fiscal: ' + esc(accAddr(a)) + '</div>' : '') + '</div>' +
-          (a.kind === 'contado' ? '<div class="mt-acc-bal"><b>Contado</b><span>sin saldo</span></div>' : '<div class="mt-acc-bal ' + (bal < 0 ? 'is-neg' : 'is-pos') + '"><b>' + eur(bal) + '</b><span>' + (bal < 0 ? (a.kind === 'empresa' ? 'a facturar a fin de mes' : 'por encima del saldo') : 'saldo a favor') + '</span></div>') +
+          (a.kind === 'contado' ? '<div class="mt-acc-bal"><b>Contado</b><span>sin saldo</span></div>' : '<div class="mt-acc-bal ' + (bal < 0 ? 'is-neg' : 'is-pos') + '"><b>' + eur(bal) + '</b><span>' + (bal < 0 ? (a.kind === 'empresa' ? 'a facturar a fin de mes' : 'por encima del saldo') : 'saldo a favor') + '</span>' + (accPending(a.id) ? '<span style="color:var(--red)">+ ' + eur(accPending(a.id)) + ' pendiente de validar</span>' : '') + '</div>') +
           '<div class="ad-actions">' + (a.kind === 'contado' ? '' : '<button class="ad-btn is-small" data-acc-top="' + a.id + '">Ingresar saldo</button> <button class="ad-btn is-small is-ghost" data-acc-adj="' + a.id + '">Ajuste</button> ') + '<button class="ad-btn is-small is-ghost" data-acc-edit="' + a.id + '">Datos fiscales</button> <button class="ad-btn is-small is-ghost" data-acc-open="' + a.id + '">' + (open ? 'Ocultar movimientos' : 'Movimientos') + '</button> <button class="ad-btn is-small is-ghost" data-acc-toggle="' + a.id + '">' + (a.active ? 'Cerrar' : 'Reabrir') + '</button></div>' +
-          (open ? '<div class="mt-acc-ledger">' + (mv.length ? '<table class="ad-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Importe</th></tr></thead><tbody>' + mv.map(function (m) { return '<tr><td class="nowrap">' + esc(fmtShort(m.created_at)) + '</td><td>' + esc(({ topup: 'Ingreso', spend: 'Consumo', adjust: 'Ajuste' })[m.kind] || m.kind) + (m.note ? ' · ' + esc(m.note) : '') + '<br><small>' + esc(m.created_by || '') + '</small></td><td class="nowrap"><b style="color:' + (m.amount_cents < 0 ? 'var(--red)' : 'var(--ok)') + '">' + (m.amount_cents > 0 ? '+' : '') + eur(m.amount_cents) + '</b></td></tr>'; }).join('') + '</tbody></table>' : '<p class="ad-meta">Sin movimientos todavía.</p>') + '</div>' : '') + '</li>';
+          (open ? '<div class="mt-acc-ledger">' + (mv.length ? '<table class="ad-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Importe</th></tr></thead><tbody>' + mv.map(function (m) {
+          var st = m.status || 'validated', off = st !== 'validated';
+          var tag = st === 'pending' ? ' <span class="ad-tag is-red">pendiente de validar</span>' : st === 'rejected' ? ' <span class="ad-tag is-red">rechazado</span>' : (m.kind === 'topup' && m.proof_path ? ' <span class="ad-tag is-green">validado</span>' : '');
+          var acts = (m.proof_path ? ' <button type="button" class="ad-btn is-small is-ghost" data-acc-proof="' + esc(m.proof_path) + '">Ver justificante</button>' : '') + (st === 'pending' ? ' <button type="button" class="ad-btn is-small is-ghost" data-acc-resend="' + m.id + '">Reenviar aviso</button>' : '');
+          return '<tr' + (off ? ' style="opacity:.6"' : '') + '><td class="nowrap">' + esc(fmtShort(m.created_at)) + '</td><td>' + esc(({ topup: 'Ingreso', spend: 'Consumo', adjust: 'Ajuste' })[m.kind] || m.kind) + (m.note ? ' · ' + esc(m.note) : '') + tag + (st === 'rejected' && m.reject_reason ? '<br><small>Motivo: ' + esc(m.reject_reason) + '</small>' : '') + '<br><small>' + esc(m.created_by || '') + '</small>' + acts + '</td><td class="nowrap"><b style="color:' + (off ? 'inherit' : m.amount_cents < 0 ? 'var(--red)' : 'var(--ok)') + (st === 'rejected' ? ';text-decoration:line-through' : '') + '">' + (m.amount_cents > 0 ? '+' : '') + eur(m.amount_cents) + '</b></td></tr>';
+        }).join('') + '</tbody></table>' : '<p class="ad-meta">Sin movimientos todavía.</p>') + '</div>' : '') + '</li>';
       }).join('') : '<li class="ad-empty">Todavía no hay cuentas. Crea la primera arriba.</li>') + '</ul>';
     var f = document.getElementById('acForm');
     f.addEventListener('submit', function (e) {
       e.preventDefault();
-      var init = cents(document.getElementById('acInit').value || 0), msg = document.getElementById('acMsg'); msg.hidden = true;
+      var init = cents(document.getElementById('acInit').value || 0), file = document.getElementById('acFile').files[0], msg = document.getElementById('acMsg'), sent = true; msg.hidden = true;
+      if (init > 0 && !file) { msg.textContent = 'Para ingresar un saldo inicial hay que adjuntar el justificante de la transferencia.'; msg.hidden = false; return; }
       api('dining_accounts', { method: 'POST', prefer: 'return=representation', body: accRead(document, 'ac') })
-        .then(function (r) { var id = (Array.isArray(r) ? r[0] : r).id; return init > 0 ? addMove(id, init, 'topup', 'Saldo inicial') : null; })
-        .then(function () { return loadConfig(true); }).then(function () { flash('Cuenta creada.', 'ok'); render(); })
+        .then(function (r) { var id = (Array.isArray(r) ? r[0] : r).id; return init > 0 ? addTopup(id, init, 'Saldo inicial', file).then(function (t) { sent = t.sent; }) : null; })
+        .then(function () { return loadConfig(true); }).then(function () { flash(init > 0 ? (sent ? 'Cuenta creada. El saldo inicial queda pendiente de que lo valides con el email.' : 'Cuenta creada, pero el aviso de validación no se ha podido enviar: reenvíalo desde sus movimientos.') : 'Cuenta creada.', sent ? 'ok' : 'error'); render(); })
         .catch(function (x) { msg.textContent = 'No se ha podido crear la cuenta' + (/relation|dining_accounts/.test(String(x && x.message)) ? ': ejecuta primero mesas_cuentas.sql en Supabase.' : '.'); msg.hidden = false; });
     });
   }
   root.addEventListener('click', function (e) {
+    var pf = e.target.closest('[data-acc-proof]');
+    if (pf) return void trOpen(pf.dataset.accProof, 'account-proofs').catch(fail);
+    var rs = e.target.closest('[data-acc-resend]');
+    if (rs) { rs.disabled = true; return void notifyTopup(rs.dataset.accResend).then(function (ok) { rs.disabled = false; flash(ok ? 'Aviso reenviado. El enlace anterior deja de valer.' : 'No se ha podido reenviar el aviso. Inténtalo de nuevo.', ok ? 'ok' : 'error'); }); }
     var t = e.target.closest('[data-acc-top],[data-acc-adj],[data-acc-open],[data-acc-toggle],[data-acc-edit]'); if (!t) return;
     var id = t.dataset.accTop || t.dataset.accAdj || t.dataset.accOpen || t.dataset.accToggle || t.dataset.accEdit, a = (S.accounts || []).filter(function (x) { return x.id === id; })[0]; if (!a) return;
     if (t.dataset.accEdit) {
@@ -1771,11 +1822,13 @@
     }
     if (t.dataset.accOpen) { S.accOpen = S.accOpen === id ? '' : id; return render(); }
     if (t.dataset.accToggle) return void api('dining_accounts?id=eq.' + id, { method: 'PATCH', body: { active: !a.active }, prefer: 'return=minimal' }).then(function () { return loadConfig(true); }).then(render).catch(fail);
-    var top = !!t.dataset.accTop;
-    var amt = prompt(top ? 'Importe entregado a cuenta por ' + a.name + ' (€):' : 'Ajuste de saldo de ' + a.name + ' (€; negativo para restar):'); if (amt == null || !String(amt).trim()) return;
-    var c = cents(amt); if (!c || (top && c < 0)) return flash('Importe no válido.', 'error');
-    var note = prompt(top ? 'Concepto (p. ej. transferencia del 12/11):' : 'Motivo del ajuste:', ''); if (note == null) return;
-    addMove(id, c, top ? 'topup' : 'adjust', note.trim()).then(function () { return loadConfig(true); }).then(function () { flash((top ? 'Saldo ingresado: ' : 'Ajuste aplicado: ') + eur(c) + '. Saldo ahora: ' + eur(accBal(id)) + '.', 'ok'); render(); }).catch(fail);
+    if (t.dataset.accTop) return void topupModal(a);
+    // Un ajuste solo puede restar: sumar saldo es «Ingresar saldo», con el justificante (también lo exige la base de datos).
+    var amt = prompt('Ajuste de saldo de ' + a.name + ' (€; solo negativo para restar. Para sumar usa «Ingresar saldo» con el justificante):'); if (amt == null || !String(amt).trim()) return;
+    var c = cents(amt); if (!c) return flash('Importe no válido.', 'error');
+    if (c > 0) return flash(TOPUP_NEED + 'Un ajuste solo puede restar saldo.', 'error');
+    var note = prompt('Motivo del ajuste:', ''); if (note == null) return;
+    addMove(id, c, 'adjust', note.trim()).then(function () { return loadConfig(true); }).then(function () { flash('Ajuste aplicado: ' + eur(c) + '. Saldo ahora: ' + eur(accBal(id)) + '.', 'ok'); render(); }).catch(fail);
   });
 
   // ─── Bloqueos ───────────────────────────────────────────────────────

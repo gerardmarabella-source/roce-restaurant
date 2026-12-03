@@ -1091,6 +1091,91 @@ async function sweepTableMails(): Promise<Response> {
   return new Response(JSON.stringify({ reminders, reviews, skipped, abandoned, expired, review_url: !!GOOGLE_REVIEW_URL }), { headers: { "content-type": "application/json" } });
 }
 
+// ─── Ingresos a un bote prepagado: justificante + validación por email ──────
+// (Sin copia oculta al equipo: el email lleva el enlace que valida, solo debe llegar al buzón de reservas.)
+// RoceCover registra el ingreso como «pendiente» con el justificante adjunto y llama a topup_notify (con la sesión del equipo).
+// La propietaria recibe un email con un enlace a roce.es/validar-ingreso/#t=… ; esa página pide los datos (topup_view) y,
+// solo cuando ella pulsa Validar o Rechazar, los decide (topup_decide). El enlace es un secreto de un solo uso: en la base de datos
+// solo se guarda su hash y no actúa por sí solo (abrirlo, o que un antivirus lo pre-cargue, no valida nada).
+const jsonRes = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "content-type": "application/json" } });
+const eurTxt = (c: number) => (c / 100).toLocaleString("es-ES", { style: "currency", currency: "EUR" });
+const madridTxt = (iso: string) => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+async function sha256Hex(t: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const TOPUP_DAYS = 14;
+// ¿La petición viene de alguien del equipo con acceso a Cuentas? (se comprueba con su propia sesión, igual que hace el panel)
+async function topupStaffOk(req: Request): Promise<boolean> {
+  const auth = req.headers.get("authorization") ?? "";
+  if (!/^Bearer\s+\S+/i.test(auth)) return false;
+  try {
+    const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/has_tab`, { method: "POST", headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, Authorization: auth, "content-type": "application/json" }, body: JSON.stringify({ t: "tables_accounts" }) });
+    return r.ok && (await r.json()) === true;
+  } catch { return false; }
+}
+async function topupNotify(moveId: string): Promise<Response> {
+  const sb = serviceClient();
+  const { data: mv } = await sb.from("dining_account_moves").select("id, account_id, amount_cents, kind, note, created_by, created_at, status").eq("id", moveId).maybeSingle();
+  if (!mv || mv.kind !== "topup") return jsonRes({ ok: false, error: "not_found" }, 404);
+  if (mv.status !== "pending") return jsonRes({ ok: false, error: "not_pending" }, 409);
+  const { data: acc } = await sb.from("dining_accounts").select("name").eq("id", mv.account_id).maybeSingle();
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const { error } = await sb.from("dining_account_approvals").upsert({ move_id: mv.id, token_hash: await sha256Hex(token), expires_at: new Date(Date.now() + TOPUP_DAYS * 86400000).toISOString() });
+  if (error) { console.error("topup_notify:", error.message); return jsonRes({ ok: false, error: "db" }, 500); }
+  const link = `${SITE}/validar-ingreso/#t=${token}`;
+  const name = esc(String(acc?.name ?? "cuenta"));
+  await mailStaff(`Validar ingreso de ${eurTxt(mv.amount_cents)} en «${acc?.name ?? "cuenta"}»`, `
+    <h2 style="margin:0 0 12px;font:700 20px Arial,sans-serif;color:#fff">Ingreso pendiente de validar</h2>
+    <p style="margin:0 0 14px">${esc(String(mv.created_by || "El equipo"))} ha registrado un ingreso en el bote prepagado de <b>${name}</b> y ha adjuntado el justificante de la transferencia.</p>
+    <p style="margin:0 0 14px;padding:12px 14px;background:#1a1a1a;border-left:3px solid #fff">Importe: <b>${eurTxt(mv.amount_cents)}</b><br>Concepto: ${esc(String(mv.note || "—"))}<br>Registrado: ${esc(madridTxt(mv.created_at))}</p>
+    <p style="margin:0 0 18px">Hasta que lo valides, <b>este importe no cuenta como saldo</b>. Comprueba en el banco que el dinero ha llegado y revisa el justificante antes de validar.</p>
+    <p style="margin:0 0 18px"><a href="${link}" style="display:inline-block;padding:13px 22px;background:#fff;color:#0a0a0a;font:700 15px Arial,sans-serif;text-decoration:none">Revisar justificante y validar</a></p>
+    <p style="margin:0;font-size:12px;color:#888">El enlace caduca en ${TOPUP_DAYS} días y es personal: no lo reenvíes. Quien lo abra podrá validar o rechazar este ingreso.</p>`);
+  return jsonRes({ ok: true });
+}
+// Busca el ingreso al que da acceso un enlace. El enlace solo sirve mientras no se ha decidido y no ha caducado.
+async function topupFind(token: string) {
+  if (!/^[0-9a-f]{64}$/.test(token)) return null;
+  const sb = serviceClient();
+  const { data: ap } = await sb.from("dining_account_approvals").select("move_id, expires_at").eq("token_hash", await sha256Hex(token)).maybeSingle();
+  if (!ap) return null;
+  const { data: mv } = await sb.from("dining_account_moves").select("id, account_id, amount_cents, kind, note, created_by, created_at, status, proof_path, decided_at, reject_reason").eq("id", ap.move_id).maybeSingle();
+  if (!mv || mv.kind !== "topup") return null;
+  const { data: acc } = await sb.from("dining_accounts").select("name").eq("id", mv.account_id).maybeSingle();
+  return { sb, mv, accName: String(acc?.name ?? ""), expired: new Date(ap.expires_at).getTime() < Date.now() };
+}
+async function topupView(token: string): Promise<Response> {
+  const f = await topupFind(token);
+  if (!f) return jsonRes({ state: "invalid" });
+  const { sb, mv } = f;
+  const base = { account: f.accName, amount_cents: mv.amount_cents, note: mv.note, created_by: mv.created_by, created_at: mv.created_at, decided_at: mv.decided_at, reject_reason: mv.reject_reason };
+  if (mv.status !== "pending") return jsonRes({ state: mv.status, ...base });
+  if (f.expired) return jsonRes({ state: "expired", ...base });
+  const { data: rows } = await sb.from("dining_account_moves").select("amount_cents").eq("account_id", mv.account_id).eq("status", "validated");
+  const balance = (rows ?? []).reduce((n: number, r: any) => n + r.amount_cents, 0);
+  let proof_url = "";
+  const sg = await fetch(`${Deno.env.get("SUPABASE_URL")}/storage/v1/object/sign/account-proofs/${mv.proof_path}`, { method: "POST", headers: { apikey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`, "content-type": "application/json" }, body: JSON.stringify({ expiresIn: 900 }) }).catch(() => null);
+  if (sg && sg.ok) { const d = await sg.json().catch(() => ({})); if (d.signedURL) proof_url = `${Deno.env.get("SUPABASE_URL")}/storage/v1${d.signedURL}`; }
+  return jsonRes({ state: "pending", ...base, balance_cents: balance, proof_url, proof_pdf: /\.pdf$/i.test(mv.proof_path) });
+}
+async function topupDecide(token: string, decision: string, reason: string): Promise<Response> {
+  if (decision !== "validate" && decision !== "reject") return jsonRes({ ok: false, error: "bad_decision" }, 400);
+  const f = await topupFind(token);
+  if (!f) return jsonRes({ ok: false, state: "invalid" });
+  if (f.mv.status !== "pending") return jsonRes({ ok: false, state: f.mv.status });
+  if (f.expired) return jsonRes({ ok: false, state: "expired" });
+  const ok = decision === "validate";
+  // Condición «sigue pendiente»: si dos personas abren el enlace a la vez, solo una decide.
+  const { data: upd, error } = await f.sb.from("dining_account_moves").update({ status: ok ? "validated" : "rejected", decided_at: new Date().toISOString(), decided_by: "email", reject_reason: ok ? "" : reason.slice(0, 300) }).eq("id", f.mv.id).eq("status", "pending").select("id");
+  if (error) { console.error("topup_decide:", error.message); return jsonRes({ ok: false, error: "db" }, 500); }
+  if (!upd || !upd.length) return jsonRes({ ok: false, state: "decided" });
+  await mailStaff(`Ingreso ${ok ? "validado" : "rechazado"}: ${eurTxt(f.mv.amount_cents)} en «${f.accName}»`, `
+    <p style="margin:0 0 12px">El ingreso de <b>${eurTxt(f.mv.amount_cents)}</b> en el bote de <b>${esc(f.accName)}</b> (${esc(String(f.mv.note || "sin concepto"))}) ha sido <b>${ok ? "validado: ya cuenta como saldo" : "rechazado: no suma al saldo"}</b>.${!ok && reason ? `<br>Motivo: ${esc(reason.slice(0, 300))}` : ""}</p>`);
+  return jsonRes({ ok: true, state: ok ? "validated" : "rejected" });
+}
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-webhook-secret, x-sweep-secret",
@@ -1105,6 +1190,12 @@ Deno.serve(async (req) => {
   if ((payload.action === "table_sweep" || payload.action === "list_sweep") && (!SWEEP_SECRET || !safeEq(req.headers.get("x-sweep-secret") ?? "", SWEEP_SECRET))) {
     return new Response("forbidden", { status: 403, headers: CORS });
   }
+  if (payload.action === "topup_notify") {
+    if (!(await topupStaffOk(req))) return jsonRes({ ok: false, error: "forbidden" }, 403);
+    return await topupNotify(String(payload.move_id ?? ""));
+  }
+  if (payload.action === "topup_view") return await topupView(String(payload.token ?? ""));
+  if (payload.action === "topup_decide") return await topupDecide(String(payload.token ?? ""), String(payload.decision ?? ""), String(payload.reason ?? ""));
   if (payload.action === "table_sweep") {
     const r = await sweepTableMails();
     return new Response(await r.text(), { status: r.status, headers: CORS });
