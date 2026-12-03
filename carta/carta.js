@@ -3,7 +3,7 @@
    Los datos están en carta-data.js y solo se descargan al abrirla. Enlaces directos: /#carta, /#carta-cocteles… */
 (function () {
   'use strict';
-  var V = '9', BASE = '/carta/', dlg = null, cur = 'menu', loading = null, lastFocus = null, byKeyboard = false;
+  var V = '10', BASE = '/carta/', dlg = null, cur = 'menu', loading = null, lastFocus = null, byKeyboard = false;
   /* Medidas de los títulos: reservan su hueco para que la hoja no salte mientras cargan. */
   var DIM = { 't-celebracion': [900, 378], 't-menu': [900, 420], 't-desserts': [676, 329], 't-drinks': [900, 471], 't-cocktails': [900, 424], 't-wines': [769, 377], 't-spirits': [757, 531] };
   var AL = {
@@ -60,6 +60,14 @@
     dlg.querySelector('.cm-paper').dataset.tone = tab.tone;
     var on = dlg.querySelector('[data-tab="' + cur + '"]'), bar = dlg.querySelector('.cm-tabs');
     if (on) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+    tabsHint();
+  }
+  /* En pantallas estrechas no caben todas las pestañas: se avisa con una flecha y un degradado en el lado donde hay más. */
+  function tabsHint() {
+    if (!dlg) return;
+    var bar = dlg.querySelector('.cm-tabs'), wrap = dlg.querySelector('.cm-tabs-wrap');
+    wrap.classList.toggle('has-l', bar.scrollLeft > 2);
+    wrap.classList.toggle('has-r', bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 2);
   }
   function go(id, dir) {
     cur = id; paint();
@@ -71,13 +79,16 @@
   /* ── Abrir y cerrar ── */
   function build() {
     dlg = document.createElement('dialog'); dlg.className = 'cm-dlg';
-    dlg.innerHTML = '<div class="cm-stage"><div class="cm-paper"><header class="cm-head"><div class="cm-tabs" role="tablist"></div><button type="button" class="cm-close">✕</button></header>' +
+    dlg.innerHTML = '<div class="cm-stage"><div class="cm-paper"><header class="cm-head"><div class="cm-tabs-wrap"><div class="cm-tabs" role="tablist"></div><button type="button" class="cm-more cm-more-l" aria-hidden="true" tabindex="-1"></button><button type="button" class="cm-more cm-more-r" aria-hidden="true" tabindex="-1"></button></div><button type="button" class="cm-close">✕</button></header>' +
       '<div class="cm-body" tabindex="0"></div><footer class="cm-cta"><a class="cm-book-cta" href="/reservas/"></a></footer></div><div class="cm-flip" aria-hidden="true"><img alt=""></div></div>';
     document.body.appendChild(dlg);
     dlg.addEventListener('click', function (e) {
+      var mb = e.target.closest('.cm-more'); if (mb) { var bar = dlg.querySelector('.cm-tabs'); return void bar.scrollBy({ left: (mb.classList.contains('cm-more-r') ? 1 : -1) * bar.clientWidth * 0.6, behavior: 'smooth' }); }
       var tb = e.target.closest('[data-tab]'); if (tb) return void go(tb.dataset.tab);
       if (e.target.closest('.cm-close') || e.target === dlg || e.target.classList.contains('cm-stage')) close();
     });
+    dlg.querySelector('.cm-tabs').addEventListener('scroll', tabsHint, { passive: true });
+    window.addEventListener('resize', tabsHint);
     dlg.addEventListener('cancel', function (e) { e.preventDefault(); close(); });
     dlg.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); });
     // Pasar de hoja deslizando el dedo
