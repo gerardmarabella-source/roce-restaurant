@@ -3,7 +3,7 @@
    Los datos están en carta-data.js y solo se descargan al abrirla. Enlaces directos: /#carta, /#carta-cocteles… */
 (function () {
   'use strict';
-  var V = '14', BASE = '/carta/', dlg = null, cur = 'menu', loading = null, lastFocus = null, byKeyboard = false;
+  var V = '15', BASE = '/carta/', WA_NUMBER = '34614073163', dlg = null, cur = 'menu', loading = null, lastFocus = null, byKeyboard = false;
   /* Medidas de los títulos: reservan su hueco para que la hoja no salte mientras cargan. */
   var DIM = { 't-celebracion': [900, 378], 't-nochevieja': [1000, 296], 't-menu': [900, 420], 't-desserts': [676, 329], 't-drinks': [900, 471], 't-cocktails': [900, 424], 't-wines': [769, 377], 't-spirits': [757, 531] };
   var AL = {
@@ -61,7 +61,10 @@
     dlg.setAttribute('aria-label', t('title'));
     dlg.querySelector('.cm-tabs').innerHTML = tabs().map(function (x) { return '<button type="button" role="tab" data-tab="' + x.id + '" data-tone="' + x.tone + '" aria-selected="' + (x.id === cur) + '">' + esc(x.label[lang()]) + '</button>'; }).join('');
     dlg.querySelector('.cm-close').setAttribute('aria-label', t('close'));
-    dlg.querySelector('.cm-book-cta').textContent = t('book');
+    var cta = dlg.querySelector('.cm-book-cta'); cta.textContent = t('book');
+    /* Solo en el menú de Nochevieja (tab.wa) «Reservar mesa» abre el WhatsApp de ROCE; en las demás pestañas va a Reservas. */
+    if (tab.wa) { cta.href = 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(tab.wa[lang()]); cta.target = '_blank'; cta.rel = 'noopener'; }
+    else { cta.href = '/reservas/'; cta.removeAttribute('target'); cta.removeAttribute('rel'); }
     var body = dlg.querySelector('.cm-body'); body.innerHTML = pageHtml(tab); body.scrollTop = 0;
     dlg.querySelector('.cm-paper').dataset.tone = tab.tone;
     var on = dlg.querySelector('[data-tab="' + cur + '"]'), bar = dlg.querySelector('.cm-tabs');
