@@ -41,6 +41,7 @@ html.cm-on, html.cm-on body { overflow: hidden; }
 .cm-sec h3 img { height: 1.45rem; width: auto; max-width: 100%; object-fit: contain; object-position: left; }
 .cm-sec h3 img[data-h="para-acompanar"] { height: 1.8rem; }
 .cm-sec h3 img[data-h^="cocteles"] { height: 1.55rem; }
+.cm-sec h3 img[data-h="tequilas"] { height: 1.75rem; }     /* la Q lleva cola: misma altura de letra que el resto */
 .cm-list { list-style: none; margin: 0; padding: 0; }
 .cm-item { padding: 0.5rem 0; }
 .cm-line { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }

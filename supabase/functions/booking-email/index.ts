@@ -1105,6 +1105,15 @@ async function sha256Hex(t: string): Promise<string> {
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 const TOPUP_DAYS = 14;
+// El aviso de validar un ingreso va SIEMPRE y SOLO a esta dirección (no al buzón de reservas ni a copias ocultas): el enlace es un secreto.
+const TOPUP_APPROVER = "gerard@roce.es";
+async function mailTopupApprover(subject: string, htmlContent: string): Promise<boolean> {
+  try {
+    const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: brevoHeaders, body: JSON.stringify({ sender: { name: "ROCE", email: FROM }, to: [{ email: TOPUP_APPROVER }], subject, htmlContent: mailShell(`<tr><td style="padding:24px 24px 32px;color:#ddd;font:15px/1.6 Arial,sans-serif">${htmlContent}</td></tr>`) }) });
+    if (!r.ok) { console.error("aviso de ingreso no enviado:", r.status, (await r.text()).slice(0, 300)); return false; }
+    return true;
+  } catch (e) { console.error("aviso de ingreso no enviado:", String(e)); return false; }
+}
 // ¿La petición viene de alguien del equipo con acceso a Cuentas? (se comprueba con su propia sesión, igual que hace el panel)
 async function topupStaffOk(req: Request): Promise<boolean> {
   const auth = req.headers.get("authorization") ?? "";
@@ -1126,14 +1135,14 @@ async function topupNotify(moveId: string): Promise<Response> {
   if (error) { console.error("topup_notify:", error.message); return jsonRes({ ok: false, error: "db" }, 500); }
   const link = `${SITE}/validar-ingreso/#t=${token}`;
   const name = esc(String(acc?.name ?? "cuenta"));
-  await mailStaff(`Validar ingreso de ${eurTxt(mv.amount_cents)} en «${acc?.name ?? "cuenta"}»`, `
+  const sent = await mailTopupApprover(`Validar ingreso de ${eurTxt(mv.amount_cents)} en «${acc?.name ?? "cuenta"}»`, `
     <h2 style="margin:0 0 12px;font:700 20px Arial,sans-serif;color:#fff">Ingreso pendiente de validar</h2>
     <p style="margin:0 0 14px">${esc(String(mv.created_by || "El equipo"))} ha registrado un ingreso en el bote prepagado de <b>${name}</b> y ha adjuntado el justificante de la transferencia.</p>
     <p style="margin:0 0 14px;padding:12px 14px;background:#1a1a1a;border-left:3px solid #fff">Importe: <b>${eurTxt(mv.amount_cents)}</b><br>Concepto: ${esc(String(mv.note || "—"))}<br>Registrado: ${esc(madridTxt(mv.created_at))}</p>
     <p style="margin:0 0 18px">Hasta que lo valides, <b>este importe no cuenta como saldo</b>. Comprueba en el banco que el dinero ha llegado y revisa el justificante antes de validar.</p>
     <p style="margin:0 0 18px"><a href="${link}" style="display:inline-block;padding:13px 22px;background:#fff;color:#0a0a0a;font:700 15px Arial,sans-serif;text-decoration:none">Revisar justificante y validar</a></p>
     <p style="margin:0;font-size:12px;color:#888">El enlace caduca en ${TOPUP_DAYS} días y es personal: no lo reenvíes. Quien lo abra podrá validar o rechazar este ingreso.</p>`);
-  return jsonRes({ ok: true });
+  return sent ? jsonRes({ ok: true }) : jsonRes({ ok: false, error: "mail" }, 502);
 }
 // Busca el ingreso al que da acceso un enlace. El enlace solo sirve mientras no se ha decidido y no ha caducado.
 async function topupFind(token: string) {
