@@ -1292,7 +1292,7 @@
       '<details class="mt-more"><summary>Tipo de reserva y cobro</summary><div class="ad-grid">' +
       '<label class="ad-field"><span>Tipo de reserva</span><select id="nwKind"><option value="normal">Reserva normal</option><option value="walkin">Walk-in (sin reserva previa)</option><option value="group">Grupo</option><option value="private">Comida / evento privado</option></select></label>' +
       '<label class="ad-field"><span>Garantía / cobro</span><select id="nwType"><option value="free">Gratuita (queda confirmada al momento)</option><option value="card">Con tarjeta de garantía (no se cobra; se le envía un email)</option><option value="deposit">Con cobro / fianza (se le envía un email para pagar)</option><option value="transfer">Transferencia bancaria (queda confirmada; el pago se marca aparte)</option></select></label>' +
-      '<label class="ad-field" id="nwAmtRow"><span>Importe (€)</span><input type="number" id="nwAmt" min="1" step="0.5" value="20"></label>' +
+      '<label class="ad-field" id="nwAmtRow"><span>Importe total (€)</span><input type="number" id="nwAmt" min="1" step="0.5" value="20"></label>' +
       '<label class="ad-field" id="nwTrStRow" hidden><span>Estado de la transferencia</span><select id="nwTrSt"><option value="pending">Pendiente</option><option value="paid">Pagado</option></select></label>' +
       '<div class="ad-field full" id="nwTrFileRow" hidden><span>Comprobante de pago <b style="color:var(--red)">(obligatorio para marcar como pagado)</b></span><input type="file" id="nwTrFile" accept="image/jpeg,image/png,image/webp,application/pdf"></div>' +
       '</div><p class="ad-hint" id="nwTypeNote" style="margin:0.2rem 0 0.8rem"></p></details>' +
@@ -1318,7 +1318,14 @@
       function depRow() {
         var z = S.zones.filter(function (x) { return x.id === q('nwZone').value; })[0] || {};
         q('nwType').value = z.payment_mode === 'card' ? 'card' : z.payment_mode === 'deposit' ? 'deposit' : 'free';
-        q('nwAmt').value = z.deposit_cents > 0 ? z.deposit_cents / 100 : 20; typeUi();
+        amtTouched = false; defAmt(z); typeUi();
+      }
+      // Importe por defecto = el de la zona; si la zona cobra por persona, se multiplica por las personas de la reserva (antes salía solo el de una persona).
+      var amtTouched = false;
+      function defAmt(z) {
+        z = z || S.zones.filter(function (x) { return x.id === q('nwZone').value; })[0] || {};
+        var n = Math.max(1, +q('nwParty').value || 1);
+        q('nwAmt').value = z.deposit_cents > 0 ? (z.deposit_per_person ? z.deposit_cents * n : z.deposit_cents) / 100 : 20;
       }
       function typeUi() {
         var ty = q('nwType').value; q('nwAmtRow').hidden = ty === 'free'; q('nwTrStRow').hidden = ty !== 'transfer'; q('nwTrFileRow').hidden = !(ty === 'transfer' && q('nwTrSt').value === 'paid');
@@ -1337,7 +1344,7 @@
         q('nwPicks').innerHTML = tablesPicker(q('nwZone').value, keep, busy);
       }
       pickSvc(); depRow(); refreshPicks();
-      if (pre.prefill) { q('nwName').value = pre.prefill.name || ''; q('nwEmail').value = pre.prefill.email || ''; q('nwPhone').value = pre.prefill.phone || ''; q('nwParty').value = pre.prefill.party || 2; }
+      if (pre.prefill) { q('nwName').value = pre.prefill.name || ''; q('nwEmail').value = pre.prefill.email || ''; q('nwPhone').value = pre.prefill.phone || ''; q('nwParty').value = pre.prefill.party || 2; defAmt(); }
       /* Clientes ya guardados: al escribir nombre, teléfono o email se ofrecen sugerencias y, al elegir una, se rellenan los datos (y las alergias/etiquetas de su ficha). */
       var plain = function (x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); };
       var crmReady = S.crmMap && Object.keys(S.crmMap).length ? Promise.resolve() : A.api('rpc/dining_crm', { method: 'POST', body: {} }).then(function (r) { S.crmMap = S.crmMap || {}; (r || []).forEach(function (c) { S.crmMap[c.customer_key] = c; }); }).catch(function () {});
@@ -1376,6 +1383,8 @@
       ['nwTime', 'nwDate'].forEach(function (id) { q(id).addEventListener('change', function () { pickSvc(); refreshPicks(); }); });
       q('nwZone').addEventListener('change', function () { pickSvc(); depRow(); q('nwPicks').innerHTML = ''; refreshPicks(); });
       q('nwType').addEventListener('change', typeUi); q('nwTrSt').addEventListener('change', typeUi);
+      q('nwAmt').addEventListener('input', function () { amtTouched = true; });
+      q('nwParty').addEventListener('input', function () { if (!amtTouched) defAmt(); });   // al cambiar las personas se recalcula, salvo que ya hayas escrito tú el importe
       q('nwKind').addEventListener('change', function () { if (q('nwKind').value === 'walkin') q('nwSeated').checked = true; });
       [].forEach.call(m.querySelectorAll('input[name="nwAuto"]'), function (r) { r.addEventListener('change', refreshPicks); });
       if (q('nwHold')) q('nwHold').addEventListener('click', function () { var ids = [].map.call(q('nwPicks').querySelectorAll('input:checked'), function (i) { return i.value; }); m.remove(); openHold({ date: q('nwDate').value, time: q('nwTime').value, zone: q('nwZone').value, tables: ids.length ? ids : preIds }); });

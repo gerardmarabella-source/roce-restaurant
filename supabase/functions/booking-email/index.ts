@@ -619,9 +619,10 @@ const TT = {
     privacy: "BRUNCH DINNER ETC. SL (ROCE) trata tus datos para gestionar tu reserva. Más información y tus derechos en https://roce.es/privacidad.html o escribiendo a reservas@roce.es.",
     guarantee: "Garantía", guaranteeVal: (m: string) => `${m} solo si no vienes`, penalty: "Penalización", charged: "Cobrado a tu tarjeta",
     duration: "Duración de la mesa", durTxt: (d: string, g: number) => `Tu mesa estará disponible ${d}. La mantenemos ${g} min desde la hora reservada: pasado ese tiempo la damos por no presentada.`,
-    cardPayIntro: (m: string, until: string, h: number) => `Hemos guardado tu mesa. Para confirmarla, añade una tarjeta como garantía antes del ${until}. No se cobra nada ahora: solo si no vienes o anulas con menos de ${h} h de antelación se cobrarán ${m} automáticamente. Si no la añades, la mesa se liberará.`,
+    cardPayIntro: (_m: string, until: string, _h: number) => `Hemos guardado tu mesa. Para confirmarla, añade una tarjeta como garantía antes del ${until}. No se cobra nada ahora. Si no la añades, la mesa se liberará.`,
     cardPayBtn: "Añadir tarjeta (no se cobra nada)",
-    cardTxt: (m: string, h: number) => `No se ha cobrado nada. ATENCIÓN: si no te presentas o anulas con menos de ${h} h de antelación, se cobrarán ${m} automáticamente a la tarjeta que has dado como garantía.`,
+    cardTxt: (m: string, h: number) => `Puedes cancelar o modificar tu reserva sin cargo alguno hasta ${h} horas antes de tu llegada prevista. Pasado ese plazo, o si no te presentas, se cobrará una tarifa de cancelación de ${m} a la tarjeta que has dado para garantizar tu reserva. Ahora no se te cobra nada.`,
+    policyTitle: "Política de cancelación", policyCancel: "Si necesitas cancelar, puedes hacerlo fácilmente desde este enlace:", policyLink: "Cancelar", perPerson: (u: string) => `${u} por persona`,
     cxReleased: "No se ha cobrado nada y tu tarjeta ya no queda como garantía.", cxLate: (m: string) => `Como la anulación se hizo con poca antelación, se cobrarán ${m} a la tarjeta que dejaste como garantía.`,
     chSubject: "Cobro por no presentación · ROCE", chTitle: "Penalización cobrada", chIntro: (m: string) => `Hemos cobrado ${m} a tu tarjeta por la no presentación o anulación tardía de tu reserva.`,
   },
@@ -642,9 +643,10 @@ const TT = {
     privacy: "BRUNCH DINNER ETC. SL (ROCE) processes your data to manage your booking. More information and your rights at https://roce.es/privacidad.html or by writing to reservas@roce.es.",
     guarantee: "Guarantee", guaranteeVal: (m: string) => `${m} only if you do not show up`, penalty: "Penalty", charged: "Charged to your card",
     duration: "Table time", durTxt: (d: string, g: number) => `Your table will be available for ${d}. We hold it for ${g} min after the booked time: after that we treat it as a no-show.`,
-    cardPayIntro: (m: string, until: string, h: number) => `We are holding your table. To confirm it, add a card as a guarantee before ${until}. Nothing is charged now: only if you don't show up or cancel less than ${h} h in advance will ${m} be charged automatically. If you don't add it, the table will be released.`,
+    cardPayIntro: (_m: string, until: string, _h: number) => `We are holding your table. To confirm it, add a card as a guarantee before ${until}. Nothing is charged now. If you don't add it, the table will be released.`,
     cardPayBtn: "Add card (nothing is charged)",
-    cardTxt: (m: string, h: number) => `Nothing has been charged. WARNING: if you don't show up or cancel less than ${h} h in advance, ${m} will be charged automatically to the card you gave as a guarantee.`,
+    cardTxt: (m: string, h: number) => `You can cancel or change your booking free of charge up to ${h} hours before your expected arrival. After that, or if you do not show up, a cancellation fee of ${m} will be charged to the card you gave to guarantee your booking. Nothing is charged now.`,
+    policyTitle: "Cancellation policy", policyCancel: "If you need to cancel, you can do it easily from this link:", policyLink: "Cancel", perPerson: (u: string) => `${u} per person`,
     cxReleased: "Nothing has been charged and your card is no longer held as a guarantee.", cxLate: (m: string) => `As the cancellation was made at short notice, ${m} will be charged to the card you left as a guarantee.`,
     chSubject: "No-show charge · ROCE", chTitle: "Fee charged", chIntro: (m: string) => `We have charged ${m} to your card for the no-show or late cancellation of your booking.`,
   },
@@ -658,7 +660,7 @@ async function sendTableEmail(kind: "ok" | "pay" | "cancel" | "refund" | "charge
   const l = b.lang === "en" ? "en" : "es";
   const t = TT[l];
   const { data: sv } = await serviceClient().from("dining_services").select("duration_min, grace_min, end_note_es, end_note_en").eq("id", b.service_id).maybeSingle();
-  const { data: z } = await serviceClient().from("dining_zones").select("name_es, name_en, free_cancel_hours, payment_mode").eq("id", b.zone_id).maybeSingle();
+  const { data: z } = await serviceClient().from("dining_zones").select("name_es, name_en, free_cancel_hours, payment_mode, deposit_cents, deposit_per_person").eq("id", b.zone_id).maybeSingle();
   const hours = z?.free_cancel_hours ?? 24;
   const card = (b.pay_mode || z?.payment_mode) === "card";
   const zone = z ? (l === "en" && z.name_en ? z.name_en : z.name_es) : "";
@@ -675,6 +677,7 @@ async function sendTableEmail(kind: "ok" | "pay" | "cancel" | "refund" | "charge
   const durMin = Math.round((new Date(b.ends_at).getTime() - starts.getTime()) / 60000);
   const fmtD = (m: number) => { const h = Math.floor(m / 60), r = m % 60; return (h ? `${h} h` : "") + (h && r ? " " : "") + (r ? `${r} min` : ""); };
   let rows: string[][] = [[t.ref, b.ref], [t.date, day], [t.time, hm], [t.party, String(b.party)], ...(zone ? [[t.zone, zone]] : []), ...(dep > 0 ? [card ? [t.guarantee, t.guaranteeVal(money(dep))] : [t.deposit, money(dep)]] : []), ...(durMin > 0 ? [[t.duration, fmtD(durMin)]] : [])];
+  if (card && (kind === "ok" || kind === "pay" || kind === "updated")) rows = rows.filter((r) => r[0] !== t.guarantee);   // la garantía se explica en «Política de cancelación», no como fila de importe
   let title = t.okTitle, intro: string = t.okIntro, subject = t.okSubject(amb, when), extra = "", button = btnHtml(page, t.manageBtn);
   if (kind === "grow") {
     title = t.growTitle; intro = t.growIntro(Number(b.party), Number(b.grow_party), money(Number(b.grow_deposit_cents ?? 0)), hours); subject = t.growSubject(when); button = btnHtml(page, t.growBtn);
@@ -699,9 +702,15 @@ async function sendTableEmail(kind: "ok" | "pay" | "cancel" | "refund" | "charge
   }
   if (kind === "ok" || kind === "pay" || kind === "updated") {
     if (durMin > 0) extra += `<tr><td style="padding:14px 24px 0;color:#ddd;font:13px/1.5 Arial,sans-serif">${esc(t.durTxt(fmtD(durMin), sv?.grace_min ?? 15) + ((l === "en" ? sv?.end_note_en : sv?.end_note_es) ? " " + (l === "en" ? sv?.end_note_en : sv?.end_note_es) : ""))}</td></tr>`;
-    if (dep > 0) extra += `<tr><td style="padding:14px 24px 0;color:#ddd;font:13px/1.5 Arial,sans-serif">${esc(card ? t.cardTxt(money(dep), hours) : t.depTxt(money(dep), hours))}</td></tr>`;
+    if (dep > 0 && card) {
+      const unit = Number(z?.deposit_cents ?? 0), party = Number(b.party ?? 1);
+      const fee = z?.deposit_per_person && party > 1 && unit > 0 && dep === unit * party ? `${money(dep)} (${t.perPerson(money(unit))})` : money(dep);
+      extra += `<tr><td style="padding:18px 24px 0;color:#fff;font:bold 14px Arial,sans-serif">${esc(t.policyTitle)}</td></tr>`
+        + `<tr><td style="padding:6px 24px 0;color:#ddd;font:13px/1.5 Arial,sans-serif">${esc(t.cardTxt(fee, hours))}</td></tr>`
+        + `<tr><td style="padding:10px 24px 0;color:#ddd;font:13px/1.5 Arial,sans-serif">${esc(t.policyCancel)} <a href="${page}" style="color:#fff;text-decoration:underline">${esc(t.policyLink)}</a></td></tr>`;
+    } else if (dep > 0) extra += `<tr><td style="padding:14px 24px 0;color:#ddd;font:13px/1.5 Arial,sans-serif">${esc(t.depTxt(money(dep), hours))}</td></tr>`;
     if (b.ambience === "night") extra += `<tr><td style="padding:10px 24px 0;color:#e5453a;font:14px Arial,sans-serif">${esc(t.age)}</td></tr>`;
-    extra += `<tr><td style="padding:10px 24px 0;color:#aaa;font:13px/1.5 Arial,sans-serif">${esc(t.late)}</td></tr>`;
+    if (!(card && dep > 0)) extra += `<tr><td style="padding:10px 24px 0;color:#aaa;font:13px/1.5 Arial,sans-serif">${esc(t.late)}</td></tr>`;   // con tarjeta, el aviso de cancelación ya lleva su enlace
   }
   const html = mailShell(`
 <tr><td style="padding:28px 24px 8px;color:#fff;font:32px Arial,sans-serif;text-transform:uppercase">${esc(title)}</td></tr>
