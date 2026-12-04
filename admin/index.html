@@ -622,7 +622,10 @@
       events = r[0] || []; bookings = r[1] || []; lists = r[2] || []; renderEvents(); renderBookingFilter(); renderBookings(); return true;
     }).catch(function (e) { if (quiet === true) throw e; flash('No se han podido cargar los datos: ' + e.message, 'error'); });
   }
-  function taken(id) { return bookings.filter(function (b) { return b.event_id === id && b.status !== 'cancelled'; }).reduce(function (n, b) { return n + b.qty; }, 0); }
+  // Compra a medias: pendiente de pago y de hace más de 30 min. Su plaza ya está libre (la base de datos solo retiene una compra sin pagar 30 min),
+  // así que no cuenta como activa ni ocupa aforo en el panel. Sigue visible como «Caducada» por si hay que cancelarla o marcarla cobrada.
+  function stale(b) { return b.status === 'pending' && b.payment_status === 'pending' && Date.now() - new Date(b.created_at).getTime() > 30 * 60000; }
+  function taken(id) { return bookings.filter(function (b) { return b.event_id === id && b.status !== 'cancelled' && !stale(b); }).reduce(function (n, b) { return n + b.qty; }, 0); }
   function eventById(id) { return events.filter(function (e) { return e.id === id; })[0]; }
 
   // ─── Pestañas ───────────────────────────────────────────────────────
@@ -948,8 +951,8 @@
   var PAY = { free: 'Gratis', pending: 'Por cobrar', paid: 'Cobrado', refunded: 'Devuelto', failed: 'Fallido' };
   function renderBookings() {
     var list = filteredBookings();
-    var active = list.filter(function (b) { return b.status !== 'cancelled'; });
-    $('bkSummary').textContent = active.length + ' reservas activas · ' + active.reduce(function (n, b) { return n + b.qty; }, 0) + ' entradas';
+    var active = list.filter(function (b) { return b.status !== 'cancelled' && !stale(b); }), nst = list.filter(stale).length;
+    $('bkSummary').textContent = active.length + ' reservas activas · ' + active.reduce(function (n, b) { return n + b.qty; }, 0) + ' entradas' + (nst ? ' · ' + nst + (nst === 1 ? ' caducada sin pagar' : ' caducadas sin pagar') : '');
     $('bkEmpty').hidden = list.length > 0;
     $('bkBody').innerHTML = list.map(function (b) {
       var e = eventById(b.event_id);
@@ -959,7 +962,7 @@
         '<td>' + esc(b.name) + (b.dni ? '<br><span class="ad-meta">DNI ' + esc(b.dni) + '</span>' : '') + (b.notes ? '<br><span class="ad-meta">' + esc(b.notes) + '</span>' : '') + '</td>' +
         '<td>' + esc(b.email) + '<br>' + esc(b.phone) + (b.marketing_optin ? '<br><span class="ad-tag is-green">Quiere novedades</span>' : '') + '</td>' +
         '<td>' + b.qty + '<br><span class="ad-meta">' + esc(money(b.total_cents)) + '</span></td>' +
-        '<td>' + esc(STATUS[b.status]) + '</td><td>' + esc(PAY[b.payment_status]) + invoiceCell(b) + '</td>' +
+        '<td>' + (stale(b) ? '<span class="ad-tag">Caducada</span><br><span class="ad-meta">sin pagar, plaza libre</span>' : esc(STATUS[b.status])) + '</td><td>' + esc(PAY[b.payment_status]) + invoiceCell(b) + '</td>' +
         '<td class="nowrap">' + (!can('bookings_manage') ? '<span class="ad-meta">Solo ver</span>' : b.payment_status === 'paid'
           ? (myRole === 'admin' ? '<button class="ad-btn is-small is-danger" data-id="' + b.id + '" data-act="refund" type="button">Devolver</button>' : '<span class="ad-meta">Devolver: solo admin</span>')
           : (b.status !== 'cancelled' ? '<button class="ad-btn is-small is-danger" data-id="' + b.id + '" data-act="cancel" type="button">Cancelar</button>' : '')) +
