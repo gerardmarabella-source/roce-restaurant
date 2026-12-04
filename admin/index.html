@@ -604,20 +604,23 @@
       $('teamTab').textContent = myRole === 'admin' ? 'Equipo' : 'Mi cuenta';
       $('whoami').textContent = session.email;
       $('loginView').hidden = true; $('appView').hidden = false;
-      applyTabs(); loadMyNotify();
+      applyTabs(); loadMyNotify(); if (window.ROCE_ADMIN && window.ROCE_ADMIN.live) window.ROCE_ADMIN.live.connect();
       return loadAll();
     }).catch(function () { saveSession(null); showLogin('La sesión ha caducado. Entra de nuevo.'); });
   }
 
   // ─── Datos ──────────────────────────────────────────────────────────
   var events = [], bookings = [], lists = [];
-  function loadAll() {
+  // quiet = actualización en directo/periódica: no avisa si falla y no repinta si no ha cambiado nada (devuelve true si hubo cambios).
+  function loadAll(quiet) {
     return Promise.all([
       api('events?select=*&order=starts_at.desc'),
       api('bookings?select=*,invoices(number,kind,doc_type,drive_url)&order=created_at.desc'),
       api('guest_lists?select=*,guest_list_entries(*)&order=created_at.desc')
-    ]).then(function (r) { events = r[0] || []; bookings = r[1] || []; lists = r[2] || []; renderEvents(); renderBookingFilter(); renderBookings(); })
-      .catch(function (e) { flash('No se han podido cargar los datos: ' + e.message, 'error'); });
+    ]).then(function (r) {
+      if (quiet === true && JSON.stringify([r[0] || [], r[1] || [], r[2] || []]) === JSON.stringify([events, bookings, lists])) return false;
+      events = r[0] || []; bookings = r[1] || []; lists = r[2] || []; renderEvents(); renderBookingFilter(); renderBookings(); return true;
+    }).catch(function (e) { if (quiet === true) throw e; flash('No se han podido cargar los datos: ' + e.message, 'error'); });
   }
   function taken(id) { return bookings.filter(function (b) { return b.event_id === id && b.status !== 'cancelled'; }).reduce(function (n, b) { return n + b.qty; }, 0); }
   function eventById(id) { return events.filter(function (e) { return e.id === id; })[0]; }
@@ -1192,7 +1195,7 @@
     if (pick) $('ckEvent').value = pick;
     renderCheckin();
     clearInterval(ckTimer);
-    ckTimer = setInterval(function () { if ($('tabCheckin').hidden) { clearInterval(ckTimer); return; } refreshCheckin(); }, 15000);
+    ckTimer = setInterval(function () { if ($('tabCheckin').hidden) { clearInterval(ckTimer); return; } if (!(window.ROCE_ADMIN && window.ROCE_ADMIN.live && window.ROCE_ADMIN.live.covers('bookings'))) refreshCheckin(); }, 15000);   // con el canal en directo ya llega al instante
   }
   function refreshCheckin() {
     var id = $('ckEvent').value; if (!id) return Promise.resolve();
@@ -1607,6 +1610,7 @@
   }
   function autoRefresh() {
     if (document.hidden || !session || !session.access_token || busyNow()) return;
+    if (window.ROCE_ADMIN && window.ROCE_ADMIN.live && window.ROCE_ADMIN.live.joined()) { lastRefresh = Date.now(); return; }   // con el canal en directo cada pantalla se actualiza sola (admin/directo.js)
     lastRefresh = Date.now();
     var on = document.querySelector('.ad-tab[aria-pressed="true"]'), tab = on ? on.dataset.tab : 'events', p = [];
     if (tab === 'events' || tab === 'bookings') p.push(loadAll());
@@ -1620,6 +1624,31 @@
   // Si la pestaña estaba en segundo plano (el móvil la congela), al volver se actualiza en cuanto pasan 5 min.
   document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastRefresh >= REFRESH_MS) autoRefresh(); });
 
+  // ─── En directo ─────────────────────────────────────────────────────
+  // Lo llama el canal compartido (admin/directo.js) cuando cambia algo en la base de datos. ch = tablas que cambiaron, o null en una puesta al día.
+  // Devuelve false si la pantalla está ocupada (ventana abierta, escribiendo…) para que se reintente al liberarse, y no repinta si no cambió nada.
+  function hitT(ch, l) { return !ch || l.some(function (t) { return ch[t]; }); }
+  function onLiveTabs(ch) {
+    if (!session || !session.access_token || $('appView').hidden) return;
+    var on = document.querySelector('.ad-tab[aria-pressed="true"]'), tab = on ? on.dataset.tab : 'events';
+    if (tab === 'tables') return;   // RoceCover lo gestiona admin/mesas.js
+    if (tab === 'checkin') {         // en puerta se actualiza aunque estés buscando a alguien: la búsqueda no se repinta
+      if (document.querySelector('.ad-modal:not([hidden])')) return false;
+      return hitT(ch, ['bookings', 'invoices', 'guest_lists', 'guest_list_entries']) ? refreshCheckin() : undefined;
+    }
+    if (busyNow()) return false;
+    if (tab === 'events' || tab === 'bookings') return hitT(ch, ['events', 'bookings', 'invoices']) ? loadAll(true) : undefined;
+    if (tab === 'lists') {
+      if (lsEditing) return false;
+      return hitT(ch, ['events', 'guest_lists', 'guest_list_entries']) ? loadAll(true).then(function (changed) { if (changed) openLists(); }) : undefined;
+    }
+    if (tab === 'team' && myRole === 'admin') {
+      if (!hitT(ch, ['admins'])) return;
+      if ($('teamList').querySelector('details[open]')) return false;   // no se cierra lo que tienes desplegado
+      return loadTeam();
+    }
+  }
+
   // ─── Arranque ───────────────────────────────────────────────────────
   var hp = new URLSearchParams((location.hash || '').replace(/^#/, ''));
   if (hp.get('type') === 'recovery' && hp.get('access_token')) {
@@ -1630,10 +1659,11 @@
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     showLogin(hp.get('error_code') === 'otp_expired' ? 'El enlace ha caducado o ya se usó. Pide otro con «He olvidado mi contraseña».' : 'No se ha podido abrir el enlace. Pide otro con «He olvidado mi contraseña».');
   } else if (session && session.access_token) start(); else showLogin('');
-  window.ROCE_ADMIN = { can: can, api: api, flash: flash, esc: esc, $: $, madridToISO: madridToISO, toInputValue: toInputValue, fmtDate: fmtDate, money: money, cfg: cfg, TZ: TZ, session: function () { return session; } };
+  window.ROCE_ADMIN = { tabsLive: onLiveTabs, can: can, api: api, flash: flash, esc: esc, $: $, madridToISO: madridToISO, toInputValue: toInputValue, fmtDate: fmtDate, money: money, cfg: cfg, TZ: TZ, session: function () { return session; } };
 })();
 </script>
-<script src="/admin/mesas.js?v=59"></script>
-<script src="/admin/mesas-stats.js?v=1"></script>
+<script src="/admin/directo.js?v=1"></script>
+<script src="/admin/mesas.js?v=60"></script>
+<script src="/admin/mesas-stats.js?v=2"></script>
 </body>
 </html>

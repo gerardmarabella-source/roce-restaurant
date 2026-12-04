@@ -435,19 +435,24 @@
     if (v) { S.view = v.dataset.view; enter(); }
   });
 
+  // Datos de la pantalla abierta (sin la configuración general).
+  function loadView() {
+    if (S.view === 'day') return loadDay();
+    if (S.view === 'orders') return loadOrdersView();
+    if (S.view === 'wait') return api('dining_waitlist?select=*&status=in.(waiting,notified)&want_date=gte.' + today() + '&order=want_date,created_at').then(function (r) { S.waitlist = r || []; });
+    if (S.view === 'crm') return Promise.all([A.api('rpc/dining_crm', { method: 'POST', body: {} }), api('dining_customer_notes?select=*').catch(function () { return []; }), api('app_customers?select=email,phone,avatar&avatar=not.is.null&limit=500').catch(function () { return []; })]).then(function (r) { S.crm = r[0] || []; (r[1] || []).forEach(function (n) { S.notes[n.customer_key] = n; }); S.crmAv = {}; (r[2] || []).forEach(function (a) { var em = String(a.email || '').trim().toLowerCase(), ph = String(a.phone || '').replace(/\D/g, ''); if (em) S.crmAv[em] = a.avatar; if (ph) S.crmAv[ph] = a.avatar; }); });
+    if (S.view === 'accounts') return loadAccounts();
+    if (S.view === 'stats') return Promise.resolve();
+    if (S.view === 'blocks') return api('dining_blocks?select=*&ends_at=gt.' + encodeURIComponent(new Date().toISOString()) + '&order=starts_at').then(function (r) { S.blocks = r || []; });
+    return api('dining_closures?select=*&date_to=gte.' + today() + '&order=date_from').then(function (r) { S.closures = r || []; });
+  }
+  function loadAccounts() {
+    return Promise.all([api('dining_accounts?select=*&order=name').catch(function () { return S.accounts || []; }), api('dining_account_moves?select=*&order=created_at.desc&limit=2000').catch(function () { return S.accMoves || []; })]).then(function (r) { S.accounts = r[0] || []; S.accMoves = r[1] || []; });
+  }
   function enter(quiet) {
     if (!S.date) S.date = today();
     var b = document.getElementById('mtBody'); if (b && !quiet) b.innerHTML = '<p class="ad-empty">Cargando…</p>';
-    return loadConfig(quiet === true).then(function () {
-      if (S.view === 'day') return loadDay();
-      if (S.view === 'orders') return loadOrdersView();
-      if (S.view === 'wait') return api('dining_waitlist?select=*&status=in.(waiting,notified)&want_date=gte.' + today() + '&order=want_date,created_at').then(function (r) { S.waitlist = r || []; });
-      if (S.view === 'crm') return Promise.all([A.api('rpc/dining_crm', { method: 'POST', body: {} }), api('dining_customer_notes?select=*').catch(function () { return []; }), api('app_customers?select=email,phone,avatar&avatar=not.is.null&limit=500').catch(function () { return []; })]).then(function (r) { S.crm = r[0] || []; (r[1] || []).forEach(function (n) { S.notes[n.customer_key] = n; }); S.crmAv = {}; (r[2] || []).forEach(function (a) { var em = String(a.email || '').trim().toLowerCase(), ph = String(a.phone || '').replace(/\D/g, ''); if (em) S.crmAv[em] = a.avatar; if (ph) S.crmAv[ph] = a.avatar; }); });
-      if (S.view === 'accounts') return loadConfig(true);
-      if (S.view === 'stats') return Promise.resolve();
-      if (S.view === 'blocks') return api('dining_blocks?select=*&ends_at=gt.' + encodeURIComponent(new Date().toISOString()) + '&order=starts_at').then(function (r) { S.blocks = r || []; });
-      return api('dining_closures?select=*&date_to=gte.' + today() + '&order=date_from').then(function (r) { S.closures = r || []; });
-    }).then(render).catch(function (e) { flash('No se han podido cargar las mesas: ' + e.message, 'error'); });
+    return loadConfig(quiet === true).then(loadView).then(render).catch(function (e) { flash('No se han podido cargar las mesas: ' + e.message, 'error'); });
   }
   A.openTables = function () { shell(); enter(); };
   A.refreshTables = function () { if (S.edit || !document.getElementById('mtBody')) return Promise.resolve(); return enter(true); };
@@ -978,112 +983,63 @@
         } else flash('No se ha podido devolver: ' + x.message, 'error');
       });
   });
-  // ─── Casi en vivo: la vista del día se refresca sola cada pocos segundos ─────────
-  // Solo pide las reservas y los bloqueos (ligero). No toca la pantalla si no ha cambiado nada, ni si estás editando
-  // (plano, ventana abierta, escribiendo en un campo, arrastrando) ni si la pestaña no se está viendo.
-  var LIVE_MS = 6000, live = { busy: false, last: 0, ok: false, pending: false, fails: 0 };
-  // «Sin conexión» solo si fallan dos comprobaciones seguidas (o el navegador dice que no hay red): un fallo suelto no lo enciende.
-  function liveFail() { live.fails = (live.fails || 0) + 1; if (live.fails >= 2 || navigator.onLine === false) live.ok = false; }
-  // Si el panel está ocupado (ventana abierta, editando…) y el aviso está en rojo, se comprueba la conexión igualmente con una consulta mínima.
-  function livePing() {
-    if (live.busy || document.hidden) return;
-    live.busy = true;
-    api('dining_blocks?select=id&limit=1').then(function () { live.ok = true; live.fails = 0; live.last = Date.now(); }).catch(liveFail).then(function () { live.busy = false; liveBadge(); });
-  }
-  window.addEventListener('online', function () { live.fails = 0; livePing(); });
-  function liveBadge() {
-    var b = document.getElementById('mtLive');
-    if (!b) { b = document.createElement('div'); b.id = 'mtLive'; b.setAttribute('role', 'status'); b.style.cssText = 'position:fixed;right:0.8rem;bottom:0.8rem;z-index:20;padding:0.25rem 0.6rem;border-radius:999px;background:#0a0a0a;color:#fff;font:600 0.68rem/1.2 inherit;letter-spacing:0.04em;opacity:0.85;pointer-events:none'; root.appendChild(b); }
-    var t = live.last ? new Intl.DateTimeFormat('es-ES', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(new Date(live.last)) : '';
-    // «En vivo» solo si de verdad se está recibiendo ahora: canal de tiempo real con latidos recientes, o una actualización de hace menos de 30 s.
-    // Si hace más (el ordenador estuvo dormido, la pestaña en segundo plano…), se dice con la hora de la última actualización, en ámbar, mientras se actualiza.
-    var age = live.last ? Date.now() - live.last : Infinity, chan = rt.joined && rt.lastMsg && Date.now() - rt.lastMsg < 70000;
-    var dot = '#ff6b5e', txt = 'Sin conexión · reintentando';
-    if (live.ok) {
-      if (chan) { dot = '#3ddc84'; txt = 'En vivo · al instante'; }
-      else if (age < 30000) { dot = '#3ddc84'; txt = 'En vivo · ' + t; }
-      else { dot = '#f5c04a'; txt = 'Actualizando… · última ' + (t || '—'); }
-    }
-    b.innerHTML = '<span style="color:' + dot + '">●</span> ' + txt;
-  }
-  function liveBlocked() {
-    if (document.hidden || S.view !== 'day' || S.busy || S.edit || !root.offsetParent) return true;
-    if (document.querySelector('.ad-modal')) return true;
+  // ─── En directo: cada pantalla se actualiza sola al instante, con el canal compartido (admin/directo.js) ─────────
+  // El canal avisa de cada cambio; aquí solo se pide lo que cambió para la pantalla abierta, y no se repinta si no hay diferencias.
+  // No toca nada si estás editando (plano, ventana abierta, escribiendo en un campo, arrastrando) ni si la pestaña no se ve:
+  // en ese caso queda anotado y se actualiza en cuanto se libere.
+  var CFG_T = ['dining_zones', 'dining_tables', 'dining_services', 'dining_prescribers', 'dining_tags', 'dining_openings', 'dining_settings'];
+  var LIVE_T = ['table_bookings', 'table_booking_tables', 'dining_blocks', 'app_orders', 'dining_waitlist', 'dining_accounts', 'dining_account_moves', 'dining_customer_notes', 'dining_closures'].concat(CFG_T);
+  function liveBusy() {
+    if (document.hidden || S.busy || S.edit || !root.offsetParent) return true;
+    if (document.querySelector('.ad-modal:not([hidden])')) return true;   // (las ventanas fijas de index.html están siempre en la página, ocultas con [hidden])
     if (root.querySelector('.mt-menu[open]')) return true;
     if (typeof tdrag !== 'undefined' && tdrag) return true;
     var ae = document.activeElement; if (ae && ae.id !== 'mtQ' && root.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
     return false;
   }
-  function liveRefresh(force) {
-    if (S.view === 'orders') {
-      var b0 = document.getElementById('mtLive'); if (b0) b0.style.display = '';
-      if (live.pending && !document.hidden && root.offsetParent && !S.busy && !document.querySelector('.ad-modal') && !live.busy) {
-        live.pending = false; live.busy = true;
-        loadOrdersView().then(function () { live.ok = true; live.fails = 0; live.last = Date.now(); if (S.view === 'orders' && !document.querySelector('.ad-modal')) render(); }).catch(liveFail).then(function () { live.busy = false; liveBadge(); });
-      } else if (!live.ok) livePing();
-      return;
+  function hit(ch, list) { return !ch || list.some(function (t) { return ch[t]; }); }
+  var liveAt = {};   // última vez que se pidió algo pesado (clientes, estadísticas): máximo una vez cada tantos segundos
+  function slow(key, ms) { var n = Date.now(); if (liveAt[key] && n - liveAt[key] < ms) return false; liveAt[key] = n; return true; }
+  function sig() { return JSON.stringify([S.bookings, S.blocks, S.waitlist, S.closures, S.accounts, S.accMoves, S.crm, S.ordRows, S.zones, S.tables, S.services, S.prescribers, S.tags, S.openings, S.loyalty, S.planCtx, S.bandsCfg]); }
+  function repaint(before) { if (sig() !== before && !liveBusy()) { var rows = S.appDayRows; render(); S.appDayRows = rows; } }
+  function onLive(ch) {
+    // ch = qué tablas han cambiado ({tabla: true}), o null si es una comprobación periódica / puesta al día.
+    if (!S.date || !document.getElementById('mtBody') || !root.offsetParent) return;   // sin sesión o sin esta pestaña a la vista: nada que refrescar (al abrirla se carga)
+    if (liveBusy()) return false;                                                       // ocupado: se reintenta al liberarse
+    var v = S.view, before = sig(), cfgHit = !!ch && hit(ch, CFG_T), ms = ch ? 15000 : 60000, job;
+    if (v === 'day') {
+      var bk = hit(ch, ['table_bookings', 'table_booking_tables', 'dining_blocks']), nt = !!ch && hit(ch, ['dining_customer_notes']);
+      if (!bk && !nt && !cfgHit && !hit(ch, ['app_orders'])) return;
+      var day = S.date, from = A.madridToISO(day + 'T05:00'), to = A.madridToISO(addDays(day, 1) + 'T05:00');
+      return Promise.all([
+        cfgHit ? loadConfig(true) : null,
+        bk ? api('table_bookings?select=*,table_booking_tables(table_id)&starts_at=gte.' + encodeURIComponent(from) + '&starts_at=lt.' + encodeURIComponent(to) + '&order=starts_at') : null,
+        bk ? api('dining_blocks?select=*&starts_at=lt.' + encodeURIComponent(to) + '&ends_at=gt.' + encodeURIComponent(from) + '&order=starts_at') : null,
+        nt ? api('dining_customer_notes?select=*').catch(function () { return null; }) : null
+      ]).then(function (r) {
+        if (day !== S.date || liveBusy()) return false;   // cambiaste de día o empezaste a editar mientras llegaba: se reintenta
+        if (r[1]) S.bookings = r[1]; if (r[2]) S.blocks = r[2];
+        if (r[3]) { S.notes = {}; r[3].forEach(function (n) { S.notes[n.customer_key] = n; }); }
+        var rows = S.appDayRows;
+        if (sig() !== before) { render(); S.appDayRows = rows; }
+        if (S.appDayOpen && hit(ch, ['app_orders', 'table_bookings'])) return loadAppDay();
+      });
     }
-    var bd = document.getElementById('mtLive'); if (bd) bd.style.display = S.view === 'day' ? '' : 'none';
-    if (live.busy || (!force && liveBlocked())) { if (!live.ok) livePing(); return; }
-    if (!S.date) return;   /* sin sesión iniciada todavía no hay día que refrescar */
-    live.busy = true; live.pending = false;
-    var day = S.date, from = A.madridToISO(day + 'T05:00'), to = A.madridToISO(addDays(day, 1) + 'T05:00');
-    Promise.all([
-      api('table_bookings?select=*,table_booking_tables(table_id)&starts_at=gte.' + encodeURIComponent(from) + '&starts_at=lt.' + encodeURIComponent(to) + '&order=starts_at'),
-      api('dining_blocks?select=*&starts_at=lt.' + encodeURIComponent(to) + '&ends_at=gt.' + encodeURIComponent(from) + '&order=starts_at')
-    ]).then(function (r) {
-      live.ok = true; live.fails = 0; live.last = Date.now();
-      if (day !== S.date || liveBlocked()) return;   // cambiaste de día o empezaste a editar mientras llegaba
-      var nb = r[0] || [], nk = r[1] || [];
-      if (JSON.stringify([nb, nk]) !== JSON.stringify([S.bookings, S.blocks])) {
-        var rows = S.appDayRows; S.bookings = nb; S.blocks = nk; render(); S.appDayRows = rows;
-        if (S.appDayOpen) loadAppDay();
-      } else if (S.appDayOpen) loadAppDay();
-    }).catch(liveFail).then(function () { live.busy = false; liveBadge(); });
+    if (v === 'orders') { if (!hit(ch, ['app_orders'])) return; job = loadOrdersView(); }
+    else if (v === 'wait') { if (!hit(ch, ['dining_waitlist'])) return; job = loadView(); }
+    else if (v === 'accounts') { if (!hit(ch, ['dining_accounts', 'dining_account_moves'])) return; job = loadAccounts(); }
+    else if (v === 'blocks') { if (!hit(ch, ['dining_blocks'])) return; job = loadView(); }
+    else if (v === 'crm') { if (!hit(ch, ['table_bookings', 'dining_customer_notes', 'dining_accounts'])) return; if (!slow('crm', ms)) return false; job = loadView(); }
+    else if (v === 'stats') { if (!hit(ch, ['table_bookings', 'dining_waitlist'])) return; if (!slow('stats', ms * 2)) return false; return A.reloadStats ? A.reloadStats() : undefined; }
+    else if (v === 'config') {
+      if (!ch || !hit(ch, ['dining_closures'].concat(CFG_T))) return;   // los ajustes no se recargan sin motivo
+      if (pendCount()) return false;                                     // ni se pisa lo que llevas sin guardar
+      job = (cfgHit ? loadConfig(true) : Promise.resolve()).then(loadView);
+    } else return;
+    return job.then(function () { if (v !== S.view) return; if (liveBusy()) return false; repaint(before); });
   }
-  // Canal de tiempo real de Supabase (websocket): avisa al instante de cualquier cambio en reservas, bloqueos, mesas de una reserva y pedidos.
-  // Respeta los permisos: solo llegan los cambios que el usuario ya puede ver. Si se corta, se reconecta solo y mientras tanto sigue el refresco periódico.
-  var rt = { ws: null, joined: false, hb: null, ref: 0, tok: '', backoff: 0, next: 0, t: null, lastMsg: 0 };
-  var RT_TABLES = ['table_bookings', 'table_booking_tables', 'dining_blocks', 'app_orders'];
-  function rtSend(topic, event, payload) { try { rt.ws.send(JSON.stringify({ topic: topic, event: event, payload: payload, ref: String(++rt.ref) })); } catch (e) { /* se reconecta */ } }
-  function rtDrop() {
-    clearInterval(rt.hb);
-    if (rt.ws) { var w = rt.ws; rt.ws = null; w.onclose = null; w.onerror = null; try { w.close(); } catch (e) { /* ya cerrado */ } }
-    rt.joined = false; rt.backoff = Math.min(60000, (rt.backoff || 2000) * 2); rt.next = Date.now() + rt.backoff; liveBadge();
-  }
-  function rtConnect() {
-    var s = A.session(); if (!s || !s.access_token || rt.ws || Date.now() < rt.next) return;
-    var ws; try { ws = new WebSocket(A.cfg.url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(A.cfg.anonKey) + '&vsn=1.0.0'); } catch (e) { return; }
-    rt.ws = ws; rt.joined = false; rt.tok = s.access_token;
-    ws.onopen = function () {
-      rtSend('realtime:rc-live', 'phx_join', { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, postgres_changes: RT_TABLES.map(function (t) { return { event: '*', schema: 'public', table: t }; }), private: false }, access_token: rt.tok });
-      rt.hb = setInterval(function () {
-        rtSend('phoenix', 'heartbeat', {});
-        var s2 = A.session(); if (s2 && s2.access_token && s2.access_token !== rt.tok) { rt.tok = s2.access_token; rtSend('realtime:rc-live', 'access_token', { access_token: rt.tok }); }
-      }, 25000);
-    };
-    ws.onmessage = function (m) {
-      var d; try { d = JSON.parse(m.data); } catch (e) { return; }
-      rt.lastMsg = Date.now();
-      if (d.event === 'phx_reply' && d.topic === 'realtime:rc-live') {
-        if (d.payload && d.payload.status === 'ok') { rt.joined = true; rt.backoff = 0; live.pending = true; liveBadge(); }
-        else rtDrop();
-      } else if (d.event === 'postgres_changes') {
-        live.pending = true; clearTimeout(rt.t); rt.t = setTimeout(function () { liveRefresh(false); }, 250);
-      } else if (d.event === 'phx_close' || d.event === 'phx_error') rtDrop();
-    };
-    ws.onclose = rtDrop; ws.onerror = function () { try { ws.close(); } catch (e) { /* ya cerrado */ } };
-  }
-  // Cada 6 s: reconecta si hace falta y refresca si hay algo pendiente, si no hay canal, o como seguro cada minuto.
-  setInterval(function () {
-    if (rt.joined && rt.lastMsg && Date.now() - rt.lastMsg > 70000) rtDrop();   // el canal murió sin avisar (portátil dormido, cambio de red…): se reconecta
-    rtConnect(); if (live.pending || !rt.joined || Date.now() - live.last > 60000) liveRefresh(false); liveBadge();
-  }, LIVE_MS);
-  rtConnect();
-  // Al volver a la pestaña o despertar el ordenador: se actualiza ya (sin esperar a los 6 s) si lleva rato sin hacerlo.
-  function wake() { if (document.hidden) return; liveBadge(); if (Date.now() - live.last > 15000) { live.pending = true; rtConnect(); liveRefresh(true); } }
-  document.addEventListener('visibilitychange', wake);
-  window.addEventListener('focus', wake);
+  // Mesas: reservas y bloqueos del día, pedidos de la app, lista de espera, cuentas, clientes, ajustes… (la conexión es única para todo el panel)
+  A.live.on(LIVE_T, onLive, { poll: 8000 });
   /* Deshacer «sentar» (por pulsarlo sin querer): vuelve a Confirmada y quita las marcas de mesa (postre, cuenta). La hora de llegada solo se quita si es reciente (de hace menos de 15 min) o no tiene sentido con la hora de la reserva. */
   function unseatBody(b) {
     var body = { status: 'confirmed', dessert_at: null, bill_at: null }, ar = b.arrived_at ? new Date(b.arrived_at).getTime() : 0;
