@@ -3,7 +3,7 @@
    Los datos están en carta-data.js y solo se descargan al abrirla. Enlaces directos: /#carta, /#carta-cocteles… */
 (function () {
   'use strict';
-  var V = '13', BASE = '/carta/', dlg = null, cur = 'menu', loading = null, lastFocus = null, byKeyboard = false;
+  var V = '14', BASE = '/carta/', dlg = null, cur = 'menu', loading = null, lastFocus = null, byKeyboard = false;
   /* Medidas de los títulos: reservan su hueco para que la hoja no salte mientras cargan. */
   var DIM = { 't-celebracion': [900, 378], 't-nochevieja': [1000, 296], 't-menu': [900, 420], 't-desserts': [676, 329], 't-drinks': [900, 471], 't-cocktails': [900, 424], 't-wines': [769, 377], 't-spirits': [757, 531] };
   var AL = {
@@ -44,7 +44,7 @@
         (s.cols ? '<div class="cm-cols"><span></span>' + s.cols.map(function (c) { return '<span>' + t(c) + '</span>'; }).join('') + '</div>' : '') +
         '<ul class="cm-list' + (s.cols && s.cols.length > 1 ? ' is-two' : '') + '">' + s.items.map(function (it) { return row(it, s); }).join('') + '</ul></section>';
     });
-    if (tab.prices) h += '<div class="cm-prices">' + tab.prices.map(function (x) { return '<div class="cm-price"><b>' + esc(x.n) + '<i>€</i></b><span>' + esc(x[lang()]) + '</span></div>'; }).join('<span class="cm-price-sep" aria-hidden="true"></span>') + '</div>';
+    if (tab.prices) h += '<div class="cm-prices">' + tab.prices.map(function (x) { return '<div class="cm-price"><img src="' + BASE + 'img/p-' + esc(x.n) + '.webp" alt="' + esc(x.n) + ' €" height="100"><span>' + esc(x[lang()]) + '</span></div>'; }).join('<span class="cm-price-sep" aria-hidden="true"></span>') + '</div>';
     if (tab.foot) h += '<p class="cm-foot-note">' + esc(tab.foot[lang()]) + '</p>';
     if (tab.note) h += '<p class="cm-small-note">' + esc(tab.note[lang()]) + '</p>';
     return h;
