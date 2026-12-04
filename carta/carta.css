@@ -90,7 +90,7 @@ html.cm-on, html.cm-on body { overflow: hidden; }
 .cm-tabs button[data-tone="nochevieja"] { color: #dc3220; font-weight: 700; }
 .cm-tabs button[data-tone="nochevieja"][aria-selected="true"] { background: #dc3220; color: #fdf6f0; }
 .cm-paper[data-tone="nochevieja"] { background: #fdf6f0; color: #231f1e; border-left-color: #dc3220; }
-.cm-paper[data-tone="nochevieja"] .cm-body { background: url(/carta/img/bg-nochevieja.webp) center / contain no-repeat #fdf6f0; }   /* el 2027 queda fijo detrás; el menú pasa por encima al hacer scroll */
+.cm-paper[data-tone="nochevieja"] .cm-body { background: url(/carta/img/bg-nochevieja.webp?v=3) center / contain no-repeat #fdf6f0; }   /* el 2027 queda fijo detrás; el menú pasa por encima al hacer scroll */
 .cm-paper[data-tone="nochevieja"] .cm-more-r { background: linear-gradient(to left, #fdf6f0 55%, rgba(253, 246, 240, 0)); }
 .cm-paper[data-tone="nochevieja"] .cm-more-l { background: linear-gradient(to right, #fdf6f0 55%, rgba(253, 246, 240, 0)); }
 .cm-paper[data-tone="nochevieja"] .cm-script { width: calc(100% + 2 * var(--cm-pad)); max-width: none; max-height: none; margin: 0 calc(-1 * var(--cm-pad)) 0.2rem; }
