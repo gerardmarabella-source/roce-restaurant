@@ -148,4 +148,6 @@
     });
   }
   A.renderStats = function (body) { render(body); if (!X.data && !X.loading) load(body); };
+  // En directo: vuelve a pedir el periodo elegido (lo llama el canal compartido, con límite de frecuencia) y repinta solo si no se está editando algo.
+  A.reloadStats = function () { var b = document.getElementById('mtBody'); if (!b || X.loading) return; return load(b); };
 })();
