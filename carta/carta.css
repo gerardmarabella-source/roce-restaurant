@@ -29,7 +29,7 @@ html.cm-on, html.cm-on body { overflow: hidden; }
 .cm-close:focus:not(:focus-visible), .cm-tabs button:focus:not(:focus-visible) { outline: none; }
 .cm-close { flex: 0 0 auto; width: 2.5rem; height: 2.5rem; border: 0; border-radius: 50%; background: rgba(10, 10, 10, 0.07); color: #0a0a0a; font-size: 1rem; cursor: pointer; }
 
-.cm-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.6rem clamp(1rem, 5vw, 2.1rem) 2rem; -webkit-overflow-scrolling: touch; }
+.cm-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; --cm-pad: clamp(1rem, 5vw, 2.1rem); padding: 0.6rem var(--cm-pad) 2rem; -webkit-overflow-scrolling: touch; }
 .cm-body:focus { outline: none; }
 .cm-body.is-next { animation: cmNext 0.35s ease both; }
 .cm-body.is-prev { animation: cmPrev 0.35s ease both; }
@@ -86,5 +86,29 @@ html.cm-on, html.cm-on body { overflow: hidden; }
 .cm-small-note { margin: 0.6rem 0 0; text-align: center; font-size: 0.78rem; opacity: 0.75; }
 .cm-paper[data-tone="fiesta"] .cm-cta { border-top-color: rgba(123, 46, 46, 0.3); }
 .cm-paper[data-tone="fiesta"] .cm-book-cta { background: #7b2e2e; color: #d9d0c1; }
+
+/* Menú de Nochevieja: papel crema y rojo del cartel; el título llega de borde a borde, como en el A5 */
+.cm-tabs button[data-tone="nochevieja"] { color: #dc3220; font-weight: 700; }
+.cm-tabs button[data-tone="nochevieja"][aria-selected="true"] { background: #dc3220; color: #fdf6f0; }
+.cm-paper[data-tone="nochevieja"] { background: #fdf6f0; color: #231f1e; border-left-color: #dc3220; }
+.cm-paper[data-tone="nochevieja"] .cm-body { background: url(/carta/img/bg-nochevieja.webp?v=4) center / contain no-repeat #fdf6f0; }   /* el 2027 queda fijo detrás; el menú pasa por encima al hacer scroll */
+.cm-paper[data-tone="nochevieja"] .cm-more-r { background: linear-gradient(to left, #fdf6f0 55%, rgba(253, 246, 240, 0)); }
+.cm-paper[data-tone="nochevieja"] .cm-more-l { background: linear-gradient(to right, #fdf6f0 55%, rgba(253, 246, 240, 0)); }
+.cm-paper[data-tone="nochevieja"] .cm-script { width: calc(100% + 2 * var(--cm-pad)); max-width: none; max-height: none; margin: 0 calc(-1 * var(--cm-pad)) 0.2rem; }
+.cm-paper[data-tone="nochevieja"] .cm-sec { margin: 0 0 1.1rem; text-align: center; }
+.cm-paper[data-tone="nochevieja"] .cm-sec h3 { padding: 0; border: 0; }
+.cm-paper[data-tone="nochevieja"] .cm-sec h3 img { height: 2.1rem; object-position: center; }
+.cm-paper[data-tone="nochevieja"] .cm-sec h3 img[data-h="nv-platos-principales"] { height: 2.3rem; }
+.cm-paper[data-tone="nochevieja"] .cm-lead { margin: 0.1rem 0 0.2rem; font-size: 0.7rem; letter-spacing: 0.18em; color: #231f1e; font-weight: 700; }
+.cm-paper[data-tone="nochevieja"] .cm-item { padding: 0.45rem 0; }
+.cm-paper[data-tone="nochevieja"] .cm-line { justify-content: center; }
+.cm-paper[data-tone="nochevieja"] .cm-n { letter-spacing: 0.1em; font-size: 0.88rem; color: #140f0e; }
+.cm-paper[data-tone="nochevieja"] .cm-d { margin: 0.2rem auto 0; max-width: 25rem; opacity: 1; font-weight: 500; color: #1b1615; }
+.cm-paper[data-tone="nochevieja"] .cm-prices { display: flex; justify-content: center; align-items: flex-start; gap: clamp(0.8rem, 5vw, 1.8rem); margin: 1.6rem 0 0; padding: 1.1rem 0 0; border-top: 1.5px solid #231f1e; text-align: center; }
+.cm-price img { display: block; width: auto; height: clamp(3rem, 15vw, 3.9rem); margin: 0 auto; }
+.cm-price span { display: block; margin-top: 0.1rem; font-family: var(--display); font-weight: 700; font-size: 0.62rem; letter-spacing: 0.3em; text-transform: uppercase; color: #231f1e; }
+.cm-price-sep { width: 1px; height: 2.6rem; margin-top: 0.4rem; background: #8c7a72; transform: rotate(18deg); opacity: 0.7; }
+.cm-paper[data-tone="nochevieja"] .cm-cta { border-top-color: rgba(220, 50, 32, 0.25); }
+.cm-paper[data-tone="nochevieja"] .cm-book-cta { background: #dc3220; color: #fdf6f0; }
 
 @media (prefers-reduced-motion: reduce) { .cm-body.is-next, .cm-body.is-prev { animation: none; } .cm-flip { display: none; } }

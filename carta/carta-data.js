@@ -79,6 +79,35 @@ window.ROCE_CARTA = (function () {
         D('Brownie de chocolate y nueces', '6,50', 'Con caramelo salado y helado de vainilla.', 'Chocolate and walnut brownie with salted caramel and vanilla ice cream.', 'huevo gluten leche frutos')
       ] } ] },
 
+    /* Menú de Nochevieja 2026 (PDF «MENU NOCHEVIEJA A5»). La pestaña se oculta sola a partir de «until». Sin alérgenos: el PDF no los trae. */
+    { id: 'nochevieja', title: 't-nochevieja', tone: 'nochevieja', until: '2027-01-01', label: { es: 'Nochevieja', en: 'New Year’s Eve' },
+      prices: [ { n: '90', es: 'Sin bebida', en: 'Without drinks' }, { n: '120', es: 'Con barra libre', en: 'With open bar' } ],
+      note: { es: 'Consulta los alérgenos con nuestro equipo.', en: 'Please ask our team about allergens.' },
+      wa: { es: 'Hola, quiero reservar mesa para la cena de Nochevieja.', en: 'Hi, I would like to book a table for the New Year’s Eve dinner.' },
+      sections: [
+      { h: 'nv-bienvenida', t: 'Bienvenida', items: [
+        D('Ostra Gillardeau', '', 'Con granizado de manzana verde.', 'With green apple granita.')
+      ] },
+      { h: 'nv-primer-bocado', t: 'Primer bocado', items: [
+        D('Bomba de queso azul', '', 'Pera asada y nuez tostada, con rebozado crujiente de cornflakes.', 'Roast pear and toasted walnut, in a crunchy cornflake coating.')
+      ] },
+      { h: 'nv-entrantes', t: 'Entrantes', items: [
+        D('Tuétano asado', '', 'Con tartar de gamba roja, toque cítrico y tostada crujiente.', 'With red prawn tartare, a citrus touch and crunchy toast.'),
+        D('Ceviche de corvina cítrico', '', 'Leche de tigre de mandarina y lima, cebolla encurtida y ají amarillo.', 'Mandarin and lime tiger’s milk, pickled onion and ají amarillo.'),
+        D('Alcachofa confitada', '', 'Con holandesa de limón y alcaparras.', 'With lemon hollandaise and capers.')
+      ] },
+      { h: 'nv-platos-principales', t: 'Platos principales', lead: 'A elegir uno', items: [
+        D('Carrillera de ternera', '', 'Carrillera melosa, foie marcado, salsa de Madeira y pavé crujiente de patata.', 'Tender beef cheek, seared foie gras, Madeira sauce and crispy potato pavé.'),
+        D('Rodaballo asado', '', 'Con beurre blanc de champán y verduras baby.', 'With champagne beurre blanc and baby vegetables.')
+      ] },
+      { h: 'nv-prepostre', t: 'Prepostre', items: [
+        D('Infusión fría de melón, menta y jengibre', '', 'Refrescante y aromática, para limpiar el paladar.', 'Refreshing and aromatic, to cleanse the palate.')
+      ] },
+      { h: 'nv-postre', t: 'Postre', items: [
+        D('Cúpula de pistacho y chocolate blanco', '', 'Mousse de chocolate blanco, corazón de praliné de pistacho y caramelo salado, con cobertura crujiente de chocolate y pistacho.', 'White chocolate mousse, pistachio praline heart and salted caramel, with a crunchy chocolate and pistachio coating.')
+      ] }
+    ] },
+
     { id: 'cocteles', title: 't-cocktails', tone: 'bar', label: { es: 'Cócteles', en: 'Cocktails' }, sections: [
       { h: 'spritz', t: 'Spritz', items: [
         D('Aperol Spritz', '7,90', 'Prosecco, Aperol, soda y naranja.', 'Prosecco, Aperol, soda and orange.'),

@@ -3,9 +3,9 @@
    Los datos están en carta-data.js y solo se descargan al abrirla. Enlaces directos: /#carta, /#carta-cocteles… */
 (function () {
   'use strict';
-  var V = '11', BASE = '/carta/', dlg = null, cur = 'menu', loading = null, lastFocus = null, byKeyboard = false;
+  var V = '15', BASE = '/carta/', WA_NUMBER = '34614073163', dlg = null, cur = 'menu', loading = null, lastFocus = null, byKeyboard = false;
   /* Medidas de los títulos: reservan su hueco para que la hoja no salte mientras cargan. */
-  var DIM = { 't-celebracion': [900, 378], 't-menu': [900, 420], 't-desserts': [676, 329], 't-drinks': [900, 471], 't-cocktails': [900, 424], 't-wines': [769, 377], 't-spirits': [757, 531] };
+  var DIM = { 't-celebracion': [900, 378], 't-nochevieja': [1000, 296], 't-menu': [900, 420], 't-desserts': [676, 329], 't-drinks': [900, 471], 't-cocktails': [900, 424], 't-wines': [769, 377], 't-spirits': [757, 531] };
   var AL = {
     es: { gluten: 'Gluten', sesamo: 'Sésamo', huevo: 'Huevo', altramuces: 'Altramuces', frutos: 'Frutos de cáscara', cacahuete: 'Cacahuete', mostaza: 'Mostaza', leche: 'Leche', crustaceos: 'Crustáceos', soja: 'Soja', pescado: 'Pescado', moluscos: 'Moluscos', apio: 'Apio', sulfitos: 'Sulfitos' },
     en: { gluten: 'Gluten', sesamo: 'Sesame', huevo: 'Egg', altramuces: 'Lupin', frutos: 'Tree nuts', cacahuete: 'Peanut', mostaza: 'Mustard', leche: 'Milk', crustaceos: 'Crustaceans', soja: 'Soy', pescado: 'Fish', moluscos: 'Molluscs', apio: 'Celery', sulfitos: 'Sulphites' }
@@ -44,18 +44,27 @@
         (s.cols ? '<div class="cm-cols"><span></span>' + s.cols.map(function (c) { return '<span>' + t(c) + '</span>'; }).join('') + '</div>' : '') +
         '<ul class="cm-list' + (s.cols && s.cols.length > 1 ? ' is-two' : '') + '">' + s.items.map(function (it) { return row(it, s); }).join('') + '</ul></section>';
     });
+    if (tab.prices) h += '<div class="cm-prices">' + tab.prices.map(function (x) { return '<div class="cm-price"><img src="' + BASE + 'img/p-' + esc(x.n) + '.webp" alt="' + esc(x.n) + ' €" height="100"><span>' + esc(x[lang()]) + '</span></div>'; }).join('<span class="cm-price-sep" aria-hidden="true"></span>') + '</div>';
     if (tab.foot) h += '<p class="cm-foot-note">' + esc(tab.foot[lang()]) + '</p>';
     if (tab.note) h += '<p class="cm-small-note">' + esc(tab.note[lang()]) + '</p>';
     return h;
   }
-  function tabOf(id) { return window.ROCE_CARTA.filter(function (x) { return x.id === id; })[0] || window.ROCE_CARTA.filter(function (x) { return x.id === 'menu'; })[0]; }
+  /* Las pestañas de temporada («until», AAAA-MM-DD) se ocultan solas ese día, con la fecha de Madrid. */
+  function tabs() {
+    var today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+    return window.ROCE_CARTA.filter(function (x) { return !x.until || today < x.until; });
+  }
+  function tabOf(id) { return tabs().filter(function (x) { return x.id === id; })[0] || tabs().filter(function (x) { return x.id === 'menu'; })[0]; }
   function paint() {
     if (!dlg || !window.ROCE_CARTA) return;
     var tab = tabOf(cur); cur = tab.id;
     dlg.setAttribute('aria-label', t('title'));
-    dlg.querySelector('.cm-tabs').innerHTML = window.ROCE_CARTA.map(function (x) { return '<button type="button" role="tab" data-tab="' + x.id + '" data-tone="' + x.tone + '" aria-selected="' + (x.id === cur) + '">' + esc(x.label[lang()]) + '</button>'; }).join('');
+    dlg.querySelector('.cm-tabs').innerHTML = tabs().map(function (x) { return '<button type="button" role="tab" data-tab="' + x.id + '" data-tone="' + x.tone + '" aria-selected="' + (x.id === cur) + '">' + esc(x.label[lang()]) + '</button>'; }).join('');
     dlg.querySelector('.cm-close').setAttribute('aria-label', t('close'));
-    dlg.querySelector('.cm-book-cta').textContent = t('book');
+    var cta = dlg.querySelector('.cm-book-cta'); cta.textContent = t('book');
+    /* Solo en el menú de Nochevieja (tab.wa) «Reservar mesa» abre el WhatsApp de ROCE; en las demás pestañas va a Reservas. */
+    if (tab.wa) { cta.href = 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(tab.wa[lang()]); cta.target = '_blank'; cta.rel = 'noopener'; }
+    else { cta.href = '/reservas/'; cta.removeAttribute('target'); cta.removeAttribute('rel'); }
     var body = dlg.querySelector('.cm-body'); body.innerHTML = pageHtml(tab); body.scrollTop = 0;
     dlg.querySelector('.cm-paper').dataset.tone = tab.tone;
     var on = dlg.querySelector('[data-tab="' + cur + '"]'), bar = dlg.querySelector('.cm-tabs');
@@ -74,7 +83,7 @@
     var body = dlg.querySelector('.cm-body'); body.classList.remove('is-next', 'is-prev'); void body.offsetWidth; if (dir) body.classList.add(dir > 0 ? 'is-next' : 'is-prev');
     try { history.replaceState(history.state, '', '#carta-' + id); } catch (e) { /* sin historial */ }
   }
-  function step(d) { var ids = window.ROCE_CARTA.map(function (x) { return x.id; }), i = ids.indexOf(cur) + d; if (i >= 0 && i < ids.length) go(ids[i], d); }
+  function step(d) { var ids = tabs().map(function (x) { return x.id; }), i = ids.indexOf(cur) + d; if (i >= 0 && i < ids.length) go(ids[i], d); }
 
   /* ── Abrir y cerrar ── */
   function build() {
