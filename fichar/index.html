@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="format-detection" content="telephone=no, address=no, email=no, date=no">
+<!-- Pantalla privada de fichaje del local: no se indexa ni se guarda en caché. -->
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Cache-Control" content="no-store">
+<meta name="referrer" content="no-referrer">
+<title>Fichar — ROCE</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/assets/meta/apple-touch-icon.png">
+<link rel="stylesheet" href="/styles.css?v=80">
+<style>
+  :root { --bg: #0a0a0a; --fg: #fff; --line: rgba(255, 255, 255, 0.25); --ok: #3fbf7b; --red: #ff6b5e; --amb: #f5b84a; }
+  html, body { background: var(--bg); color: var(--fg); }
+  body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; font-family: var(--body); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .fx-top { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; }
+  .fx-id { display: inline-flex; align-items: center; gap: 0.9rem; }
+  .fx-logo { display: block; height: 2.2rem; width: auto; }
+  .fx-brand { padding-left: 0.9rem; border-left: 1px solid var(--line); font-family: var(--display); font-size: 1.05rem; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.75; }
+  @media (min-width: 700px) { .fx-logo { height: 2.8rem; } .fx-top { padding: 1.4rem 2rem; } }
+  .fx-clock { font-family: var(--display); font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+  .fx-main { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: 0.5rem 1.25rem 2rem; display: flex; flex-direction: column; }
+  .fx-h { font-family: var(--display); font-weight: 400; font-size: clamp(1.8rem, 8vw, 2.6rem); line-height: 1; text-transform: uppercase; margin: 0.5rem 0 1.2rem; }
+  .fx-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.7rem; }
+  .fx-p { display: flex; align-items: center; gap: 0.6rem; padding: 0.95rem 0.9rem; border: 1px solid var(--line); border-radius: 14px; background: transparent; text-align: left; min-height: 3.6rem; }
+  .fx-p:active { background: rgba(255, 255, 255, 0.12); }
+  .fx-p i { width: 0.8rem; height: 0.8rem; border-radius: 50%; flex: none; }
+  .fx-p b { font-weight: 600; font-size: 1.05rem; }
+  .fx-p small { display: block; opacity: 0.6; font-size: 0.72rem; }
+  /* tablet del local: nombres grandes, fáciles de pulsar con los dedos */
+  @media (min-width: 700px) { .fx-main { max-width: 860px; } .fx-people { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1rem; } .fx-p { min-height: 5.2rem; padding: 1.1rem 1.3rem; border-radius: 18px; gap: 0.9rem; } .fx-p i { width: 1.05rem; height: 1.05rem; } .fx-p b { font-size: 1.45rem; } .fx-p small { font-size: 0.85rem; } }
+  .fx-who { font-size: 1.1rem; opacity: 0.8; margin-bottom: 0.4rem; }
+  .fx-dots { display: flex; justify-content: center; gap: 0.9rem; margin: 1rem 0 1.4rem; min-height: 1rem; }
+  .fx-dots i { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--fg); }
+  .fx-dots i.on { background: var(--fg); }
+  .fx-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem; max-width: 22rem; margin: 0 auto; width: 100%; }
+  .fx-pad button { aspect-ratio: 1.35; border: 1px solid var(--line); border-radius: 16px; background: transparent; font-family: var(--display); font-size: 1.9rem; }
+  .fx-pad button:active { background: rgba(255, 255, 255, 0.18); }
+  .fx-pad button.fx-sm { font-family: var(--body); font-size: 0.95rem; opacity: 0.8; }
+  .fx-big { display: block; width: 100%; padding: 1.5rem 1rem; border: 0; border-radius: 18px; font-family: var(--display); font-size: 1.9rem; text-transform: uppercase; letter-spacing: 0.03em; color: #0a0a0a; }
+  .fx-big.in { background: var(--ok); } .fx-big.out { background: var(--amb); }
+  .fx-big:disabled { opacity: 0.5; }
+  .fx-link { margin-top: 1.2rem; align-self: center; background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; opacity: 0.8; padding: 0.6rem; }
+  .fx-msg { min-height: 1.6rem; margin: 0.8rem 0; text-align: center; color: var(--red); font-size: 1rem; }
+  .fx-today { margin: 1.2rem 0; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 14px; font-size: 0.95rem; line-height: 1.7; font-variant-numeric: tabular-nums; }
+  .fx-today b { font-weight: 600; }
+  .fx-done { text-align: center; padding-top: 12vh; }
+  .fx-done .fx-tick { font-size: 4.5rem; line-height: 1; }
+  .fx-done.in .fx-tick { color: var(--ok); } .fx-done.out .fx-tick { color: var(--amb); }
+  .fx-err { text-align: center; padding-top: 10vh; line-height: 1.5; }
+  .fx-warn { margin: 0.8rem 0; padding: 0.7rem 0.9rem; border: 1px solid var(--amb); border-radius: 12px; color: var(--amb); font-size: 0.9rem; }
+  .fx-in { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 99px; background: rgba(63, 191, 123, 0.18); color: var(--ok); font-size: 0.78rem; }
+</style>
+</head>
+<body>
+<header class="fx-top"><span class="fx-id"><img class="fx-logo" src="/assets/logo/roce-horizontal-white.svg" alt="ROCE"><span class="fx-brand">Fichar</span></span><span class="fx-clock" id="clock" aria-live="off"></span></header>
+<main class="fx-main" id="app" aria-live="polite"></main>
+<script src="/eventos/config.js?v=3"></script>
+<script>
+(function () {
+  'use strict';
+  var cfg = window.ROCE_BACKEND || {}, app = document.getElementById('app'), TZ = 'Europe/Madrid';
+  var KEY_STORE = 'roce_fichar_k', key = '', people = [], me = null, pin = '', idle = null;
+
+  // La clave del dispositivo llega una sola vez en el enlace (?k=…); se guarda aquí y se quita de la barra de direcciones.
+  (function () {
+    var q = new URLSearchParams(location.search).get('k');
+    try { if (q) { localStorage.setItem(KEY_STORE, q); history.replaceState(null, '', location.pathname); } key = localStorage.getItem(KEY_STORE) || ''; } catch (e) { key = q || ''; }
+  })();
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function hm(iso) { return new Intl.DateTimeFormat('es-ES', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso)); }
+  function hrs(m) { m = Math.max(0, Math.round(m)); var h = Math.floor(m / 60), r = m % 60; return h + ' h ' + ('0' + r).slice(-2) + ' min'; }
+  function tick() { document.getElementById('clock').textContent = new Intl.DateTimeFormat('es-ES', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()); }
+  tick(); setInterval(tick, 15000);
+  function rpc(fn, body) {
+    return fetch(cfg.url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || 'error'); return d; }); });
+  }
+  // Tras unos segundos sin tocar nada se vuelve a la lista (así nadie se queda con la sesión de otra persona abierta).
+  function arm(sec) { clearTimeout(idle); idle = setTimeout(home, (sec || 45) * 1000); }
+
+  function errorScreen(title, text) { app.innerHTML = '<div class="fx-err"><h1 class="fx-h">' + esc(title) + '</h1><p>' + text + '</p></div>'; }
+  function home() {
+    clearTimeout(idle); me = null; pin = '';
+    if (!key) return errorScreen('Dispositivo sin activar', 'Abre el enlace de fichaje que te dio el encargado. Se hace una sola vez en este dispositivo.');
+    app.innerHTML = '<p class="fx-who">Cargando…</p>';
+    rpc('hr_kiosk_roster', { p_key: key }).then(function (d) {
+      if (!d.ok) { return errorScreen(d.error === 'device' ? 'Este dispositivo no puede fichar' : 'No se puede fichar ahora', 'El enlace ya no vale o estás fuera de la red del local. Pide el enlace nuevo al encargado.'); }
+      people = d.people || [];
+      app.innerHTML = '<h1 class="fx-h">¿Quién eres?</h1>' + (people.length ? '<div class="fx-people">' + people.map(function (p, i) {
+        return '<button type="button" class="fx-p" data-i="' + i + '"><i style="background:' + esc(p.color) + '"></i><span><b>' + esc(p.name) + '</b><small>' + esc(p.initial ? p.initial + '.' : '') + (p.has_pin ? '' : ' · sin PIN') + '</small></span></button>';
+      }).join('') + '</div>' : '<p>No hay personas dadas de alta.</p>');
+      arm(600);
+    }).catch(function () { errorScreen('Sin conexión', 'No hay conexión con el servidor. Comprueba el wifi e inténtalo de nuevo.<br><br><button class="fx-link" type="button" id="retry">Reintentar</button>'); var r = document.getElementById('retry'); if (r) r.onclick = home; });
+  }
+  function askPin(msg) {
+    var d = ''; for (var i = 0; i < 6; i++) d += '<i' + (i < pin.length ? ' class="on"' : '') + '></i>';
+    app.innerHTML = '<p class="fx-who">Hola, ' + esc(me.name) + '</p><h1 class="fx-h">Tu PIN</h1><div class="fx-dots" aria-label="PIN">' + d + '</div><div class="fx-msg" id="msg">' + esc(msg || '') + '</div>' +
+      '<div class="fx-pad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return '<button type="button" data-k="' + n + '">' + n + '</button>'; }).join('') + '<button type="button" class="fx-sm" data-k="x">Atrás</button><button type="button" data-k="0">0</button><button type="button" class="fx-sm" data-k="ok">Entrar</button></div>' +
+      '<button type="button" class="fx-link" data-k="back">No soy yo</button>';
+    arm(40);
+  }
+  function submitPin() {
+    if (pin.length < 4) return askPin('El PIN tiene entre 4 y 6 cifras.');
+    var p = pin; app.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    rpc('hr_clock', { p_key: key, p_employee: me.id, p_pin: p, p_action: 'peek' }).then(function (d) {
+      if (!d.ok) { pin = ''; if (d.error === 'locked') return askPin('PIN bloqueado por intentos fallidos. Prueba en ' + d.minutes + ' min o pide al encargado que lo desbloquee.'); if (d.error === 'no_pin') { return askPin('Aún no tienes PIN: pídeselo al encargado.'); } if (d.error === 'device') return home(); return askPin('PIN incorrecto. Te quedan ' + d.left + ' intento(s).'); }
+      me.pin = p; showState(d);
+    }).catch(function () { pin = ''; askPin('No hay conexión. Inténtalo de nuevo.'); });
+  }
+  function showState(d) {
+    var inn = d.inside, today = d.today || [];
+    app.innerHTML = '<p class="fx-who">Hola, ' + esc(d.name) + ' ' + (inn ? '<span class="fx-in">dentro</span>' : '') + '</p><h1 class="fx-h">' + (inn ? '¿Terminas?' : '¿Empiezas?') + '</h1>' +
+      (d.forgot ? '<div class="fx-warn">Tenías una entrada abierta de hace más de 16 horas. Se avisará al encargado para corregirla. Ahora vas a marcar una entrada nueva.</div>' : '') +
+      '<button type="button" class="fx-big ' + (d.next === 'in' ? 'in' : 'out') + '" id="go">' + (d.next === 'in' ? 'Fichar entrada' : 'Fichar salida') + '</button>' +
+      '<div class="fx-today">' + (d.shift ? 'Turno de hoy: <b>' + hmin(d.shift.start_min) + ' – ' + hmin(d.shift.end_min) + '</b><br>' : '') + (today.length ? today.map(function (x) { return (x.kind === 'in' ? 'Entrada' : 'Salida') + ' <b>' + hm(x.at) + '</b>'; }).join(' · ') + '<br>Hoy llevas <b>' + hrs(d.minutes_today) + '</b>' : 'Hoy aún no has fichado.') + '</div>' +
+      '<button type="button" class="fx-link" data-k="back">Cancelar</button>';
+    document.getElementById('go').onclick = function () { this.disabled = true; punch(d.next); };
+    arm(30);
+  }
+  function hmin(m) { return ('0' + Math.floor(m / 60) % 24).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
+  function punch(kind) {
+    rpc('hr_clock', { p_key: key, p_employee: me.id, p_pin: me.pin, p_action: kind }).then(function (d) {
+      if (!d.ok) { if (d.error === 'too_fast') return errorBack('Acabas de fichar. Espera unos segundos.'); if (d.error === 'state') return errorBack('El estado ha cambiado: vuelve a intentarlo.'); return home(); }
+      var inn = d.done === 'in';
+      app.innerHTML = '<div class="fx-done ' + (inn ? 'in' : 'out') + '"><div class="fx-tick">✓</div><h1 class="fx-h">' + (inn ? 'Entrada' : 'Salida') + ' fichada</h1><p style="font-size:1.4rem">' + esc(d.name) + ' · <b>' + hm(d.at) + '</b></p>' + (inn ? '<p>¡Buen turno!</p>' : '<p>Hoy: ' + hrs(d.minutes_today) + '. ¡Hasta pronto!</p>') + '</div>';
+      me = null; pin = ''; arm(6);
+    }).catch(function () { errorBack('No se ha podido fichar: sin conexión. Inténtalo otra vez.'); });
+  }
+  function errorBack(msg) { app.innerHTML = '<div class="fx-err"><h1 class="fx-h">Ups</h1><p>' + esc(msg) + '</p><button type="button" class="fx-link" data-k="back">Volver</button></div>'; arm(10); }
+
+  app.addEventListener('click', function (e) {
+    var p = e.target.closest('.fx-p');
+    if (p) { me = people[+p.dataset.i]; pin = ''; return me.has_pin ? askPin('') : errorBack('Aún no tienes PIN. Pídeselo al encargado.'); }
+    var k = e.target.closest('[data-k]'); if (!k) return; var v = k.dataset.k;
+    if (v === 'back') return home();
+    if (v === 'x') { pin = pin.slice(0, -1); return askPin(''); }
+    if (v === 'ok') return submitPin();
+    if (pin.length < 6) { pin += v; askPin(''); }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!me || !document.querySelector('.fx-pad')) return;
+    if (/^[0-9]$/.test(e.key) && pin.length < 6) { pin += e.key; askPin(''); } else if (e.key === 'Backspace') { pin = pin.slice(0, -1); askPin(''); } else if (e.key === 'Enter') submitPin();
+  });
+  home();
+})();
+</script>
+</body>
+</html>

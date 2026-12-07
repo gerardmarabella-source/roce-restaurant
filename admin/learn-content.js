@@ -1,0 +1,474 @@
+/* Panel · contenido de la pestaña «Aprende».
+   ╔════════════════════════════════════════════════════════════════════════════════╗
+   ║  REGLA: cada vez que un PR cambie algo del panel (admin/*), hay que actualizar ║
+   ║  aquí el tema que toque (y su captura) y subir LEARN_UPDATED. Ver admin/learn/README.md ║
+   ╚════════════════════════════════════════════════════════════════════════════════╝
+   Cómo escribir: frases cortas, palabras de todos los días, como se lo explicarías a alguien en su primer día.
+   Marcas: **negrita**, [[Botón]] (así se ve un botón del panel).
+   Partes de un tema: ['p',txt] ['h',txt] ['steps',[…]] ['list',[…]] ['tip',txt] ['warn',txt] ['red',txt]
+                      ['img',nombre,pie] ['fix',[[problema,solución]…]] ['words',[[palabra,significado]…]]
+   Cada tema: id, g (grupo), t (título), s (frase corta de la tarjeta), at (dónde está), perm (permiso que lo hace visible;
+   'admin' = solo administradores; vacío = todos), lead (para qué sirve), parts. */
+window.ROCE_LEARN = {
+  updated: '2026-12-07',
+  groups: [
+    ['inicio', 'Para empezar'],
+    ['eventos', 'Eventos'],
+    ['cover', 'RoceCover · mesas'],
+    ['stock', 'Trastienda · compras y almacén'],
+    ['hr', 'Personal'],
+    ['equipo', 'Equipo y cuenta'],
+    ['ayuda', 'Ayuda']
+  ],
+  blocks: [
+
+    /* ─────────── PARA EMPEZAR ─────────── */
+    {
+      id: 'inicio', g: 'inicio', t: 'Entrar y moverte por el panel', s: 'Cómo entrar, las pestañas de arriba y qué es «En vivo».', at: 'Todo el panel',
+      lead: 'El panel es la página donde llevamos todo el restaurante: eventos, mesas, compras, personal. Aquí aprendes a entrar y a no perderte.',
+      parts: [
+        ['h', 'Entrar'],
+        ['steps', ['Abre **roce.es/admin** en el móvil, la tablet o el ordenador.', 'Escribe tu **email** y tu **contraseña**.', 'Pulsa [[Entrar]].']],
+        ['p', 'Para salir, pulsa **Salir** (arriba a la derecha, debajo de tu email). Hazlo siempre si usas un ordenador que no es tuyo.'],
+        ['h', 'Las pestañas de arriba'],
+        ['p', 'Arriba ves unos botones grandes. Cada uno es una parte del panel. **Solo ves los que tu jefe te ha dado**, así que no te asustes si a otra persona le salen más.'],
+        ['list', ['**Eventos**: fiestas y cenas con entrada, sus reservas, la puerta y las listas de invitados.', '**RoceCover**: las reservas de mesa del restaurante.', '**Trastienda**: lo que se compra, lo que hay en el almacén y lo que se gana.', '**Personal**: turnos, vacaciones, fichajes.', '**Equipo** (o **Mi cuenta**): quién entra al panel y qué puede hacer.', '**Aprende**: esta guía.']],
+        ['img', 'inicio', 'Las pestañas de arriba. Debajo de cada una salen sus apartados.'],
+        ['p', 'Cuando pulsas una pestaña grande, debajo salen sus **apartados** (por ejemplo, en Trastienda: Hoy, Compras, Inventario…). Pulsa el que quieras.'],
+        ['h', '«En vivo»'],
+        ['p', 'Si ves un puntito con **En vivo**, significa que el panel se actualiza solo: si alguien reserva o ficha, lo ves al momento sin tener que recargar. Si pone **Sin conexión · reintentando**, es que se ha ido internet; vuelve solo cuando regrese.'],
+        ['tip', 'En el móvil el panel se ve igual, pero más apretado. Si una tabla es muy ancha, desliza con el dedo hacia los lados.'],
+        ['fix', [['No me deja entrar', 'Mira que el email esté bien escrito y que no haya mayúsculas raras. Si has olvidado la contraseña, pide a un administrador que te ponga una nueva (ver «Equipo y cuenta»).'], ['Dice «Esta cuenta no tiene permiso»', 'Tu email no está dado de alta en el panel. Pídeselo a un administrador.'], ['Me ha echado solo', 'La sesión caduca después de un rato. Entra otra vez, no pasa nada.']]]
+      ]
+    },
+    {
+      id: 'palabras', g: 'inicio', t: 'Palabras que vas a ver', s: 'Escandallo, merma, albarán, no-show… qué significan.', at: 'Todo el panel',
+      lead: 'En el panel hay palabras de restaurante y de oficina. Aquí tienes qué significa cada una, en cristiano.',
+      parts: [
+        ['words', [
+          ['Ágora', 'El programa de la caja (TPV). De ahí salen los precios de la carta y las ventas.'],
+          ['Albarán', 'El papel que trae el repartidor con lo que ha entregado. Se comprueba al recibir.'],
+          ['Escandallo', 'La «receta con precios»: qué ingredientes lleva un plato y cuánto cuesta hacerlo.'],
+          ['Margen', 'Lo que te queda de un plato después de pagar los ingredientes. Si se vende a 10 € y cuesta 3 €, el margen es del 70 %.'],
+          ['Merma', 'Lo que se tira o se pierde (caducado, roto, cocinado de más).'],
+          ['Stock', 'Lo que hay ahora mismo en el almacén.'],
+          ['Stock de seguridad', 'El mínimo que no quieres que baje nunca, por si acaso.'],
+          ['Cobertura', 'Para cuántos días te llega lo que tienes. «3 días» = si no pides, te quedas sin en 3 días.'],
+          ['Recuento', 'Contar con las manos lo que hay y apuntarlo para que el panel sea fiel a la realidad.'],
+          ['Proveedor', 'La empresa a la que compramos (bebidas, verdura, carne…).'],
+          ['Fianza', 'Dinero que deja el cliente al reservar una mesa. Se devuelve si viene.'],
+          ['No-show', 'Cliente que reserva y no aparece ni avisa.'],
+          ['Walk-in', 'Cliente que llega sin reserva y se sienta.'],
+          ['Prescriptor', 'Alguien que nos trae reservas (RR. PP., conserjes, agencias). Cada uno tiene su enlace.'],
+          ['Organigrama', 'El dibujo de quién manda a quién. En Personal sirve para que cada jefe vea solo a su equipo.'],
+          ['PIN', 'Número secreto de 5 cifras. Con él fichas en la tablet.'],
+          ['Fichar', 'Marcar que entras a trabajar y que sales.']
+        ]]
+      ]
+    },
+
+    /* ─────────── EVENTOS ─────────── */
+    {
+      id: 'eventos', g: 'eventos', t: 'Eventos: crear y publicar', s: 'Cómo montar un evento con entradas y ponerlo en la web.', at: 'Eventos → Eventos', perm: 'events',
+      lead: 'Un evento es una fiesta o cena con fecha, plazas y precio. Lo que publiques aquí sale en la web y la gente puede comprar entrada.',
+      parts: [
+        ['img', 'eventos', 'La lista de eventos. Cada fila tiene sus botones.'],
+        ['h', 'Crear un evento'],
+        ['steps', ['Pulsa [[+ Nuevo evento]] (arriba a la derecha).', 'Rellena el **título** en español y en inglés, y una descripción corta.', 'Elige el **ambiente** (Restaurant & Cocktails o Coffee, Bakery & Kitchen), la **fecha y hora** y la **duración**.', 'Pon el **precio**, el **IVA** y las **plazas** (cuánta gente cabe).', 'Sube una **imagen de cabecera** y pulsa **Encuadrar** para elegir qué parte se ve.', 'Deja marcado **Publicado** solo cuando esté todo listo.', 'Pulsa [[Guardar]].']],
+        ['h', 'Los botones de cada evento'],
+        ['list', ['[[Ver reservas]]: te lleva a quién ha comprado.', '[[Editar]]: cambiar cualquier dato.', '[[Duplicar]]: copia un evento (muy útil si lo repites cada semana). Solo cambia la fecha.', '[[Publicar]] / [[Despublicar]]: lo muestra o lo esconde de la web, sin borrarlo.', '[[Borrar]]: lo elimina del todo. Si ya tiene reservas o listas, el panel **no te deja** y te dice qué hacer antes.']],
+        ['h', 'Opciones que pueden confundir'],
+        ['list', ['**Reservar cena regala la entrada**: quien reserva mesa para cenar recibe la entrada gratis.', '**Copa incluida**: la entrada lleva una copa.', '**Máx. entradas por compra**: cuántas puede comprar una persona de una vez.', '**Texto del precio**: lo que se lee en la web (por ejemplo «Entrada + copa»).', '**Identificador**: el nombre del enlace del evento. Si no sabes qué poner, déjalo como está.']],
+        ['tip', 'Para ver eventos que ya pasaron, marca **Ver pasados** encima de la lista.'],
+        ['warn', 'Si alguien ya ha comprado entradas, no lo borres: mejor [[Despublicar]]. Cambiar el precio después **no cambia** lo que ya pagaron.'],
+        ['fix', [['Creé el evento y no sale en la web', 'Mira que ponga **Publicado**. Si pone Borrador, pulsa [[Publicar]].'], ['Se ha agotado y quiero más plazas', 'Pulsa [[Editar]] y sube las **plazas**.'], ['No me sale el botón Nuevo evento', 'No tienes permiso para crear. Pídeselo a un administrador.']]]
+      ]
+    },
+    {
+      id: 'reservas', g: 'eventos', t: 'Reservas de eventos', s: 'Quién ha comprado entrada, cobrar, devolver, cancelar.', at: 'Eventos → Reservas', perm: 'bookings',
+      lead: 'Aquí ves todas las compras de entradas: quién, cuántas, si ha pagado. También puedes cobrar, devolver o cancelar.',
+      parts: [
+        ['img', 'reservas', 'La tabla de reservas con sus estados.'],
+        ['h', 'Para encontrar a alguien'],
+        ['list', ['Arriba elige un **evento** o deja «Todos los eventos».', 'Escribe en el buscador el **nombre, email o la referencia** (el código corto de la reserva).', '[[Descargar CSV]] te baja la lista a Excel.']],
+        ['h', 'Los estados'],
+        ['words', [['Confirmada', 'Todo bien. La plaza es suya.'], ['Pendiente de pago', 'Ha empezado a comprar pero no ha pagado todavía.'], ['Caducada', 'Lleva más de 30 minutos sin pagar. La plaza ya se ha liberado.'], ['Cancelada', 'Anulada. No cuenta en el aforo.']]],
+        ['h', 'Los botones de cada reserva'],
+        ['list', ['[[Marcar cobrado]]: úsalo si te han pagado de otra forma (efectivo, transferencia).', '[[Devolver]]: devuelve el dinero a la tarjeta del cliente.', '[[Cancelar]]: anula la reserva y libera la plaza.', '[[Cambiar email]]: si se equivocó al escribirlo. Se le reenvía la entrada.', '[[WhatsApp]]: abre un chat con el cliente.']],
+        ['warn', '[[Devolver]] y [[Cancelar]] **no se pueden deshacer**. Mira bien el nombre y la referencia antes de pulsar.'],
+        ['fix', [['El cliente dice que no le ha llegado la entrada', 'Mira si su email está bien. Si no, [[Cambiar email]]. Si estaba mal, se reenvía solo.'], ['Una reserva sale «Caducada» pero él dice que pagó', 'Mira su Pago. Si de verdad te ha llegado el dinero, pulsa [[Marcar cobrado]].']]]
+      ]
+    },
+    {
+      id: 'asistencia', g: 'eventos', t: 'Asistencia: la puerta', s: 'Tachar quién ha llegado, con el móvil o a mano.', at: 'Eventos → Asistencia', perm: 'checkin',
+      lead: 'Es la pantalla para la puerta el día del evento. Sirve para saber quién ha llegado y quién falta.',
+      parts: [
+        ['img', 'asistencia', 'Asistencia: el resumen arriba y la lista de personas abajo.'],
+        ['steps', ['Elige el **evento** de hoy.', 'Cuando llegue alguien, pulsa [[Escanear entradas]] y apunta con la cámara al **QR** de su entrada. Se marca solo.', 'Si no tiene QR, búscalo por **nombre o referencia** y pulsa [[Ha venido]].']],
+        ['p', 'Los botones **Todos**, **Faltan** y **Han venido** filtran la lista. Arriba tienes el resumen (cuántos han entrado de cuántos).'],
+        ['tip', 'Si te equivocas, vuelve a pulsar el botón para quitarle el «Ha venido».'],
+        ['fix', [['El QR no se lee', 'Acerca o aleja el móvil y limpia la cámara. Si no va, búscalo por nombre.'], ['La cámara no se abre', 'El navegador te pide permiso para usar la cámara. Pulsa **Permitir**.'], ['Alguien de una lista de invitados no aparece', 'Mira en el apartado **Listas** si su nombre está apuntado en ese evento.']]]
+      ]
+    },
+    {
+      id: 'listas', g: 'eventos', t: 'Listas de invitados', s: 'Un enlace para que alguien apunte a sus invitados gratis.', at: 'Eventos → Listas', perm: 'lists',
+      lead: 'Una lista es un enlace que compartes con alguien (un RR. PP., un amigo) para que apunte a sus invitados **sin pagar**. Entran gratis, cuentan en el aforo y salen en Asistencia.',
+      parts: [
+        ['img', 'listas', 'Listas de un evento.'],
+        ['steps', ['Elige el **evento**.', 'Pulsa [[+ Nueva lista]] y ponle un nombre (el de la persona).', 'Pulsa [[Copiar enlace]] y envíaselo por WhatsApp.', 'La persona apunta los nombres. Tú los ves con [[Ver nombres]].', 'Cuando quieras que ya no se apunte nadie, pulsa [[Cerrar]]. Si te arrepientes, [[Reabrir]].']],
+        ['tip', 'Una lista puede cerrarse sola en una fecha: aparece como «cierra el…».'],
+        ['warn', '[[Borrar]] una lista **borra también los nombres** que haya dentro.']
+      ]
+    },
+
+    /* ─────────── ROCECOVER ─────────── */
+    {
+      id: 'cover-dia', g: 'cover', t: 'Día: las reservas de mesa', s: 'El plano, la línea de tiempo y cómo sentar, cobrar y limpiar.', at: 'RoceCover → Día', perm: 'tables',
+      lead: 'Es la pantalla del día a día en sala. Ves qué mesas están libres, quién viene y a qué hora.',
+      parts: [
+        ['img', 'cover-dia', 'El plano del día. Cada mesa tiene un color según su estado.'],
+        ['h', 'Elegir día y turno'],
+        ['list', ['Las flechas de arriba cambian de **día**. Las de al lado, de **franja** (hora).', 'Puedes ver el día como **Mapa** (el plano del local) o como **Línea de tiempo** (por horas).']],
+        ['h', 'Qué significan los colores'],
+        ['words', [['Libre', 'Nadie la tiene. Se puede reservar o sentar.'], ['Reservada', 'Alguien viene a esa hora.'], ['Pendiente de pago', 'Reservó pero falta pagar la fianza.'], ['En mesa', 'Ya están sentados.'], ['Cuenta pedida', 'Han pedido la cuenta. Se va a liberar.'], ['Bloqueada', 'No se puede usar (ver «Bloqueos»).']]],
+        ['p', 'En la **línea de tiempo**, cada barra es una reserva: **negra** = reservada, **rayada** = falta pagar la fianza, **verde** = ya están sentados, **gris** = terminada. Una barra con borde rojo y **¿llega?** es que ya pasó su hora y no ha llegado.'],
+        ['h', 'Hacer una reserva nueva'],
+        ['steps', ['Pulsa [[+ Nueva reserva]].', 'Escribe nombre, teléfono, email y **cuántos son**.', 'Elige hora y mesa (o deja que se asigne sola).', 'Guarda. Si hace falta fianza, el cliente recibe el enlace para pagar.']],
+        ['h', 'Cuando llega el cliente'],
+        ['steps', ['Pulsa su reserva (en la barra, en el mapa o en «Reservas del día»).', 'Pulsa [[Ha llegado]] y luego [[Sentar]].', 'Cuando pidan la cuenta, pulsa [[Cuenta pedida]].', 'Cuando se vayan, [[Terminada]] y después [[Limpiar mesa]] / [[Mesa limpia]].']],
+        ['h', 'Otros botones útiles'],
+        ['list', ['[[Editar / ampliar]]: cambia la reserva o une más mesas si son muchos.', '[[Anular]]: cancela la reserva.', '[[No vino]]: marca que no se presentó. Puede cobrarse la fianza (si tienes permiso). [[Perdonar: no cobrar]] la devuelve.', '[[Bloquear mesa]]: la quita un rato (rota, reservada para alguien…).', '[[Llamar]] y [[Escribir email]]: contactan con el cliente.', '[[Imprimir día]]: saca el listado en papel.', '[[Personalizar franjas]]: elige qué horas se ven en el mapa.']],
+        ['warn', 'Cobrar una fianza por «No vino» es dinero del cliente. Solo se hace con el permiso de **Cobrar tarjetas**. Si dudas, pregunta antes.'],
+        ['fix', [['No encuentro la reserva', 'Escribe en **Buscar en las reservas del día** su nombre, teléfono o email. Mira que estés en el día correcto.'], ['Una mesa sale ocupada y ya se fueron', 'Pulsa la mesa y [[Terminada]] / [[Limpiar mesa]].'], ['Muevo mesas en el plano y se descolocan', 'El plano solo se cambia con [[Editar plano]] (en Configuración). En el día normal no se mueve nada.']]]
+      ]
+    },
+    {
+      id: 'cover-pedidos', g: 'cover', t: 'Pedidos de la app', s: 'Los pedidos que hace la gente desde la app: preparar, entregar, devolver.', at: 'RoceCover → Pedidos app', perm: 'tables',
+      lead: 'Aquí caen los pedidos que hace el cliente desde la app (a su mesa o para recoger). Ya vienen pagados.',
+      parts: [
+        ['img', 'cover-pedidos', 'Pedidos de la app del día.'],
+        ['list', ['Arriba, en **Periodo**, eliges el día o los días que quieres ver.', 'Cada pedido tiene su **referencia** (A-1042), si es para **recoger** o para una mesa, el nombre del cliente, lo que ha pedido y el importe.', 'Abajo ves **cuánto ha cobrado la app** en ese periodo.', 'Los marcados **A cobrar en mesa** se cobran en la caja (TPV): desde aquí no se devuelven.', 'Si un pedido no ha entrado en la caja (Ágora), sale un aviso y puedes pedir que se **reenvíe**. Entra en menos de un minuto.']],
+        ['h', 'Devolver dinero'],
+        ['p', 'Pulsa [[Devolver]] con el importe (devuelve **todo** el pedido) o [[Devolver una parte]] (escribes cuánto). El dinero vuelve a la tarjeta del cliente.'],
+        ['warn', 'La devolución **no se puede deshacer**. Comprueba el pedido antes.']
+      ]
+    },
+    {
+      id: 'cover-espera', g: 'cover', t: 'Lista de espera', s: 'Gente que quiere mesa y no hay: avisarles cuando se libere.', at: 'RoceCover → Lista de espera', perm: 'tables_wait',
+      lead: 'Cuando una hora está llena, el cliente puede apuntarse a la lista de espera. Si se libera una mesa, le avisas desde aquí.',
+      parts: [
+        ['img', 'cover-espera', 'La lista de espera.'],
+        ['p', 'Cuando se anula una reserva, el panel avisa solo a las primeras personas de la lista que ya tengan sitio. Tú también puedes avisar a mano.'],
+        ['steps', ['Mira quién espera, para qué día, a qué hora y cuántos son.', 'Si hay sitio, pulsa [[Reservar]] y se abre una reserva con sus datos.', 'O pulsa [[Avisar ya]]: le llega un email diciendo que hay mesa. Te pregunta antes de enviarlo.', 'Si ya no hace falta, pulsa [[Quitar]].']]
+      ]
+    },
+    {
+      id: 'cover-clientes', g: 'cover', t: 'Clientes', s: 'La ficha de cada cliente: visitas, alergias, notas y bloqueo.', at: 'RoceCover → Clientes', perm: 'tables_crm',
+      lead: 'Es la agenda de clientes. Cada persona que ha reservado tiene una ficha con sus visitas y lo que nos interesa saber.',
+      parts: [
+        ['img', 'cover-clientes', 'La lista de clientes y su nivel.'],
+        ['list', ['Busca por nombre, teléfono o email.', 'Pulsa un cliente para ver su ficha: visitas, anulaciones, última visita, pedidos de la app, de dónde nos conoció.', 'Puedes añadir **notas** (por ejemplo, «le gusta la mesa de la ventana») y **etiquetas** (VIP, prensa…).', 'Las **alergias** se ven en rojo: míralas siempre.', 'El **nivel** del cliente sale de sus visitas y lo que ha gastado.']],
+        ['warn', '**Bloquear a un cliente** impide que reserve por la web. Hazlo solo si de verdad hace falta y deja el motivo escrito.'],
+        ['tip', 'Si apuntas bien las alergias, el equipo de cocina se entera al preparar la mesa.']
+      ]
+    },
+    {
+      id: 'cover-cuentas', g: 'cover', t: 'Cuentas empresa', s: 'Empresas con saldo a su nombre para pagar reservas.', at: 'RoceCover → Cuentas empresa', perm: 'tables_accounts',
+      lead: 'Una cuenta empresa es una empresa que paga por adelantado y va gastando de su saldo. Es información delicada, por eso solo la ven algunas personas.',
+      parts: [
+        ['img', 'cover-cuentas', 'Cuentas de empresa con sus saldos.'],
+        ['steps', ['Pulsa **Nueva cuenta** y rellena nombre, datos fiscales y contacto.', 'Para meter saldo, pulsa **Ingresar saldo**. **Hay que adjuntar el justificante de la transferencia**.', 'El saldo queda pendiente hasta que se valida con el email que le llega a la empresa.', 'En **movimientos** ves cada entrada y cada gasto. Puedes reenviar el aviso.']],
+        ['warn', 'Un **ajuste** solo puede restar saldo, y hay que escribir el motivo. Todo queda guardado.']
+      ]
+    },
+    {
+      id: 'cover-stats', g: 'cover', t: 'Estadísticas', s: 'Cuánta gente viene, cuándo, de dónde y cuántas anulaciones.', at: 'RoceCover → Estadísticas', perm: 'tables_stats',
+      lead: 'Gráficas y números de las reservas: para entender cómo va el negocio y decidir mejor.',
+      parts: [
+        ['img', 'cover-stats', 'Estadísticas de un periodo.'],
+        ['list', ['Elige el periodo: **Este mes**, **Este año** o fechas a mano.', 'Verás comensales por día, por hora de llegada, por turno y por zona.', '**No-shows** y **anulaciones**: cuánta gente no viene.', '**Clientes que repiten**, **antelación media** y **tamaño del grupo**.', '**De dónde vienen** las reservas (web, panel, prescriptores).', '**Ticket medio por persona**, si se anota el gasto.']],
+        ['tip', 'Mira los **comensales por día de la semana**: te dice qué días reforzar o recortar.']
+      ]
+    },
+    {
+      id: 'cover-bloqueos', g: 'cover', t: 'Bloqueos', s: 'Quitar mesas de la venta durante un rato.', at: 'RoceCover → Bloqueos', perm: 'tables_blocks',
+      lead: 'Un bloqueo retiene una mesa (o una zona) para que nadie la reserve por la web. Sirve, por ejemplo, para guardarla mientras esperas una reserva.',
+      parts: [
+        ['img', 'cover-bloqueos', 'Los bloqueos activos y próximos.'],
+        ['steps', ['Pulsa **Nuevo bloqueo**.', 'Elige una o varias mesas, o bloquea toda la zona.', 'Pon desde cuándo y hasta cuándo, y una nota.', 'Guarda. Para quitarlo, pulsa **Quitar** en la lista. Las mesas vuelven a poder reservarse.']],
+        ['tip', 'Un bloqueo con fecha de fin se acaba solo; no hace falta acordarse de quitarlo.']
+      ]
+    },
+    {
+      id: 'cover-config', g: 'cover', t: 'Configuración de RoceCover', s: 'Turnos, aforo, zonas, mesas, cierres y prescriptores.', at: 'RoceCover → Configuración', perm: 'tables_config',
+      lead: 'Aquí se cambia cómo funciona la reserva de mesa. **Tócalo con calma**: lo que cambies afecta a lo que ve el cliente en la web.',
+      parts: [
+        ['img', 'cover-config', 'Configuración, con sus secciones a un lado.'],
+        ['words', [['Turnos y aforo', 'Los horarios (comida, cena…), cuánta gente cabe y cada cuánto se puede reservar.'], ['Zonas y fianzas', 'Las zonas (sala, terraza, barra…) y cuánta fianza se pide por persona.'], ['Mesas', 'Cada mesa: nombre, cuántas personas caben, forma. El botón **Editar plano** deja moverlas y girarlas.'], ['Cierres y aperturas', 'Cerrar el restaurante un día, marcarlo completo, o abrir un día que normalmente está cerrado.'], ['Prescriptores', 'Las personas que traen reservas. Cada una tiene su enlace.'], ['Clientes', 'Las etiquetas de cliente y la fidelización (niveles).']]],
+        ['h', 'Guardar los cambios'],
+        ['p', 'Los cambios **no valen hasta que pulsas Guardar**. Si sales sin guardar, se pierden. Para el plano, pulsa **Guardar plano**.'],
+        ['warn', 'Si cierras un día que ya tiene reservas, esas reservas **no se cancelan solas**. Avisa a los clientes.'],
+        ['fix', [['Quiero cerrar por vacaciones', 'Ve a **Cierres y aperturas** y añade un cierre con las fechas.'], ['Quiero abrir un lunes especial', 'En **Cierres y aperturas** usa «Abrir un día normalmente cerrado».'], ['Una mesa nueva no sale en el plano', 'Se coloca sola abajo del plano. Entra en **Editar plano** y arrástrala.']]]
+      ]
+    },
+
+    /* ─────────── TRASTIENDA ─────────── */
+    {
+      id: 'st-hoy', g: 'stock', t: 'Hoy: lo urgente', s: 'La pantalla de inicio de Trastienda: qué pedir, qué recibir, qué caduca.', at: 'Trastienda → Hoy', perm: 'stock',
+      lead: 'Es lo primero que ves. Te dice **qué hay que hacer hoy** sin tener que buscar: qué se ha caducado, qué llega y qué hay que pedir.',
+      parts: [
+        ['img', 'st-hoy', 'La pantalla Hoy: primero los pasos de puesta en marcha y luego lo que toca hoy.'],
+        ['list', ['**Puesta en marcha** (arriba, mientras estés empezando): 6 pasos con tic verde cuando están hechos. Pulsa el botón del paso que falte.', '**Hoy toca**: tarjetas con lo urgente. Rojo = **caducado** (usa [[Ficha de merma]]). Verde = **llega hoy** un pedido (usa [[Escanear albarán]]). Ámbar = **caduca pronto**.', 'Más abajo, **cuadros** con el valor del inventario, la compra recomendada, los productos críticos y la disponibilidad prevista.', 'Debajo, un resumen de **Márgenes** y de **Caja**, con un botón para ir a cada uno.']],
+        ['p', 'Los números **rojos** en las pestañas (por ejemplo Inventario 14) son cosas que revisar. El gris (Compras 4) son pedidos pendientes.'],
+        ['p', 'Si estás probando, una franja avisa de que ves **datos de ejemplo**. Se quitan con [[Borrar datos de ejemplo]] y no tocan lo tuyo.'],
+        ['tip', 'Pulsa [[Sincronizar con Ágora]] cuando haya cambios en la carta o en los precios. Trae lo último de la caja.'],
+        ['fix', [['Pone «Nada urgente hoy»', 'Es buena señal: no hay pedidos que hacer ni entregas pendientes.'], ['Sale «Sincronizado» con fecha vieja', 'Pulsa [[Sincronizar con Ágora]].']]]
+      ]
+    },,
+    {
+      id: 'st-compras', g: 'stock', t: 'Compras: pedir a proveedores', s: 'Qué pedir, aprobar el pedido y recibir lo que llega.', at: 'Trastienda → Compras', perm: 'stock',
+      lead: 'Aquí se hacen los pedidos. El panel propone **qué pedir y a quién**, para que llegue a tiempo y al mejor precio.',
+      parts: [
+        ['img', 'st-compras', 'Compras: pedidos recomendados y pedidos por recibir.'],
+        ['h', 'Hacer un pedido'],
+        ['p', 'Cada tarjeta es un proveedor. Te dice **cuándo llega**, **hasta qué hora hay que pedir**, cómo se paga y si cumple el **mínimo** de pedido. Si pone **urgente**, hay algo que se acaba antes de que llegue.'],
+        ['steps', ['Mira **Pedidos recomendados**.', 'Si quieres, cambia las **cantidades** con **−** y **+**, o quita una línea con la **×**.', 'Pulsa [[Revisar pedido]] y luego [[Revisar y aprobar]]. (Hace falta permiso de editar.)', 'Se envía el pedido por email al proveedor, si tiene email en su ficha. Si no, usa [[Copiar texto]] o [[WhatsApp]].']],
+        ['h', 'Recibir un pedido'],
+        ['steps', ['Cuando llegue el repartidor, ve a **Pedidos por recibir**.', 'Compara con el **albarán** (el papel).', 'Corrige las cantidades si falta algo o ha venido de más.', 'Pulsa [[Confirmar recepción]]. El almacén sube solo.']],
+        ['tip', 'Puedes **fotografiar el albarán** y el panel lee los datos. Revisa lo que ha leído antes de confirmar.'],
+        ['p', '**Pospuestos para agrupar**: cosas que no urgen y se piden junto con otras para llegar al **mínimo** del proveedor.'],
+        ['warn', 'Confirmar una recepción **cambia el stock**. Cuenta bien antes de pulsar.']
+      ]
+    },
+    {
+      id: 'st-inv', g: 'stock', t: 'Inventario: lo que hay en el almacén', s: 'Buscar productos, ficha, contar, mermas y ajustes.', at: 'Trastienda → Inventario', perm: 'stock',
+      lead: 'Es la lista de todo lo que tenemos: cuánto hay, dónde está y cuánto vale.',
+      parts: [
+        ['img', 'st-inv', 'Inventario con buscador y filtros.'],
+        ['h', 'Buscar'],
+        ['p', 'Usa el buscador y el filtro de **ubicación** (cámara, almacén…). **En riesgo** te enseña solo lo que se está acabando o caduca. Cada fila dice cuánto hay, para **cuántos días** te llega (**Cobertura**), el **mínimo**, el valor y un **Estado** (Cubierto, Reponer, Rotura próxima…). [[Exportar CSV]] lo baja a Excel.'],
+        ['h', 'La ficha de un producto'],
+        ['p', 'Pulsa el **nombre** del producto. Verás cuánto hay, cuánto cuesta, a qué proveedores se compra, el **consumo real** y la **previsión**, y **en qué artículos se usa**. Con las pastillas **1 día / 1 semana / 1 mes / personalizado** eliges el periodo.'],
+        ['img', 'st-ficha', 'La ficha de un producto con el periodo a elegir.'],
+        ['h', 'Contar lo que hay (recuento)'],
+        ['steps', ['Cuenta con las manos lo que hay.', 'Pulsa [[Recuento]] y escribe la cantidad real de cada producto.', 'Pulsa [[Guardar recuento]]. Si no coincide con el panel, queda como **ajuste** y se ve quién lo hizo.']],
+        ['warn', 'Los **recuentos, mermas y ajustes** necesitan un permiso aparte (**Recuento y ajustes**). Si no lo tienes, pídeselo a quien administra el equipo.'],
+        ['p', 'Para tirar algo (caducado, roto), pulsa [[Ficha de merma]] y apunta el motivo. Así el panel sabe por qué baja el stock y avisa por email. Si entra mercancía sin pedido, usa [[Entrada / ajuste]].'],
+        ['p', '[[+ Producto]] crea un producto nuevo y [[Editar]] cambia uno que ya existe.'],
+        ['tip', 'Si ya no usas un producto, **archívalo** en vez de borrarlo.']
+      ]
+    },
+    {
+      id: 'st-mar', g: 'stock', t: 'Márgenes: lo que ganamos', s: 'Qué platos dan dinero y cuáles no.', at: 'Trastienda → Márgenes', perm: 'stock',
+      lead: 'Para cada plato con escandallo, te dice **cuánto gana el restaurante** y si cumple el objetivo.',
+      parts: [
+        ['img', 'st-mar', 'Márgenes de los productos.'],
+        ['list', ['El **margen** es lo que queda del precio de venta tras pagar los ingredientes.', 'Si un plato baja del objetivo, sale marcado y con una flecha ▼ si ha empeorado.', 'Mira **Qué precios revisar en Ágora**: te dice qué platos conviene subir.']],
+        ['tip', 'Si un ingrediente sube de precio, el margen de los platos que lo llevan baja. Aquí lo ves antes de que sea un problema.'],
+        ['p', 'Si sale «Todavía no hay márgenes que calcular», crea primero los **escandallos** (siguiente tema).']
+      ]
+    },
+    {
+      id: 'st-caja', g: 'stock', t: 'Caja: el dinero que sale', s: 'Pagos a proveedores, próximas semanas y comprobar con el banco.', at: 'Trastienda → Caja', perm: 'stock',
+      lead: 'Te enseña cuánto dinero va a salir en las próximas semanas y si los pagos a proveedores están al día.',
+      parts: [
+        ['img', 'st-caja', 'Caja: salida de dinero por semana.'],
+        ['list', ['Arriba, el **flujo de caja de las próximas 8 semanas**: barras verdes = cobros estimados, rojas = pagos, y la línea es tu **saldo**. Un recuadro dice si la caja está cubierta.', 'Marca **Incluir compras recomendadas** para ver cómo quedaría si haces los pedidos.', 'Abajo, una tabla por semana: cobros, proveedores, **gastos fijos**, neto y saldo.', 'En **Gastos fijos mensuales** apuntas alquiler, nóminas, etc. con [[+ Gasto fijo]].', 'Escribe el **saldo del banco** y las **ventas diarias** estimadas para que el cálculo se acerque a la realidad.', '**Simulador**: ¿compensa aplazar un pago?']],
+        ['h', 'Comprobar con el banco'],
+        ['steps', ['Pulsa **Subir extracto bancario** y elige el archivo (PDF o CSV).', 'El panel lee los cargos y los compara con los pedidos recibidos.', 'Marca solo los que veas correctos. Un pedido solo pasa a **pagado** cuando su recibo aparece en el extracto.']],
+        ['tip', 'Haz esto una vez al mes, a final de mes.']
+      ]
+    },
+    {
+      id: 'st-prov', g: 'stock', t: 'Proveedores y precios', s: 'Datos de cada proveedor, sus precios y sus cambios.', at: 'Trastienda → Proveedores', perm: 'stock',
+      lead: 'La agenda de proveedores: contacto, qué nos venden, a qué precio y cuándo reparten.',
+      parts: [
+        ['img', 'st-prov', 'Proveedores y sus precios.'],
+        ['p', 'Cada tarjeta es un proveedor y te dice de un vistazo:'],
+        ['list', ['**Pides**: qué días se le puede pedir y hasta qué hora.', '**Reparte**: qué días trae y en cuántos días llega.', '**Pago** (al contado, a 15 días…), **Mínimo** de pedido y **Productos** con precio.', '**Fiabilidad**: cuántas veces ha entregado bien lo pedido.', 'Abajo: «Si pides el martes, llega el miércoles».', 'En rojo, **Sin datos de contacto**: falta su email o teléfono.']],
+        ['steps', ['Pulsa [[+ Proveedor]] para añadir uno nuevo.', 'Rellena contacto, días, mínimo y forma de pago.', 'Pon **qué productos nos vende** y a qué precio. Para cambiarlo, pulsa [[Editar]].']],
+        ['tip', 'Pon siempre el **email** del proveedor: así el pedido se le manda directamente.']
+      ]
+    },
+    {
+      id: 'st-cal', g: 'stock', t: 'Calendario', s: 'Días cerrados, festivos y días de mucha o poca gente.', at: 'Trastienda → Calendario', perm: 'stock',
+      lead: 'Le dices al panel cuándo **no se puede pedir ni recibir** (cierres de proveedores, festivos) y cuándo habrá **más o menos gente** (Fallas, Navidad).',
+      parts: [
+        ['img', 'st-cal', 'Calendario de cierres y de demanda.'],
+        ['steps', ['Pulsa un día para añadir un **cierre**: ese día el proveedor ni sirve ni recoge pedidos.', 'Pulsa **Cargar festivos nacionales** para añadir los de España. Los de Valencia (Fallas, 9 d’Octubre) los añades tú como cierre general.']],
+        ['p', 'El panel tiene en cuenta estos días: **no pide ni recibe** en esas fechas y te avisa si algo se queda sin cobertura.'],
+        ['tip', 'Subir o bajar el consumo por Fallas o Navidad se hace en **Previsión** (Calendario de demanda).']
+      ]
+    },
+    {
+      id: 'st-esc', g: 'stock', t: 'Escandallos: las recetas', s: 'Qué lleva cada plato y cuánto cuesta.', at: 'Trastienda → Escandallos', perm: 'stock',
+      lead: 'El escandallo es la receta con cantidades. Gracias a él, **cuando vendes un plato se descuentan solos los ingredientes** y se calcula el margen.',
+      parts: [
+        ['img', 'st-esc', 'Escandallos agrupados por familias de la carta.'],
+        ['p', 'La tabla dice, para cada plato: **ingredientes**, **coste**, **precio** (con IVA) y **margen**.'],
+        ['steps', ['Pulsa [[Editar]] en el plato, o [[+ Escandallo]] para uno nuevo.', 'Añade cada **ingrediente** y la cantidad por ración (en gramos, mililitros o unidades).', 'Guarda. Verás su coste y su margen.']],
+        ['h', 'Registrar ventas a mano'],
+        ['p', 'Debajo de la tabla está **Registrar ventas**. Mientras Ágora no mande las ventas sola, apunta aquí lo vendido: elige el plato, las raciones y el día, y pulsa [[Registrar venta]]. Descuenta del almacén los ingredientes. Si te equivocas, pulsa [[Anular]]. «Extraordinaria» = una venta rara (evento privado) que no cuenta para la previsión.'],
+        ['warn', 'Si pones mal una cantidad, **el stock bajará mal** con cada venta. Revisa los gramos.']
+      ]
+    },
+    {
+      id: 'st-ag', g: 'stock', t: 'Carta Ágora', s: 'Los platos de la caja y su relación con los ingredientes.', at: 'Trastienda → Carta Ágora', perm: 'stock',
+      lead: 'Es la carta tal y como está en la caja (Ágora). Sirve para conectar cada plato con su escandallo.',
+      parts: [
+        ['img', 'st-ag', 'La carta de Ágora.'],
+        ['list', ['Se actualiza al pulsar [[Sincronizar con Ágora]]. Arriba pone cuándo fue la última vez.', 'Los platos van por familias (Desayunos, Tostadas, Bebidas…) y cada uno dice si **ya tiene escandallo**.', '**Productos de Ágora sin coste**: platos que aún no tienen escandallo. Pulsa [[Crear escandallos]] para empezarlos.', 'Si cambias un precio en la caja, vuelve a sincronizar.']]
+      ]
+    },
+    {
+      id: 'st-prev', g: 'stock', t: 'Previsión: cuánto vamos a gastar', s: 'Qué productos se acaban y cuánto pedir.', at: 'Trastienda → Previsión', perm: 'stock',
+      lead: 'El panel adivina cuánto vas a consumir de cada cosa, según lo que se ha vendido y el calendario.',
+      parts: [
+        ['img', 'st-prev', 'Previsión de consumo.'],
+        ['list', ['Verás **productos con riesgo** (se acaban o caducan).', '**Modelo de demanda**: de qué se fía el panel para predecir.', 'Pulsa [[Crear perfiles con IA]] y la IA propone la **estacionalidad** y los **días fuertes** de cada producto. Con [[Rehacer todos]] se vuelven a proponer.', 'Con pocos datos, la previsión es más «a ojo». Con las semanas mejora.']],
+        ['h', 'Calendario de demanda'],
+        ['p', 'Aquí le dices al panel cuándo habrá **más o menos gente**: por ejemplo cerveza **+40 %** en Fallas, o **−30 %** en un cierre. Se aplica a una familia, a un producto o a todo. **+40** sube el consumo un 40 %; **−30** lo baja un 30 %.'],
+        ['tip', 'Pulsa [[Sugerir eventos y festivos de Valencia]] y el panel propone fechas (Fallas, Navidad, puentes…). **Desmarca** lo que no te cuadre y añade el resto.'],
+        ['tip', 'El coste del dinero está fijo en un **10 % anual**. No hay que tocarlo.']
+      ]
+    },
+
+    /* ─────────── PERSONAL ─────────── */
+    {
+      id: 'hr-hoy', g: 'hr', t: 'Hoy: quién trabaja', s: 'Quién está fichado, quién falta y qué avisos hay.', at: 'Personal → Hoy', perm: 'hr',
+      lead: 'Una mirada rápida al día: quién entra, quién está dentro, quién no ha llegado.',
+      parts: [
+        ['img', 'hr-hoy', 'Personal · Hoy.'],
+        ['list', ['Arriba hay cuadros con números: **Dentro ahora** (quién ha fichado), **Turnos de hoy**, **Ausentes hoy** y **Fichajes por revisar**. Quien tenga permiso de sueldos ve además el **coste de personal** y el **% sobre ventas**.', 'La tabla **Hoy** lista a quien tiene turno y si ya ha fichado («No ha fichado» o la hora).', '**Avisos**: cosas pendientes, como personas sin PIN para fichar o sin contrato registrado.']],
+        ['p', 'Los administradores (y quien tenga permiso de toda la plantilla) ven a **todo el equipo**. Un manager ve **solo a su gente**.']
+      ]
+    },
+    {
+      id: 'hr-pers', g: 'hr', t: 'Personas y organigrama', s: 'La lista del equipo, quién manda a quién.', at: 'Personal → Personas', perm: 'hr',
+      lead: 'Cada persona de la plantilla con su ficha. El **organigrama** (quién depende de quién) decide quién ve a quién.',
+      parts: [
+        ['img', 'hr-pers', 'Personas en forma de organigrama.'],
+        ['steps', ['Pulsa [[+ Añadir persona]] y rellena nombre, puesto, área y **jefe directo** (de quién depende).', 'Pulsa en una persona para abrir su ficha y cambiar lo que haga falta.', 'En su ficha, **Poner PIN** genera un número de 5 cifras para fichar. Solo se ve en ese momento: díselo en persona.']],
+        ['p', 'Arriba tienes un buscador, un filtro **Todos los equipos** y la casilla **Ver bajas** (personas que ya no trabajan aquí).'],
+        ['list', ['La **sangría** muestra el nivel: dirección, luego managers, luego sus equipos. Debajo de cada nombre pone «reporta a…».', 'La etiqueta **cuenta** significa que esa persona también tiene acceso al panel. Para eso hay que ponerle su **email del panel** en la ficha.', '**Sin PIN** (en ámbar) = todavía no puede fichar.', 'Contratos, sueldos y datos personales **solo** los ve quien tiene permiso para eso, y solo de su equipo.']],
+        ['warn', 'Datos como el NIF, el IBAN o el sueldo son **muy sensibles**. No los copies en WhatsApp ni los saques en capturas.']
+      ]
+    },
+    {
+      id: 'hr-tur', g: 'hr', t: 'Turnos', s: 'El cuadrante semanal: quién trabaja y cuántas horas.', at: 'Personal → Turnos', perm: 'hr',
+      lead: 'El cuadrante de la semana. Cada fila es una persona y cada columna un día.',
+      parts: [
+        ['img', 'hr-tur', 'Turnos de la semana.'],
+        ['steps', ['Usa las flechas para cambiar de **semana**.', 'Pulsa en un día de una persona para **añadir un turno** (hora de entrada y de salida).', 'Pulsa un turno para **editarlo** o [[Quitar turno]].', 'Con [[Copiar semana anterior]] repites el cuadrante sin escribir todo otra vez.']],
+        ['list', ['A la derecha ves el **total de horas** de cada persona y abajo el de cada día, con el coste previsto si tienes permiso de sueldos.', 'Si alguien pasa de las horas de su contrato, sale un **aviso en rojo**.', 'Las **ausencias** (vacaciones, baja) salen en color.', 'Con [[Imprimir]] lo sacas para colgarlo.']],
+        ['warn', 'Si no avisas del cambio de turno a la persona, no se entera. El panel **no** manda aviso por sí solo.']
+      ]
+    },
+    {
+      id: 'hr-aus', g: 'hr', t: 'Vacaciones y ausencias', s: 'Quién está de vacaciones, de baja o con permiso.', at: 'Personal → Vacaciones y ausencias', perm: 'hr',
+      lead: 'Un calendario del año con las ausencias de cada persona y los días de vacaciones que le quedan.',
+      parts: [
+        ['img', 'hr-aus', 'Calendario de ausencias.'],
+        ['steps', ['Pulsa [[+ Añadir ausencia]].', 'Elige a la persona, el **tipo** (vacaciones, baja médica, permiso, asuntos propios) y las fechas.', 'Guarda. En Turnos esa persona saldrá marcada esos días.']],
+        ['list', ['Cada tipo tiene su **color**.', 'Los fines de semana salen en gris y los **festivos** en rojo.', 'Abajo, **Vacaciones de 2026** dice cuántos días ha cogido cada persona, cuántos le corresponden y **cuántos le quedan**.']]
+      ]
+    },
+    {
+      id: 'hr-fic', g: 'hr', t: 'Fichajes', s: 'Las entradas y salidas de cada persona.', at: 'Personal → Fichajes', perm: 'hr',
+      lead: 'El registro de a qué hora entró y salió cada persona. Sirve para saber las **horas reales**.',
+      parts: [
+        ['img', 'hr-fic', 'Fichajes del mes.'],
+        ['list', ['Elige las fechas («Del… al…») y, si quieres, una persona.', 'Cada fila muestra el día, la persona, la hora de **entrada → salida**, las horas hechas y su turno. En verde, quien está **dentro** ahora mismo.', 'Si alguien se olvidó de fichar, pulsa [[+ Corregir / añadir fichaje]] y escribe el motivo.', '[[Descargar registro (CSV)]] baja el registro a Excel.']],
+        ['warn', 'Un fichaje **no se borra ni se cambia**. Solo se puede **anular** (con el enlace «anular» y un motivo). Así el registro es de fiar.'],
+        ['p', 'Más abajo está **Dispositivo para fichar**: ahí se activa la tablet (ver el tema «Fichar en la tablet»).']
+      ]
+    },
+    {
+      id: 'hr-cos', g: 'hr', t: 'Coste de personal', s: 'Cuánto cuesta el equipo cada mes y cuánto supone sobre las ventas.', at: 'Personal → Coste de personal', perm: 'hr_pay',
+      lead: 'Muestra el coste del equipo y el porcentaje que representa sobre lo que vendemos. Es **información muy delicada**.',
+      parts: [
+        ['img', 'hr-cos', 'Coste de personal (datos de ejemplo).'],
+        ['steps', ['Cada mes, la gestoría manda el archivo de **costes** (Coste.xls).', 'Pulsa [[Importar nóminas (Excel)]] y elige el archivo. El panel lo lee en tu ordenador; no se sube.', 'Escribe las **ventas netas del mes**.', 'Mira el **% de coste sobre ventas**, mes a mes (últimos 6 meses).']],
+        ['p', 'A final de mes llega un **email recordatorio** a Gerard para que se suba el coste. No avisa si ya está todo hecho.'],
+        ['red', 'No saques capturas de esta pantalla ni la compartas. Son sueldos reales.']
+      ]
+    },
+    {
+      id: 'fichar', g: 'hr', t: 'Fichar en la tablet', s: 'Cómo ficha el equipo con su PIN.', at: 'La tablet del local (roce.es/fichar)', perm: 'hr',
+      lead: 'En el local hay una tablet para fichar. Cada persona entra con su **PIN de 5 cifras**.',
+      parts: [
+        ['img', 'fichar', 'Primero toca tu nombre.'],
+        ['h', 'Para el equipo'],
+        ['steps', ['Toca **tu nombre** en la pantalla.', 'Escribe tu **PIN** y pulsa **Entrar**.', 'Pulsa **Fichar entrada** al llegar o **Fichar salida** al irte. Verás un ✓ verde.', 'Si has tocado un nombre que no es el tuyo, pulsa **No soy yo**.']],
+        ['img', 'fichar-pin', 'Después, tu PIN.'],
+        ['warn', 'Si te equivocas **5 veces** con el PIN, se bloquea un rato. No se lo digas a nadie. Si te olvidas, pide un PIN nuevo al encargado.'],
+        ['h', 'Para quien gestiona'],
+        ['steps', ['En **Personal → Personas**, abre la ficha de cada persona y pulsa **Poner PIN**.', 'En **Personal → Fichajes**, en **Dispositivo para fichar**, pulsa [[Activar fichaje]] y luego [[Copiar enlace]].', 'Abre ese enlace **una vez** en la tablet del local. Ya no hace falta volver a hacerlo.', 'Si el enlace se filtra, pulsa [[Cambiar clave (anula el enlace actual)]]: el anterior deja de valer.']],
+        ['tip', 'Si quieres que solo se pueda fichar desde el **wifi del local**, escribe la IP del local en «Solo desde el wifi del local» y guarda.']
+      ]
+    },
+
+    /* ─────────── EQUIPO ─────────── */
+    {
+      id: 'eq-perm', g: 'equipo', t: 'Dar acceso y permisos', s: 'Crear cuentas y elegir qué puede hacer cada persona.', at: 'Equipo', perm: 'admin',
+      lead: 'Solo los **administradores** ven esto. Aquí decides quién entra al panel y qué puede ver y tocar.',
+      parts: [
+        ['img', 'equipo', 'Equipo: cada persona con su rol, sus permisos y sus botones.'],
+        ['h', 'Dos tipos de persona'],
+        ['words', [['Administrador', 'Lo ve y lo toca todo. También gestiona al equipo.'], ['Equipo', 'Solo lo que le marques con casillas.']]],
+        ['h', 'Añadir a alguien'],
+        ['img', 'equipo-anadir', 'Añadir a alguien: datos, contraseña y permisos.'],
+        ['steps', ['Baja hasta **Añadir a alguien** y escribe nombre, apellidos y email.', 'Elige el **nivel** (Equipo o Administrador). Pulsa [[Generar contraseña]] o escribe una de 10 letras o más.', 'En **Qué puede hacer**, elige una **plantilla** (por ejemplo «Sala» o «Solo asistencia») y ajusta las casillas.', 'Pulsa [[Crear y dar acceso]]. **Apunta la contraseña**: solo se enseña una vez.', 'Dile que la cambie en **Mi cuenta**.']],
+        ['h', 'Cambiar a alguien que ya está'],
+        ['list', ['El desplegable de al lado del nombre le da un **rol** (ver el tema «Roles»).', '**Permisos** (desplegable): marca o quita casillas y guarda.', '[[Nueva contraseña]]: se la cambias si la olvidó.', '[[Cambiar nombre]]: corrige nombre o apellidos.', '[[Hacer administrador]]: le da acceso a todo. Piénsalo dos veces.', '[[Quitar]]: le quita el acceso al panel.', '**Avisos por email**: de qué avisos recibe copia.']],
+        ['h', 'Lo sensible'],
+        ['p', 'Algunos permisos salen **en rojo** (sueldos, contratos, toda la plantilla, cuentas de empresa). Al darlos, el panel te pregunta si estás seguro. Un resumen te dice **quién ve lo sensible**.'],
+        ['h', 'Sueldos y contratos: solo de su equipo'],
+        ['p', 'Cuando das permiso de **Sueldos** o de **Contratos**, esa persona ve los datos **de su equipo**: los suyos y los de quienes tiene debajo en el organigrama. **Nunca** los de sus iguales ni los de sus jefes. Lo impone la propia base de datos, no solo la pantalla.'],
+        ['p', 'La única forma de ver a todos es darle además **Ver a TODA la plantilla**. Eso se lo das solo a Dirección o a quien lleve el personal. El **% de personal sobre ventas** también necesita ese permiso.'],
+        ['warn', 'Para que alguien vea «su equipo», tiene que estar dado de alta en **Personal → Personas** y con su **email del panel** puesto. Si no, no verá a nadie.'],
+        ['warn', 'Dar permiso a alguien es darle información de verdad. Hazlo solo si lo necesita para su trabajo.'],
+        ['p', 'El **historial** (desplegable) guarda quién cambió qué permiso y cuándo.'],
+        ['fix', [['Alguien no ve una pestaña', 'Mira sus casillas en **Permisos**. Sin el permiso, la pestaña no sale.'], ['Se ha ido alguien del equipo', 'Pulsa [[Quitar]] en cuanto se vaya.'], ['Olvidó su contraseña', 'Pulsa [[Nueva contraseña]] en su ficha.']]]
+      ]
+    },
+    {
+      id: 'eq-roles', g: 'equipo', t: 'Roles: permisos para un grupo', s: 'Un rol es un paquete de permisos que se asigna de una vez.', at: 'Equipo → Roles', perm: 'admin',
+      lead: 'Un **rol** es un paquete de permisos con nombre (por ejemplo, «Manager de Cocina»). Se lo asignas a una persona y ya está.',
+      parts: [
+        ['img', 'equipo-roles', 'Roles de ejemplo.'],
+        ['list', ['Hay roles de ejemplo: **Manager de Cocina**, **Manager de Sala** y **Manager de Marketing**.', 'Un manager ve **solo a su equipo** en Personal (él y quienes tiene debajo en el organigrama).', 'Los managers **no se ven entre sí**.', 'Si tiene permiso de **toda la plantilla**, ve a todos.']],
+        ['steps', ['Crea o elige un rol.', 'Marca sus permisos.', 'En cada persona, elige su rol. Puede tener además permisos suyos.']],
+        ['tip', 'Si cambias un rol, **cambia para todos** los que lo tienen.']
+      ]
+    },
+    {
+      id: 'eq-mi', g: 'equipo', t: 'Mi cuenta: avisos y contraseña', s: 'Cambiar tu contraseña y elegir los emails que recibes.', at: 'Equipo / Mi cuenta',
+      lead: 'Tu cuenta personal. Todo el mundo puede entrar aquí.',
+      parts: [
+        ['steps', ['Pulsa **Mi cuenta** (o **Equipo**, si eres administrador).', 'En **Mi contraseña**, escribe la nueva dos veces y guarda.', 'En **Mis avisos por email** marca de qué quieres enterarte (por ejemplo, nuevas reservas).']],
+        ['tip', 'Usa una contraseña larga que no uses en otros sitios.'],
+        ['red', 'Nunca compartas tu contraseña. Si alguien la necesita, que pida su propia cuenta.']
+      ]
+    },
+
+    /* ─────────── AYUDA ─────────── */
+    {
+      id: 'ayuda', g: 'ayuda', t: 'Si algo va mal', s: 'Los fallos más comunes y qué hacer.', at: 'Todo el panel',
+      lead: 'Antes de llamar a nadie, mira esta lista. Casi todo se arregla con uno de estos pasos.',
+      parts: [
+        ['fix', [
+          ['La pantalla se ha quedado en blanco o en «Cargando»', 'Recarga la página (deslizar hacia abajo en el móvil, o la tecla F5). Si sigue, sal y vuelve a entrar.'],
+          ['No me sale una pestaña', 'No tienes permiso. Pídeselo a un administrador.'],
+          ['Pulso un botón y no pasa nada', 'Espera unos segundos: puede estar guardando. Si sale un mensaje rojo arriba, léelo; suele decir qué falta.'],
+          ['Pone «Sin conexión»', 'Se ha ido internet. Espera: vuelve solo.'],
+          ['Lo que veo está desactualizado', 'Mira que ponga **En vivo**. Si no, recarga la página.'],
+          ['Me he equivocado y he guardado algo', 'No te asustes. Casi todo se puede corregir. Lo que **no** se puede deshacer te lo avisa el panel antes (devoluciones, borrados). Si dudas, pregunta a un administrador.'],
+          ['No sé qué hace un botón', 'No lo pulses. Busca el tema aquí, o pregunta.']
+        ]],
+        ['tip', 'Cuando pidas ayuda, di **en qué pestaña estabas** y **qué estabas haciendo**. Si puedes, manda una captura (pero no de sueldos).'],
+        ['p', 'Si vas a avisar de un fallo, lo mejor es escribir a quien administra el panel con esa información.']
+      ]
+    }
+  ]
+};
