@@ -156,7 +156,7 @@
 .sk-sup header { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; } .sk-sup h3 { margin: 0 0 0.15rem !important; } .sk-sup header p { margin: 0; font-size: 0.84rem; overflow-wrap: anywhere; }
 .sk-dl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.7rem 1rem; margin: 0; }
 .sk-dl dt { font-size: 0.74rem; color: var(--pro-soft); margin-bottom: 0.15rem; } .sk-dl dd { margin: 0; font-weight: 600; font-size: 0.92rem; } .sk-dl dd small { display: block; font-weight: 400; color: var(--pro-soft); font-size: 0.78rem; }
-.sk-wk { display: inline-flex; gap: 2px; } .sk-wk i { display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: 6px; font-weight: 600; font-size: 0.68rem; line-height: 1; font-style: normal; background: var(--pro-fill); color: var(--pro-soft); } .sk-wk i.on { background: var(--fg); color: var(--bg); }
+.sk-dl > div { min-width: 0; } .sk-wk { display: flex; gap: 2px; max-width: 100%; } .sk-wk i { flex: 1 1 0; min-width: 0; max-width: 1.35rem; display: grid; place-items: center; height: 1.35rem; border-radius: 6px; font-weight: 600; font-size: 0.68rem; line-height: 1; font-style: normal; background: var(--pro-fill); color: var(--pro-soft); } .sk-wk i.on { background: var(--fg); color: var(--bg); }
 .sk-sup footer { margin-top: auto; padding-top: 0.7rem; border-top: 1px solid var(--pro-line); font-size: 0.86rem; color: var(--pro-soft); } .sk-sup footer b { color: var(--fg); }
 
 /* ventana de confirmación */
@@ -288,3 +288,9 @@ button.sk-cd { cursor: pointer; } button.sk-cd:hover { background: var(--pro-fil
 }
 
 .pd-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.15rem 0 0.9rem; } .pd-tags:empty { display: none; }
+
+/* entrada sin pedido (albarán sin pedido previo) */
+.sk-ul { margin: 0.7rem 0; padding: 0.8rem 0.9rem; border: 1px solid var(--pro-line, #ddd); border-left-width: 4px; border-radius: 10px; background: var(--pro-card, #fff); }
+.sk-ul.is-new { border-left-color: var(--sk-amb, #d98a0b); } .sk-ul.is-ok { border-left-color: var(--sk-grn, #1f8f4e); }
+.sk-ul-h { margin-bottom: 0.4rem; overflow-wrap: anywhere; } .sk-ul .ad-grid { gap: 0.6rem; } .sk-ul .ad-field { min-width: 0; } .sk-ul input, .sk-ul select { max-width: 100%; }
+@media (max-width: 560px) { .sk-ul { padding: 0.7rem 0.6rem; } .sk-ul .ad-grid { grid-template-columns: 1fr; } }
