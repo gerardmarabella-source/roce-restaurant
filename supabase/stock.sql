@@ -125,6 +125,22 @@ create table if not exists public.stock_movements (
 create index if not exists stock_movements_item_idx on public.stock_movements (item_id, moved_at desc);
 create index if not exists stock_movements_kind_idx on public.stock_movements (kind, moved_at desc);
 
+-- Calendario de demanda: aumentos o bajadas de consumo en un periodo (Fallas +40 % en cervezas, Navidad, cierres…).
+-- scope: 'all' = toda la actividad · 'family' = una categoría de productos · 'item' = un producto. pct: +40 sube un 40 %, -30 baja un 30 %.
+create table if not exists public.stock_uplifts (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null default '',
+  scope      text not null default 'family' check (scope in ('all', 'family', 'item')),
+  family     text not null default '',
+  item_id    uuid references public.stock_items(id) on delete cascade,
+  starts_on  date not null,
+  ends_on    date not null,
+  pct        numeric not null check (pct > -100 and pct <= 1000),
+  active     boolean not null default true,
+  created_at timestamptz not null default now(),
+  check (ends_on >= starts_on)
+);
+
 create table if not exists public.stock_settings (
   key   text primary key,
   value jsonb not null
@@ -215,7 +231,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['stock_suppliers', 'stock_items', 'stock_offers', 'stock_recipes', 'stock_recipe_lines', 'stock_orders', 'stock_order_lines', 'stock_sales', 'stock_movements', 'stock_settings'] loop
+  foreach t in array array['stock_suppliers', 'stock_items', 'stock_offers', 'stock_recipes', 'stock_recipe_lines', 'stock_orders', 'stock_order_lines', 'stock_sales', 'stock_movements', 'stock_uplifts', 'stock_settings'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists %I on public.%I', t || '_read', t);
     execute format('drop policy if exists %I on public.%I', t || '_write', t);
@@ -228,7 +244,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['stock_suppliers', 'stock_items', 'stock_offers', 'stock_recipes', 'stock_recipe_lines', 'stock_orders', 'stock_order_lines', 'stock_sales', 'stock_movements', 'stock_settings'] loop
+  foreach t in array array['stock_suppliers', 'stock_items', 'stock_offers', 'stock_recipes', 'stock_recipe_lines', 'stock_orders', 'stock_order_lines', 'stock_sales', 'stock_movements', 'stock_uplifts', 'stock_settings'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;
@@ -308,6 +324,8 @@ begin
     insert into public.stock_movements (item_id, kind, qty, ref, note)
     select r.id, 'recuento', r.s - stock, 'recuento inicial', 'datos de ejemplo' from public.stock_items where id = r.id;
   end loop;
+  insert into public.stock_uplifts (name, scope, family, starts_on, ends_on, pct)
+  select 'Ejemplo: fin de semana grande (cervezas)', 'family', 'Bebidas', current_date + 10, current_date + 16, 40 where not exists (select 1 from public.stock_uplifts where name like 'Ejemplo:%');
   update public.stock_items set daily_use = 12 where demo and name = 'Cerveza 33 cl';
   update public.stock_items set daily_use = 0.1 where demo and name = 'Harina';
   update public.stock_items set daily_use = 0.3 where demo and name = 'Azúcar';
@@ -315,6 +333,7 @@ end $$;
 
 create or replace function public.stock_clear_demo() returns void language plpgsql as $$
 begin
+  delete from public.stock_uplifts where name like 'Ejemplo:%';
   delete from public.stock_recipes where demo;
   delete from public.stock_suppliers where demo;   -- arrastra sus ofertas y pedidos
   delete from public.stock_items where demo;       -- arrastra sus movimientos

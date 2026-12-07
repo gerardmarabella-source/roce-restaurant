@@ -12,7 +12,7 @@
   var UN = { kg: 'kg', l: 'L', ud: 'ud' }, LOC = { almacen: 'Almacén', camara: 'Cámara', cocina: 'Cocina', barra: 'Barra' };
   var ST = { borrador: 'Borrador', aprobado: 'Aprobado', enviado: 'Enviado', recibido: 'Recibido', cancelado: 'Cancelado' };
   var HORIZON = 45;   // días que se proyectan hacia delante
-  var S = { view: 'panel', loaded: false, sup: [], items: [], offers: [], recipes: [], lines: [], orders: [], sales: [], moves: [], cons: {}, set: {}, q: '', loc: '', risk: false, count: false, drop: {}, edit: {}, fsel: '', fcSel: '' };
+  var S = { view: 'panel', loaded: false, sup: [], items: [], offers: [], recipes: [], lines: [], orders: [], sales: [], upl: [], moves: [], cons: {}, set: {}, q: '', loc: '', risk: false, count: false, drop: {}, edit: {}, fsel: '', fcSel: '' };
 
   // ─── Utilidades ─────────────────────────────────────────────────────
   function today() { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()); }
@@ -39,13 +39,27 @@
       api('stock_sales?select=*,stock_recipes(name)&order=created_at.desc&limit=25'),
       A.api('rpc/stock_consumption', { method: 'POST', body: { p_days: 56 } }).catch(function () { return {}; }),
       api('stock_settings?select=*').catch(function () { return []; }),
-      api('stock_movements?select=*,stock_items(name,unit,cost)&kind=in.(merma,recuento)&order=moved_at.desc&limit=60').catch(function () { return []; })
+      api('stock_movements?select=*,stock_items(name,unit,cost)&kind=in.(merma,recuento)&order=moved_at.desc&limit=60').catch(function () { return []; }),
+      api('stock_uplifts?select=*&order=starts_on').catch(function () { return []; })
     ]).then(function (r) {
       S.sup = r[0] || []; S.items = r[1] || []; S.offers = r[2] || []; S.recipes = r[3] || []; S.lines = r[4] || []; S.orders = r[5] || []; S.sales = r[6] || [];
-      S.cons = r[7] || {}; S.set = {}; (r[8] || []).forEach(function (x) { S.set[x.key] = x.value; }); S.moves = r[9] || []; S.loaded = true; S.dm = {}; S.pr = {};
+      S.cons = r[7] || {}; S.set = {}; (r[8] || []).forEach(function (x) { S.set[x.key] = x.value; }); S.moves = r[9] || []; S.upl = r[10] || []; S.loaded = true; S.dm = {}; S.pr = {};
     });
   }
-  function rate() { var v = S.set.capital_rate; return v != null && !isNaN(+v) ? +v : 0.12; }
+  // Coste del dinero = IPC + diferencial (Configuración). Sirve para valorar cuánto «vale» pagar más tarde.
+  function ipc() { var v = S.set.ipc; return v != null && !isNaN(+v) ? +v : 3; }
+  function spread() { var v = S.set.capital_spread; return v != null && !isNaN(+v) ? +v : 0; }
+  function rate() { return (ipc() + spread()) / 100; }
+  // Calendario de demanda: factor que multiplica el consumo de un producto en una fecha (varios periodos a la vez se multiplican).
+  function upliftFor(it, date) {
+    var f = 1, cat = String(it.category || '').trim().toLowerCase();
+    S.upl.forEach(function (u) {
+      if (!u.active || date < u.starts_on || date > u.ends_on) return;
+      if (u.scope === 'all' || (u.scope === 'family' && u.family && String(u.family).trim().toLowerCase() === cat) || (u.scope === 'item' && u.item_id === it.id)) f *= 1 + +u.pct / 100;
+    });
+    return f;
+  }
+  function upliftMax(it, a, b) { var m = 1, d = a; for (var i = 0; i < 60 && d < b; i++, d = addDays(d, 1)) { var f = upliftFor(it, d); if (Math.abs(f - 1) > Math.abs(m - 1)) m = f; } return m; }
 
   // ─── Motor: demanda, proyección, cobertura ─────────────────────────
   function model(it) {
@@ -56,7 +70,7 @@
     var fn = function (date) {
       var d = dow(date), fac = +f[d - 1]; if (isNaN(fac)) fac = 1;
       var manual = (+it.daily_use || 0) * fac, od = o[d], obs = od && od.n >= 1 ? +od.s / od.n : avg * fac;
-      return Math.max(0, manual * (1 - w) + obs * w);
+      return Math.max(0, (manual * (1 - w) + obs * w) * upliftFor(it, date));
     };
     fn.w = w; fn.days = nd;
     return (S.dm[it.id] = fn);
@@ -127,12 +141,13 @@
     var packs = Math.max(of.min_packs, Math.ceil(q / of.pack_qty - 1e-9)), cash = packs * of.price_cents;
     var pv = cash / Math.pow(1 + rate(), (+s.payment_days || 0) / 365);
     return { item: it, sup: s, offer: of, deliver: del[0].deliver, order: del[0].order, next: del[1] || null, packs: packs, q: q, demand: dem, cash: cash, pv: pv, eff: pv * (1 + (1 - supRel(s)) * 0.5),
-      short: short, start: start, afterD2: start - dem, capped: capped, rupt: ruptureDate(it) };
+      upl: upliftMax(it, del[0].deliver, del[1] ? del[1].deliver : addDays(del[0].deliver, 7)), short: short, start: start, afterD2: start - dem, capped: capped, rupt: ruptureDate(it) };
   }
   function lineText(c) {
     var u = unit(c.item), t = [];
     if (c.short > 0 || c.start < 0) t.push('Se agota el ' + fmtD(c.rupt || c.deliver) + ' antes de que llegue (' + fmtD(c.deliver) + ')');
     else t.push('Llega el ' + fmtD(c.deliver) + ' y cubre hasta ' + (c.next ? fmtD(c.next.deliver) : '7 días') + ': ' + num(c.demand) + ' ' + u + ' previstos' + (+c.item.safety ? ' + ' + num(+c.item.safety) + ' de seguridad' : ''));
+    if (Math.abs(c.upl - 1) > 0.005) t.push('incluye ' + (c.upl > 1 ? '+' : '') + num((c.upl - 1) * 100, 0) + ' % del calendario de demanda');
     if (c.capped) t.push('limitado por caducidad (' + c.item.shelf_life_days + ' días)');
     if (c.topup) t.push('+' + c.topup + ' envase' + (c.topup > 1 ? 's' : '') + ' para llegar al mínimo del proveedor');
     if (c.moved) t.push('pasado a este proveedor para alcanzar el mínimo');
@@ -189,7 +204,7 @@
   function reco() { if (!S.rec) S.rec = recommend(); return S.rec; }
 
   // ─── Interfaz ───────────────────────────────────────────────────────
-  var VIEWS = [['panel', 'Panel'], ['inv', 'Inventario'], ['buy', 'Compras'], ['sup', 'Proveedores'], ['rec', 'Escandallos'], ['fc', 'Previsión'], ['fin', 'Finanzas']];
+  var VIEWS = [['panel', 'Panel'], ['inv', 'Inventario'], ['buy', 'Compras'], ['sup', 'Proveedores'], ['rec', 'Escandallos'], ['fc', 'Previsión'], ['fin', 'Finanzas'], ['cfg', 'Configuración']];
   function shell() {
     root.innerHTML = '<div class="mt-nav" role="group" aria-label="Compras y almacén">' + VIEWS.map(function (v) { return '<button type="button" class="ck-chip" data-sk="' + v[0] + '" aria-pressed="' + (S.view === v[0]) + '">' + v[1] + '</button>'; }).join('') + '</div><div id="skBody"></div>';
   }
@@ -197,7 +212,7 @@
     var b = document.getElementById('skBody'); if (!b) return;
     S.dm = {}; S.pr = {}; S.rec = null;
     root.querySelectorAll('[data-sk]').forEach(function (c) { c.setAttribute('aria-pressed', String(c.dataset.sk === S.view)); });
-    ({ panel: vPanel, inv: vInv, buy: vBuy, sup: vSup, rec: vRec, fc: vFc, fin: vFin })[S.view](b);
+    ({ panel: vPanel, inv: vInv, buy: vBuy, sup: vSup, rec: vRec, fc: vFc, fin: vFin, cfg: vCfg })[S.view](b);
   }
   function enter() {
     if (!document.getElementById('skBody')) shell();
@@ -245,7 +260,7 @@
     b.innerHTML = demoBar() + '<div class="st-kpis">' + kpi('Valor del inventario', eur(Math.round(val * 100)), items.length + ' productos') + kpi('Compra recomendada', eur(buy), R.groups.length + ' pedido' + (R.groups.length === 1 ? '' : 's')) +
       kpi('Productos críticos', String(crit.length), 'se agotan en menos de 2 días') + kpi('Disponibilidad prevista', wd.length ? num(safe7 * 100 / wd.length, 1) + ' %' : '—', 'sin rotura en 7 días') + '</div>' +
       '<div class="st-grid"><div class="st-card"><h3>Productos con riesgo · próximos días</h3>' + (risk.length ? '<table class="ad-table"><tbody>' + risk.map(function (i) { var c = coverage(i); return '<tr><td><b>' + esc(i.name) + '</b><br><span class="ad-meta">' + num(+i.stock) + ' ' + unit(i) + ' disponibles</span></td><td class="nowrap">' + (c === Infinity ? '—' : dias(c)) + '</td><td>' + tag(status(i)) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="ad-meta">Nada en riesgo con la previsión actual.</p>') + '</div>' +
-      '<div class="st-card"><h3>Pedidos recomendados hoy</h3>' + (R.groups.length ? R.groups.map(function (g) { return '<p><b>' + esc(g.sup.name) + '</b> · ' + g.lines.length + ' líneas · ' + eur(g.total) + '<br><span class="ad-meta">llega ' + fmtD(g.deliver) + (g.urgent ? ' · <b>urgente</b>' : '') + (g.minOk ? '' : ' · no alcanza el mínimo') + '</span></p>'; }).join('') + '<button type="button" class="ad-btn is-small" data-sk="buy">Revisar y aprobar</button>' : '<p class="ad-meta">No hace falta pedir nada ahora.</p>') +
+      '<div class="st-card"><h3>Pedidos recomendados hoy</h3>' + (R.groups.length ? R.groups.map(function (g) { return '<p><b>' + esc(g.sup.name) + '</b> · ' + g.lines.length + ' ' + (g.lines.length === 1 ? 'línea' : 'líneas') + ' · ' + eur(g.total) + '<br><span class="ad-meta">llega ' + fmtD(g.deliver) + (g.urgent ? ' · <b>urgente</b>' : '') + (g.minOk ? '' : ' · no alcanza el mínimo') + '</span></p>'; }).join('') + '<button type="button" class="ad-btn is-small" data-sk="buy">Revisar y aprobar</button>' : '<p class="ad-meta">No hace falta pedir nada ahora.</p>') +
       (R.deferred.length ? '<p class="ad-meta" style="margin-top:0.6rem">Pospuestos para agrupar (sin riesgo): ' + R.deferred.map(function (d) { return esc(d.it.name) + (d.on ? ' → ' + fmtD(d.on) : ''); }).join(', ') + '.</p>' : '') + '</div></div>' +
       '<div class="st-grid"><div class="st-card"><h3>Pedidos por recibir</h3>' + (open.length ? '<table class="ad-table"><tbody>' + open.map(function (o) { var s = byId(S.sup, o.supplier_id); return '<tr><td><b>' + esc(s ? s.name : '—') + '</b><br><span class="ad-meta">' + ST[o.status] + '</span></td><td class="nowrap">' + (o.expected_on ? fmtD(o.expected_on) + (o.expected_on < today() ? ' <span class="sk-tag sk-red">retrasado</span>' : '') : '—') + '</td><td class="nowrap">' + eur(o.total_cents) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="ad-meta">No hay pedidos pendientes de recibir.</p>') + '</div>' +
       '<div class="st-card"><h3>Avisos</h3>' + (warn.length ? '<ul class="sk-list">' + warn.slice(0, 8).map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul>' : '<p class="ad-meta">Todo en orden.</p>') + '</div></div>';
@@ -292,7 +307,7 @@
       }).join('') : '<div class="st-card"><p>No hace falta pedir nada ahora mismo: la previsión está cubierta hasta las próximas entregas.</p></div>') +
       (R.deferred.length ? '<div class="st-card"><h3>Pospuestos para agrupar</h3><p class="ad-meta">No hay riesgo de rotura ni caducidad si esperan; se pedirán junto con otros productos para alcanzar el mínimo del proveedor.</p><ul class="sk-list">' + R.deferred.map(function (d) { return '<li><b>' + esc(d.it.name) + '</b> · ' + esc(d.sup.name) + (d.on ? ' → pedir el ' + fmtD(d.on) : '') + '</li>'; }).join('') + '</ul></div>' : '') +
       (R.noOffer.length ? '<div class="st-card"><h3>Sin proveedor</h3><ul class="sk-list">' + R.noOffer.map(function (i) { return '<li><b>' + esc(i.name) + '</b> se agota en ' + num(coverage(i), 1) + ' días y no tiene precio de ningún proveedor.</li>'; }).join('') + '</ul></div>' : '') +
-      '<h2 class="ad-sub" style="margin-top:1.4rem">Pedidos</h2>' + ordersTable();
+      '<div class="ad-bar sk-bar" style="margin-top:1.4rem"><h2 class="ad-sub" style="margin:0">Pedidos</h2>' + btn('data-act="scan"', 'Escanear albarán', '') + '</div>' + ordersTable();
   }
   function ordersTable() {
     if (!S.orders.length) return '<p class="ad-meta">Aún no hay pedidos.</p>';
@@ -339,7 +354,7 @@
     var items = activeItems().filter(hasDemand).sort(function (a, b2) { return coverage(a) - coverage(b2); }), N = 14, t = today();
     var sel = byId(S.items, S.fcSel) || items[0];
     var head = '<tr><th>Producto</th>' + Array.apply(null, Array(N)).map(function (_, i) { var d = addDays(t, i); return '<th class="sk-c' + (dow(d) >= 5 ? ' sk-we' : '') + '">' + DL[dow(d) - 1] + '<br><small>' + d.slice(8) + '</small></th>'; }).join('') + '</tr>';
-    b.innerHTML = demoBar() + '<p class="ad-meta">Stock previsto al <b>final de cada día</b> con la demanda esperada (consumo observado por día de la semana, mezclado con tu estimación manual hasta que haya 4 semanas de ventas) y los pedidos ya aprobados. Rojo = rotura; ámbar = por debajo del stock de seguridad; ▲ = llega un pedido.</p>' +
+    b.innerHTML = demoBar() + upliftCard() + '<p class="ad-meta">Stock previsto al <b>final de cada día</b> con la demanda esperada (consumo observado por día de la semana, mezclado con tu estimación manual hasta que haya 4 semanas de ventas) y los pedidos ya aprobados. Rojo = rotura; ámbar = por debajo del stock de seguridad; ▲ = llega un pedido.</p>' +
       '<div class="ad-table-wrap"><table class="ad-table sk-mx"><thead>' + head + '</thead><tbody>' + items.map(function (i) {
         var p = project(i);
         return '<tr class="' + (sel && sel.id === i.id ? 'is-sel' : '') + '" data-fc="' + i.id + '"><td><b>' + esc(i.name) + '</b> <span class="ad-meta">' + unit(i) + '</span></td>' + p.end.slice(0, N).map(function (v, k) { return '<td class="sk-c ' + (v < -1e-9 ? 'sk-neg' : v < +i.safety ? 'sk-low' : '') + '">' + (p.inc[k] ? '▲' : '') + num(v, Math.abs(v) >= 10 ? 0 : 1) + '</td>'; }).join('') + '</tr>';
@@ -349,9 +364,62 @@
   function fcDetail(it) {
     var m = model(it), p = project(it), t = today();
     return '<div class="st-card"><h3>Detalle · ' + esc(it.name) + '</h3><p class="ad-meta">Mezcla de previsión: ' + num((1 - m.w) * 100, 0) + ' % estimación manual · ' + num(m.w * 100, 0) + ' % consumo observado (' + m.days + ' días con datos). Para cambiar la estimación, edita el producto.</p>' +
-      '<table class="ad-table"><thead><tr><th>Día</th><th>Demanda prevista</th><th>Stock al empezar</th><th>Stock al acabar</th></tr></thead><tbody>' + p.dates.slice(0, 14).map(function (d, i) { return '<tr><td>' + fmtD(d) + (p.inc[i] ? ' <span class="ad-tag">llega ' + num(p.inc[i]) + ' ' + unit(it) + '</span>' : '') + '</td><td>' + num(p.dem[i]) + ' ' + unit(it) + '</td><td>' + num(p.start[i]) + '</td><td class="' + (p.end[i] < -1e-9 ? 'sk-neg' : '') + '">' + num(p.end[i]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      '<table class="ad-table"><thead><tr><th>Día</th><th>Demanda prevista</th><th>Calendario</th><th>Stock al empezar</th><th>Stock al acabar</th></tr></thead><tbody>' + p.dates.slice(0, 14).map(function (d, i) { return '<tr><td>' + fmtD(d) + (p.inc[i] ? ' <span class="ad-tag">llega ' + num(p.inc[i]) + ' ' + unit(it) + '</span>' : '') + '</td><td>' + num(p.dem[i]) + ' ' + unit(it) + '</td><td>' + (Math.abs(upliftFor(it, d) - 1) > 0.005 ? '<b>' + (upliftFor(it, d) > 1 ? '+' : '') + num((upliftFor(it, d) - 1) * 100, 0) + ' %</b>' : '—') + '</td><td>' + num(p.start[i]) + '</td><td class="' + (p.end[i] < -1e-9 ? 'sk-neg' : '') + '">' + num(p.end[i]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
   root.addEventListener('click', function (e) { var r = e.target.closest('tr[data-fc]'); if (r) { S.fcSel = r.dataset.fc; render(); } });
+
+  // ── Calendario de demanda: aumentos y bajadas por periodo ──
+  var SCOPE = { all: 'Toda la actividad', family: 'Familia', item: 'Producto' };
+  function families() { return dedupe(S.items.map(function (i) { return String(i.category || '').trim(); }).filter(Boolean)).sort(); }
+  function uplWho(u) { if (u.scope === 'all') return 'Toda la actividad'; if (u.scope === 'family') return 'Familia «' + esc(u.family) + '»'; var it = byId(S.items, u.item_id); return esc(it ? it.name : '—'); }
+  function upliftCard() {
+    var t = today(), list = S.upl.slice().sort(function (a, b) { return a.starts_on.localeCompare(b.starts_on); });
+    return '<div class="st-card"><h3>Calendario de demanda</h3><p class="ad-meta">Sube o baja el consumo previsto en un periodo: por ejemplo cerveza +40 % en Fallas, o −30 % en un cierre. Se aplica a una familia (la categoría del producto), a un producto o a toda la actividad, y el motor lo tiene en cuenta al calcular coberturas y pedidos. Si coinciden varios periodos, se multiplican.</p>' +
+      (list.length ? '<table class="ad-table"><tbody>' + list.map(function (u) {
+        var st = !u.active ? 'Desactivado' : u.ends_on < t ? 'Pasado' : u.starts_on <= t ? 'En curso' : 'Próximo';
+        return '<tr' + (u.active && u.ends_on >= t ? '' : ' class="is-cancelled"') + '><td><b>' + esc(u.name || 'Periodo') + '</b><br><span class="ad-meta">' + uplWho(u) + '</span></td><td class="nowrap">' + fmtD(u.starts_on) + ' → ' + fmtD(u.ends_on) + '</td><td class="nowrap"><b>' + (+u.pct > 0 ? '+' : '') + num(+u.pct, 1) + ' %</b></td><td>' + st + '</td><td>' + btn('data-act="editUpl" data-id="' + u.id + '"', 'Editar', 'is-ghost') + '</td></tr>';
+      }).join('') + '</tbody></table>' : '<p class="ad-meta">Todavía no hay periodos.</p>') + '<div style="margin-top:0.6rem">' + btn('data-act="newUpl"', '+ Periodo') + '</div></div>';
+  }
+  function openUplift(u) {
+    var fams = families(), today0 = today();
+    modal('<h2>' + (u ? 'Editar periodo' : 'Nuevo periodo de demanda') + '</h2><p class="ad-msg is-error" id="upMsg" hidden></p><div class="ad-grid">' +
+      '<label class="ad-field"><span>Nombre</span><input id="upName" value="' + esc(u ? u.name : '') + '" placeholder="Fallas, Navidad, cierre…"></label>' +
+      '<label class="ad-field"><span>A qué afecta</span><select id="upScope">' + Object.keys(SCOPE).map(function (k) { return '<option value="' + k + '"' + ((u ? u.scope : 'family') === k ? ' selected' : '') + '>' + SCOPE[k] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="ad-field" id="upFamW"><span>Familia (categoría)</span><select id="upFam">' + fams.map(function (f) { return '<option' + (u && u.family === f ? ' selected' : '') + '>' + esc(f) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="ad-field" id="upItemW"><span>Producto</span><select id="upItem">' + activeItems().map(function (i) { return '<option value="' + i.id + '"' + (u && u.item_id === i.id ? ' selected' : '') + '>' + esc(i.name) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="ad-field"><span>Desde</span><input type="date" id="upFrom" value="' + (u ? u.starts_on : today0) + '"></label><label class="ad-field"><span>Hasta (incluido)</span><input type="date" id="upTo" value="' + (u ? u.ends_on : addDays(today0, 6)) + '"></label>' +
+      '<label class="ad-field"><span>Variación del consumo (%)</span><input type="number" step="1" id="upPct" value="' + (u ? u.pct : 40) + '"></label></div><p class="ad-meta">+40 sube el consumo un 40 %; −30 lo baja un 30 %.</p>' +
+      '<div class="ad-actions" style="display:flex;gap:0.5rem;margin-top:1rem"><button type="button" class="ad-btn" id="upSave">Guardar</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button>' + (u ? '<button type="button" class="ad-btn is-ghost is-danger" id="upDel">Borrar</button>' : '') + '</div>', function (m) {
+      var q = function (x) { return m.querySelector(x); };
+      function sync() { var sc = q('#upScope').value; q('#upFamW').hidden = sc !== 'family'; q('#upItemW').hidden = sc !== 'item'; }
+      q('#upScope').addEventListener('change', sync); sync();
+      var del = q('#upDel'); if (del) del.addEventListener('click', function () { if (confirm('¿Borrar este periodo?')) api('stock_uplifts?id=eq.' + u.id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { m.remove(); return reload('Periodo borrado.'); }).catch(fail); });
+      q('#upSave').addEventListener('click', function () {
+        var msg = q('#upMsg'), sc = q('#upScope').value, pct = parseFloat(q('#upPct').value), a = q('#upFrom').value, z = q('#upTo').value;
+        function bad(t) { msg.textContent = t; msg.hidden = false; }
+        if (!a || !z || z < a) return bad('Revisa las fechas: «Hasta» no puede ser anterior a «Desde».');
+        if (isNaN(pct) || pct <= -100) return bad('Indica el porcentaje (por ejemplo 40 o −30).');
+        if (sc === 'family' && !q('#upFam').value) return bad('No hay familias: ponles categoría a los productos.');
+        if (sc === 'item' && !q('#upItem').value) return bad('Elige un producto.');
+        var body = { name: q('#upName').value.trim(), scope: sc, family: sc === 'family' ? q('#upFam').value : '', item_id: sc === 'item' ? q('#upItem').value : null, starts_on: a, ends_on: z, pct: pct };
+        this.disabled = true; var self = this;
+        (u ? api('stock_uplifts?id=eq.' + u.id, { method: 'PATCH', body: body, prefer: 'return=minimal' }) : api('stock_uplifts', { method: 'POST', body: body, prefer: 'return=minimal' })).then(function () { m.remove(); return reload('Periodo guardado: las previsiones se han recalculado.'); }).catch(function (x) { self.disabled = false; bad(x.message); });
+      });
+    });
+  }
+
+  // ── Configuración ──
+  function vCfg(b) {
+    var edit = can('stock_edit'), noIpc = S.set.ipc == null;
+    b.innerHTML = '<div class="st-card"><h3>Coste del dinero (IPC)</h3><p class="ad-meta">Se usa para valorar cuánto «vale» pagar más tarde a un proveedor: un pago a 30 o 60 días se descuenta con este porcentaje anual. Se calcula como <b>IPC + diferencial</b>. Pon el último IPC interanual publicado por el INE y actualízalo cuando cambie.</p>' +
+      (noIpc ? '<p class="ad-msg">Aún no has guardado el IPC: se está usando un 3 % de partida.</p>' : '') +
+      '<div class="ad-grid"><label class="ad-field"><span>IPC anual (%)</span><input type="number" id="cfIpc" step="0.1" value="' + String(ipc()).replace(',', '.') + '"' + (edit ? '' : ' disabled') + '></label>' +
+      '<label class="ad-field"><span>Diferencial (puntos)</span><input type="number" id="cfSpread" step="0.1" value="' + String(spread()).replace(',', '.') + '"' + (edit ? '' : ' disabled') + '></label>' +
+      '<div class="ad-field"><span>Coste anual del dinero</span><b style="font-size:1.4rem" id="cfRate">' + num(rate() * 100, 2) + ' %</b></div></div>' +
+      '<p class="ad-meta">El diferencial es lo que añades al IPC si quieres tener en cuenta el coste de financiarte o lo que dejas de ganar con ese dinero (0 si solo quieres seguir la inflación).</p>' + btn('data-act="saveCfg"', 'Guardar') + '</div>' +
+      '<div class="st-card"><h3>Cómo calcula el motor</h3><ul class="sk-list"><li>Demanda: estimación manual por día de la semana, sustituida poco a poco por el consumo real (4 semanas de ventas) y ajustada por el calendario de demanda.</li><li>Pedidos: solo se proponen; nada se envía ni se aprueba sin una persona.</li><li>Fiabilidad de cada proveedor: se aprende de lo que llega frente a lo pedido en cada recepción.</li></ul></div>';
+  }
+  root.addEventListener('input', function (e) { if (e.target.id === 'cfIpc' || e.target.id === 'cfSpread') { var r = document.getElementById('cfRate'); if (r) r.textContent = num(((parseFloat(document.getElementById('cfIpc').value) || 0) + (parseFloat(document.getElementById('cfSpread').value) || 0)), 2) + ' %'; } });
 
   // ── Finanzas ──
   function vFin(b) {
@@ -363,10 +431,10 @@
     var weeks = {}; pay.forEach(function (p) { var d = p.on < t ? t : p.on, off = (dow(d) - 1), mon = addDays(d, -off); weeks[mon] = (weeks[mon] || 0) + p.cents; });
     var open = pay.filter(function (p) { return !p.rec; }).reduce(function (n, p) { return n + p.cents; }, 0), recT = R.groups.reduce(function (n, g) { return n + g.total; }, 0);
     var val = activeItems().reduce(function (n, i) { return n + Math.max(0, +i.stock) * +i.cost; }, 0), sales30 = 0;
-    b.innerHTML = demoBar() + '<div class="st-kpis">' + kpi('Pagos comprometidos', eur(open), 'pedidos sin pagar') + kpi('Compra recomendada', eur(recT), 'si apruebas hoy todo') + kpi('Capital en inventario', eurN(val), 'a coste medio') + kpi('Coste del capital', num(r * 100, 1) + ' %', 'anual') + '</div>' +
+    b.innerHTML = demoBar() + '<div class="st-kpis">' + kpi('Pagos comprometidos', eur(open), 'pedidos sin pagar') + kpi('Compra recomendada', eur(recT), 'si apruebas hoy todo') + kpi('Capital en inventario', eurN(val), 'a coste medio') + kpi('Coste del dinero', num(r * 100, 1) + ' %', 'anual · IPC + diferencial') + '</div>' +
       '<div class="st-grid"><div class="st-card"><h3>Calendario de pagos</h3>' + (pay.length ? '<table class="ad-table"><tbody>' + pay.slice(0, 14).map(function (p) { return '<tr><td class="nowrap">' + (p.on < t ? '<span class="sk-tag sk-red">vencido</span> ' : '') + fmtD(p.on) + '</td><td>' + esc(p.name) + (p.rec ? ' <span class="ad-tag">recomendado</span>' : '') + '</td><td class="nowrap">' + eur(p.cents) + '</td><td>' + (p.id && can('stock_edit') ? '<button type="button" class="ad-btn is-small is-ghost" data-act="paid" data-id="' + p.id + '">Marcar pagado</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="ad-meta">No hay pagos pendientes.</p>') + '</div>' +
       '<div class="st-card"><h3>Salida de caja por semana</h3>' + (Object.keys(weeks).length ? '<table class="ad-table"><tbody>' + Object.keys(weeks).sort().map(function (w) { return '<tr><td>Semana del ' + fmtD(w) + '</td><td class="nowrap"><b>' + eur(weeks[w]) + '</b></td></tr>'; }).join('') + '</tbody></table>' : '<p class="ad-meta">Sin salidas previstas.</p>') + '</div></div>' +
-      '<div class="st-card"><h3>Coste del capital</h3><p class="ad-meta">Tasa anual con la que se valora aplazar un pago (el motor la usa para comparar contado frente a 7, 15, 30 o 60 días).</p><div class="ad-grid"><label class="ad-field"><span>Coste anual del capital (%)</span><input type="number" id="finRate" min="0" max="100" step="0.5" value="' + num(r * 100, 1).replace(',', '.') + '"' + (can('stock_edit') ? '' : ' disabled') + '></label></div>' + btn('data-act="saveRate"', 'Guardar') + '</div>' + simulator(r);
+      '<p class="ad-meta">El coste del dinero (' + num(r * 100, 2) + ' % anual = IPC ' + num(ipc(), 1) + ' % + diferencial ' + num(spread(), 1) + ') se cambia en <button type="button" class="ad-btn is-small is-ghost" data-sk="cfg">Configuración</button>.</p>' + simulator(r);
     simCalc();
   }
   function simulator(r) {
@@ -395,6 +463,10 @@
     var act = el.dataset.act, id = el.dataset.id;
     if (act === 'loadDemo') { el.disabled = true; api('rpc/stock_load_demo', { method: 'POST', body: {} }).then(function () { return reload('Datos de ejemplo cargados.'); }).catch(function (x) { el.disabled = false; fail(x); }); }
     else if (act === 'clearDemo') { if (confirm('¿Borrar los datos de ejemplo (proveedores, productos, escandallos, ventas y pedidos de ejemplo)? Lo que hayas creado tú no se toca.')) api('rpc/stock_clear_demo', { method: 'POST', body: {} }).then(function () { return reload('Datos de ejemplo borrados.'); }).catch(fail); }
+    else if (act === 'scan') scanAlbaran(null);
+    else if (act === 'newUpl') openUplift(null);
+    else if (act === 'editUpl') openUplift(byId(S.upl, id));
+    else if (act === 'saveCfg') saveCfg();
     else if (act === 'newItem') openItem(null);
     else if (act === 'editItem') openItem(byId(S.items, id));
     else if (act === 'newSup') openSup(null);
@@ -412,7 +484,6 @@
     else if (act === 'sent') api('stock_orders?id=eq.' + id, { method: 'PATCH', body: { status: 'enviado' }, prefer: 'return=minimal' }).then(function () { return reload('Pedido marcado como enviado.'); }).catch(fail);
     else if (act === 'cancelOrder') { if (confirm('¿Cancelar este pedido?')) api('stock_orders?id=eq.' + id, { method: 'PATCH', body: { status: 'cancelado' }, prefer: 'return=minimal' }).then(function () { return reload('Pedido cancelado.'); }).catch(fail); }
     else if (act === 'paid') api('stock_orders?id=eq.' + id, { method: 'PATCH', body: { paid_at: new Date().toISOString() }, prefer: 'return=minimal' }).then(function () { return reload('Marcado como pagado.'); }).catch(fail);
-    else if (act === 'saveRate') { var v = parseFloat(document.getElementById('finRate').value); if (!(v >= 0)) return; api('stock_settings?on_conflict=key', { method: 'POST', body: { key: 'capital_rate', value: v / 100 }, prefer: 'resolution=merge-duplicates,return=minimal' }).then(function () { return reload('Coste del capital guardado.'); }).catch(fail); }
     else if (act === 'sale') {
       var qty = parseFloat(document.getElementById('rsQty').value); if (!(qty > 0)) return;
       api('rpc/stock_register_sale', { method: 'POST', body: { p_recipe: document.getElementById('rsRecipe').value, p_qty: qty, p_day: document.getElementById('rsDay').value, p_extra: document.getElementById('rsExtra').value === '1', p_note: '' } }).then(function () { return reload('Venta registrada: ingredientes descontados.'); }).catch(fail);
@@ -420,6 +491,11 @@
     else if (act === 'delSale') { if (confirm('¿Anular esta venta? Los ingredientes vuelven al almacén.')) api('stock_sales?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { return reload('Venta anulada.'); }).catch(fail); }
   });
 
+  function saveCfg() {
+    var a = parseFloat(document.getElementById('cfIpc').value), d = parseFloat(document.getElementById('cfSpread').value) || 0;
+    if (isNaN(a)) { flash('Indica el IPC anual (por ejemplo 3).', 'error'); return; }
+    api('stock_settings?on_conflict=key', { method: 'POST', body: [{ key: 'ipc', value: a }, { key: 'capital_spread', value: d }], prefer: 'resolution=merge-duplicates,return=minimal' }).then(function () { return reload('Coste del dinero guardado.'); }).catch(fail);
+  }
   function approve(gi, el) {
     var g = reco().groups[gi]; if (!g) return;
     if (!g.minOk && !confirm('Este pedido no alcanza el mínimo del proveedor (' + eur(g.sup.min_order_cents) + '). ¿Aprobarlo igualmente?')) return;
@@ -540,19 +616,116 @@
     if (!rows.length) { S.count = false; render(); flash('Sin diferencias: el stock teórico coincide con lo contado.', 'ok'); return; }
     api('stock_movements', { method: 'POST', body: rows, prefer: 'return=minimal' }).then(function () { S.count = false; return reload(rows.length + ' productos ajustados · diferencia valorada en ' + eurN(diffV) + '.'); }).catch(fail);
   }
-  function openReceive(o) {
-    var s = byId(S.sup, o.supplier_id), ls = o.stock_order_lines || [];
-    modal('<h2>Recibir pedido · ' + esc(s ? s.name : '') + '</h2><p class="ad-msg is-error" id="rvMsg" hidden></p><p class="ad-meta">Pon los envases que han llegado de verdad. Entra el stock, se actualiza el coste y se aprende la fiabilidad del proveedor.</p><table class="ad-table"><thead><tr><th>Producto</th><th>Pedido</th><th>Recibido</th></tr></thead><tbody>' + ls.map(function (l) { var it = byId(S.items, l.item_id); return '<tr><td><b>' + esc(it ? it.name : '?') + '</b></td><td>' + num(+l.packs) + ' envases (' + num(l.packs * l.pack_qty) + ' ' + (it ? unit(it) : '') + ')</td><td><input class="sk-in rv" type="number" step="any" min="0" data-lid="' + l.id + '" value="' + num(+l.packs, 4).replace(',', '.') + '"></td></tr>'; }).join('') + '</tbody></table>' +
+  // ── Albaranes: foto → lectura → recepción precargada ──
+  var SCAN_URL = A.cfg.url + '/functions/v1/stock-albaran';
+  function norm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' '); }
+  function toks(t) { return dedupe(norm(t).split(/\s+/).filter(function (w) { return w.length > 2 && !/^(los|las|del|con|sin|para|por|caja|saco|bolsa|pack|ud|uds|kg|gr|ml)$/.test(w); })); }
+  function similarity(desc, it) {   // parte del nombre del producto que aparece en la descripción del albarán (0 a 1)
+    var d = toks(desc), n = toks(it.name); if (!n.length) return 0;
+    var hit = n.filter(function (w) { return d.some(function (x) { return x === w || (w.length > 4 && (x.indexOf(w) === 0 || w.indexOf(x) === 0)); }); }).length;
+    return hit / n.length;
+  }
+  // Empareja las líneas del albarán con las del pedido y deduce los envases recibidos (la cantidad puede venir en envases o en unidades base).
+  function matchAlbaran(res, o) {
+    var used = {}, out = { lines: {}, extra: [], flags: {} }, al = (res.lines || []).map(function (l, i) { return { i: i, l: l }; });
+    (o.stock_order_lines || []).forEach(function (ol) {
+      var it = byId(S.items, ol.item_id), best = null, bs = 0;
+      if (!it) return;
+      al.forEach(function (a) { if (used[a.i]) return; var sc = similarity(a.l.description, it); if (sc > bs) { bs = sc; best = a; } });
+      if (!best || bs < 0.5) return;
+      used[best.i] = true;
+      var q = +best.l.qty || 0, packs = q, how = 'envases', u = norm(best.l.unit);
+      if (/(^| )(kg|l|lt|litro|litros|ud|uds|unidad|unidades|botella|botellas)( |$)/.test(u) && ol.pack_qty > 1 && Math.abs(q - ol.packs) > 0.01) { packs = q / ol.pack_qty; how = 'unidades (' + num(q) + ' ' + (best.l.unit || '') + ' ÷ ' + num(+ol.pack_qty) + ' por envase)'; }
+      else if (ol.pack_qty > 1 && Math.abs(q - ol.packs) > 0.01 && Math.abs(q - ol.packs * ol.pack_qty) < 0.01 * ol.packs * ol.pack_qty) { packs = q / ol.pack_qty; how = 'unidades (' + num(q) + ' ÷ ' + num(+ol.pack_qty) + ' por envase)'; }
+      packs = Math.round(packs * 1000) / 1000;
+      var price = best.l.unit_price, flag = '';
+      if (price != null && +price > 0) {
+        var pk = ol.price_cents / 100, un = pk / ol.pack_qty, near = function (a, b) { return Math.abs(a - b) <= 0.03 * b; };
+        if (!near(+price, pk) && !near(+price, un)) flag = 'Precio del albarán ' + eurN(+price) + ' (esperado ' + eurN(pk) + ' por envase o ' + eurN(un) + ' por ' + unit(it) + ')';
+      }
+      out.lines[ol.id] = { packs: packs, desc: best.l.description, qty: q, unit: best.l.unit || '', how: how, flag: flag };
+    });
+    al.forEach(function (a) { if (!used[a.i]) out.extra.push(a.l); });
+    return out;
+  }
+  function orderScore(res, o) {
+    var sc = 0, s = byId(S.sup, o.supplier_id), sn = toks(res.supplier), bn = s ? toks(s.name) : [];
+    if (sn.length && bn.some(function (w) { return sn.indexOf(w) !== -1; })) sc += 2;
+    var m = matchAlbaran(res, o); sc += Object.keys(m.lines).length;
+    return sc;
+  }
+  function shrink(file) {   // reduce la foto del móvil (menos datos, lectura igual de buena)
+    return new Promise(function (ok, ko) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        ok(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); ko(new Error('No se ha podido abrir la foto. Usa una imagen JPG o PNG.')); };
+      img.src = url;
+    });
+  }
+  function readAlbaran(file, hint) {
+    return shrink(file).then(function (b64) {
+      return A.api('stock_settings?select=key&limit=1').catch(function () { /* solo refresca la sesión */ }).then(function () {
+        var ses = A.session() || {};
+        return fetch(SCAN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify({ image: b64, media_type: 'image/jpeg', hint: hint || '' }) });
+      });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (r.ok && d.ok) return d;
+        var m = d.error === 'not_configured' ? 'El escáner de albaranes aún no está activado (falta la clave del servicio de lectura).' : d.error === 'forbidden' ? 'No tienes permiso para escanear albaranes.' : d.error === 'too_big' ? 'La foto es demasiado grande.' : d.error === 'unreadable' || d.error === 'read_failed' ? 'No se ha podido leer el albarán. Prueba con otra foto, más recta y con buena luz.' : r.status === 404 ? 'El escáner de albaranes aún no está instalado en el servidor.' : 'No se ha podido leer el albarán (' + r.status + ').';
+        throw new Error(m);
+      });
+    });
+  }
+  // Abre la cámara o el selector de fotos. Con un pedido concreto lo precarga; sin él, busca el pedido pendiente que encaje.
+  function scanAlbaran(order, fromModal) {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
+    inp.addEventListener('change', function () {
+      var f = inp.files && inp.files[0]; if (!f) return;
+      var open = S.orders.filter(function (o) { return o.status === 'aprobado' || o.status === 'enviado'; });
+      if (!order && !open.length) { flash('No hay pedidos pendientes de recibir con los que comparar el albarán.', 'error'); return; }
+      var wait = modal('<h2>Leyendo albarán…</h2><p class="ad-meta">Unos segundos. La foto solo se usa para leerla y no se guarda.</p>');
+      var hint = (order ? [order] : open).slice(0, 6).map(function (o) { var s = byId(S.sup, o.supplier_id); return (s ? s.name : '') + ': ' + (o.stock_order_lines || []).map(function (l) { var it = byId(S.items, l.item_id); return it ? it.name : ''; }).join(', '); }).join('\n');
+      readAlbaran(f, hint).then(function (res) {
+        wait.remove();
+        var o = order;
+        if (!o) { var best = null, bs = 0; open.forEach(function (x) { var sc = orderScore(res, x); if (sc > bs) { bs = sc; best = x; } }); o = best; }
+        if (!o) { flash('He leído el albarán (' + (res.supplier || 'sin proveedor') + ') pero no encaja con ningún pedido pendiente. Abre el pedido y pulsa «Escanear albarán» desde su recepción.', 'error'); return; }
+        if (fromModal) fromModal.remove();
+        openReceive(o, res);
+      }).catch(function (x) { wait.remove(); flash(x.message, 'error'); });
+    });
+    inp.click();
+  }
+  function openReceive(o, res) {
+    var s = byId(S.sup, o.supplier_id), ls = o.stock_order_lines || [], m0 = res ? matchAlbaran(res, o) : null;
+    var head = res ? '<p class="ad-meta"><b>Albarán leído</b>' + (res.number ? ' nº ' + esc(res.number) : '') + (res.date ? ' · ' + esc(res.date) : '') + (res.supplier ? ' · ' + esc(res.supplier) : '') + (res.total != null ? ' · total ' + eurN(+res.total) : '') + '. Revisa cada línea: lo leído es una propuesta, tú confirmas.</p>' + (res.notes ? '<p class="ad-msg">Anotación en el albarán: ' + esc(res.notes) + '</p>' : '') : '';
+    modal('<h2>Recibir pedido · ' + esc(s ? s.name : '') + '</h2><p class="ad-msg is-error" id="rvMsg" hidden></p>' + head + '<p class="ad-meta">Pon los envases que han llegado de verdad. Entra el stock, se actualiza el coste y se aprende la fiabilidad del proveedor.</p>' +
+      (can('stock_edit') ? '<button type="button" class="ad-btn is-small is-ghost" id="rvScan">' + (res ? 'Escanear otro albarán' : 'Escanear albarán (foto)') + '</button>' : '') +
+      '<table class="ad-table"><thead><tr><th>Producto</th><th>Pedido</th><th>Recibido (envases)</th></tr></thead><tbody>' + ls.map(function (l) {
+        var it = byId(S.items, l.item_id), m = m0 && m0.lines[l.id], val = m ? m.packs : +l.packs, note = '';
+        if (m0) note = m ? '<br><span class="ad-meta">Albarán: «' + esc(m.desc) + '» ' + num(m.qty) + ' ' + esc(m.unit) + ' → ' + num(m.packs) + ' envases, leído como ' + esc(m.how) + '</span>' + (m.flag ? '<br><span class="sk-tag sk-amb">' + esc(m.flag) + '</span>' : '') : '<br><span class="sk-tag sk-amb">No aparece en el albarán: ¿llegó?</span>';
+        if (m0 && !m) val = 0;
+        return '<tr><td><b>' + esc(it ? it.name : '?') + '</b>' + note + '</td><td>' + num(+l.packs) + ' envases (' + num(l.packs * l.pack_qty) + ' ' + (it ? unit(it) : '') + ')</td><td><input class="sk-in rv" type="number" step="any" min="0" data-lid="' + l.id + '" value="' + num(val, 4).replace(',', '.') + '"></td></tr>';
+      }).join('') + '</tbody></table>' +
+      (m0 && m0.extra.length ? '<p class="ad-meta"><b>En el albarán pero no en el pedido:</b> ' + m0.extra.map(function (l) { return esc(l.description) + ' × ' + num(+l.qty) + ' ' + esc(l.unit || ''); }).join(' · ') + '. No entran solas: si es una compra extra, regístrala como entrada en Inventario.</p>' : '') +
       '<div class="ad-actions" style="display:flex;gap:0.5rem;margin-top:1rem"><button type="button" class="ad-btn" id="rvSave">Confirmar recepción</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button></div>', function (m) {
+      var sc = m.querySelector('#rvScan'); if (sc) sc.addEventListener('click', function () { scanAlbaran(o, m); });
       m.querySelector('#rvSave').addEventListener('click', function () {
         var body = { p_order: o.id, p_lines: [].map.call(m.querySelectorAll('.rv'), function (i) { return { id: i.dataset.lid, packs: parseFloat(i.value) || 0 }; }) }; this.disabled = true; var self = this;
-        api('rpc/stock_receive_order', { method: 'POST', body: body }).then(function () { m.remove(); return reload('Pedido recibido: stock actualizado.'); }).catch(function (x) { self.disabled = false; var mm = m.querySelector('#rvMsg'); mm.textContent = x.message; mm.hidden = false; });
+        api('rpc/stock_receive_order', { method: 'POST', body: body }).then(function () {
+          var tx = res && (res.number || res.notes) ? 'Albarán' + (res.number ? ' nº ' + res.number : '') + (res.date ? ' del ' + res.date : '') + (res.notes ? ' · ' + res.notes : '') : '';
+          return tx ? api('stock_orders?id=eq.' + o.id, { method: 'PATCH', body: { note: tx.slice(0, 500) }, prefer: 'return=minimal' }).catch(function () { /* la recepción ya está hecha */ }) : null;
+        }).then(function () { m.remove(); return reload('Pedido recibido: stock actualizado.'); }).catch(function (x) { self.disabled = false; var mm = m.querySelector('#rvMsg'); mm.textContent = x.message; mm.hidden = false; });
       });
     });
   }
 
   // ─── En directo ─────────────────────────────────────────────────────
-  var LIVE_T = ['stock_suppliers', 'stock_items', 'stock_offers', 'stock_recipes', 'stock_recipe_lines', 'stock_orders', 'stock_order_lines', 'stock_sales', 'stock_movements', 'stock_settings'];
+  var LIVE_T = ['stock_suppliers', 'stock_items', 'stock_offers', 'stock_recipes', 'stock_recipe_lines', 'stock_orders', 'stock_order_lines', 'stock_sales', 'stock_movements', 'stock_uplifts', 'stock_settings'];
   function busy() {
     if (document.hidden || !root.offsetParent) return true;
     if (document.querySelector('.ad-modal:not([hidden])') || S.count) return true;
@@ -561,8 +734,8 @@
   if (A.live) A.live.on(LIVE_T, function () {
     if (!S.loaded || !document.getElementById('skBody') || !root.offsetParent) return;
     if (busy()) return false;
-    var before = JSON.stringify([S.sup, S.items, S.offers, S.recipes, S.lines, S.orders, S.sales, S.cons]);
-    return load().then(function () { if (busy()) return false; if (JSON.stringify([S.sup, S.items, S.offers, S.recipes, S.lines, S.orders, S.sales, S.cons]) !== before) render(); });
+    var before = JSON.stringify([S.sup, S.items, S.offers, S.recipes, S.lines, S.orders, S.sales, S.upl, S.set, S.cons]);
+    return load().then(function () { if (busy()) return false; if (JSON.stringify([S.sup, S.items, S.offers, S.recipes, S.lines, S.orders, S.sales, S.upl, S.set, S.cons]) !== before) render(); });
   }, { poll: 30000 });
-  A.stockEngine = { recommend: recommend, state: function () { return S; }, deliveries: deliveries, coverage: coverage };
+  A.stockEngine = { readAlbaran: readAlbaran, matchAlbaran: matchAlbaran, openReceive: openReceive, upliftFor: upliftFor, rate: rate, recommend: recommend, state: function () { return S; }, deliveries: deliveries, coverage: coverage };
 })();
