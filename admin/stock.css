@@ -222,3 +222,5 @@ button.sk-cd { cursor: pointer; } button.sk-cd:hover { background: var(--pro-fil
 .sk-ses { margin-top: 0.8rem; } .sk-ses summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; }
 .sk-mes { grid-template-columns: repeat(6, 1fr); row-gap: 0.5rem; }
 @media (max-width: 700px) { .sk-expire.is-top { margin: 0 1rem 0.7rem; } .sk-mes { grid-template-columns: repeat(4, 1fr); } }
+#tabStock .sk-cu { width: auto; min-width: 3.2rem; padding: 0.2rem 0.3rem; font-size: 0.85rem; }
+#tabStock .sk-in { max-width: 7rem; }

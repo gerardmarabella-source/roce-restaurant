@@ -433,3 +433,56 @@ create trigger stock_items_guard before update on public.stock_items for each ro
 
 -- El disparador que aplica cada movimiento al stock corre con permisos del dueño: así quien solo tiene stock_count (sin editar productos) también ve cambiar el stock.
 alter function public.stock_movements_apply() security definer set search_path = public;
+
+-- ═══ Versión 5: documento de pedido completo, doble unidad de medida, fichas de merma y caducidades ═══
+-- (idempotente)
+-- Referencia del proveedor (código de artículo en su catálogo) y número de pedido correlativo.
+alter table public.stock_offers add column if not exists supplier_ref text not null default '';
+create sequence if not exists public.stock_order_no_seq;
+alter table public.stock_orders add column if not exists order_no int default nextval('public.stock_order_no_seq');
+
+-- Un producto puede medirse además en otra unidad: alt_factor = unidades base que hay en 1 unidad alternativa (p. ej. base kg, alternativa ud, 1 ud = 0,15 kg).
+alter table public.stock_items add column if not exists alt_unit   text check (alt_unit is null or alt_unit in ('kg', 'l', 'ud'));
+alter table public.stock_items add column if not exists alt_factor numeric check (alt_factor is null or alt_factor > 0);
+
+-- Fichas de merma: una ficha agrupa las líneas (movimientos tipo merma) con su motivo; se avisa por email a bill@roce.es.
+create sequence if not exists public.stock_waste_no_seq;
+create table if not exists public.stock_waste_sheets (
+  id          uuid primary key default gen_random_uuid(),
+  waste_no    int not null default nextval('public.stock_waste_no_seq'),
+  reason      text not null default 'otro' check (reason in ('caducado', 'rotura', 'calidad', 'sobreproduccion', 'error', 'otro')),
+  note        text not null default '',
+  created_by  text not null default '',
+  created_at  timestamptz not null default now(),
+  notified_at timestamptz
+);
+alter table public.stock_movements add column if not exists sheet_id   uuid references public.stock_waste_sheets(id) on delete set null;
+alter table public.stock_movements add column if not exists input_qty  numeric;     -- cantidad tal como se escribió (en input_unit), por si no era la unidad base
+alter table public.stock_movements add column if not exists input_unit text;
+alter table public.stock_movements add column if not exists expires_on date;        -- caducidad del lote que entra (por defecto: día de entrada + vida útil del producto)
+create index if not exists stock_movements_sheet_idx   on public.stock_movements (sheet_id);
+create index if not exists stock_movements_expires_idx on public.stock_movements (expires_on) where kind = 'entrada';
+
+create or replace function public.stock_movements_expiry() returns trigger language plpgsql security definer set search_path = public as $$
+declare v int;
+begin
+  if new.kind = 'entrada' and new.expires_on is null and new.qty > 0 then
+    select shelf_life_days into v from public.stock_items where id = new.item_id;
+    if v is not null then new.expires_on := ((new.moved_at at time zone 'Europe/Madrid')::date) + v; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists stock_movements_expiry on public.stock_movements;
+create trigger stock_movements_expiry before insert on public.stock_movements for each row execute function public.stock_movements_expiry();
+
+do $$
+begin
+  alter table public.stock_waste_sheets enable row level security;
+  drop policy if exists stock_waste_sheets_read on public.stock_waste_sheets;
+  drop policy if exists stock_waste_sheets_write on public.stock_waste_sheets;
+  create policy stock_waste_sheets_read on public.stock_waste_sheets for select to authenticated using (public.has_tab('stock'));
+  create policy stock_waste_sheets_write on public.stock_waste_sheets for all to authenticated using (public.has_tab('stock_count')) with check (public.has_tab('stock_count'));
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'stock_waste_sheets') then
+    alter publication supabase_realtime add table public.stock_waste_sheets;
+  end if;
+end $$;
