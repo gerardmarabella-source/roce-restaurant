@@ -399,3 +399,13 @@ begin
     end if;
   end loop;
 end $$;
+
+-- ═══ Versión 3: estacionalidad con IA, vida útil estimada y origen de los periodos de demanda ═══
+-- (idempotente)
+alter table public.stock_items add column if not exists season    jsonb;                          -- 12 factores mensuales (ene…dic), media 1
+alter table public.stock_items add column if not exists ai_dow    jsonb;                          -- 7 factores por día de la semana (lun…dom), media 1, propuestos por IA
+alter table public.stock_items add column if not exists ai_note   text not null default '';
+alter table public.stock_items add column if not exists ai_at     timestamptz;
+alter table public.stock_items add column if not exists shelf_ai  boolean not null default false;  -- la vida útil la estimó la IA (editable)
+alter table public.stock_uplifts add column if not exists source  text not null default '';        -- 'ia' = propuesto por IA y aprobado por una persona
+alter table public.stock_uplifts add column if not exists note    text not null default '';

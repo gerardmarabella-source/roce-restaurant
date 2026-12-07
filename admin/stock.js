@@ -65,17 +65,34 @@
   function upliftMax(it, a, b) { var m = 1, d = a; for (var i = 0; i < 60 && d < b; i++, d = addDays(d, 1)) { var f = upliftFor(it, d); if (Math.abs(f - 1) > Math.abs(m - 1)) m = f; } return m; }
 
   // ─── Motor: demanda, proyección, cobertura ─────────────────────────
+  // Factor estacional del mes (12 valores, media 1), suavizado entre meses para que no haya saltos el día 1.
+  function seasonAt(it, date) {
+    var q = it.season; if (!Array.isArray(q) || q.length !== 12) return 1;
+    var m = +date.slice(5, 7) - 1, x = (+date.slice(8, 10) - 15) / 30, a = +q[m] || 1, b = +q[x >= 0 ? (m + 1) % 12 : (m + 11) % 12] || 1, w = Math.min(1, Math.abs(x));
+    return a * (1 - w) + b * w;
+  }
+  function meanOne(a) { var m = a.reduce(function (n, x) { return n + (+x || 0); }, 0) / a.length; return m > 0 ? a.map(function (x) { return (+x || 0) / m; }) : a.map(function () { return 1; }); }
+  // Perfil semanal de partida: el tuyo si lo has tocado; si no, el propuesto por la IA; si no, plano.
+  function dowPrior(it) {
+    var f = Array.isArray(it.dow) && it.dow.length === 7 ? it.dow.map(function (x) { return +x; }) : [1, 1, 1, 1, 1, 1, 1], manual = f.some(function (x) { return Math.abs(x - 1) > 1e-9; });
+    if (manual) return { f: meanOne(f), src: 'manual' };
+    if (Array.isArray(it.ai_dow) && it.ai_dow.length === 7) return { f: meanOne(it.ai_dow.map(Number)), src: 'ia' };
+    return { f: f, src: 'plano' };
+  }
+  // Demanda diaria = nivel (tu estimación → consumo real según haya datos) × día de la semana (prior suavizado con lo observado) × estación × calendario de demanda.
+  // El consumo real ya lleva dentro la estación en que se midió, así que se «desestaciona» antes de proyectarlo.
   function model(it) {
     if (S.dm[it.id]) return S.dm[it.id];
-    var o = S.cons[it.id] || {}, nd = 0, tot = 0, k;
+    var o = S.cons[it.id] || {}, nd = 0, tot = 0, k, t = today(), K = 3;
     for (k in o) { nd += o[k].n; tot += +o[k].s; }
-    var w = Math.min(1, nd / 28), avg = nd ? tot / nd : 0, f = Array.isArray(it.dow) ? it.dow : [1, 1, 1, 1, 1, 1, 1];
+    var w = Math.min(1, nd / 28), avg = nd ? tot / nd : 0, pr = dowPrior(it), sNow = seasonAt(it, t), sObs = seasonAt(it, addDays(t, -Math.round(Math.min(nd, 56) / 2) - 1)), R = [];
+    for (var d = 1; d <= 7; d++) { var od = o[d], n = od ? od.n : 0, ratio = od && n >= 1 && avg > 0 ? (+od.s / n) / avg : pr.f[d - 1]; R.push((ratio * n + pr.f[d - 1] * K) / (n + K)); }
+    R = meanOne(R);
     var fn = function (date) {
-      var d = dow(date), fac = +f[d - 1]; if (isNaN(fac)) fac = 1;
-      var manual = (+it.daily_use || 0) * fac, od = o[d], obs = od && od.n >= 1 ? +od.s / od.n : avg * fac;
+      var d2 = dow(date), sf = seasonAt(it, date), manual = (+it.daily_use || 0) * pr.f[d2 - 1] * sf / sNow, obs = avg * R[d2 - 1] * sf / sObs;
       return Math.max(0, (manual * (1 - w) + obs * w) * upliftFor(it, date));
     };
-    fn.w = w; fn.days = nd;
+    fn.w = w; fn.days = nd; fn.prior = pr.src; fn.rel = function (date) { return seasonAt(it, date) / sNow; };
     return (S.dm[it.id] = fn);
   }
   function incoming(it) {
@@ -154,6 +171,26 @@
     var pv = cash / Math.pow(1 + rate(), (+s.payment_days || 0) / 365);
     return { item: it, sup: s, offer: of, deliver: del[0].deliver, order: del[0].order, next: del[1] || null, packs: packs, q: q, demand: dem, cash: cash, pv: pv, eff: pv * (1 + (1 - supRel(s)) * 0.5),
       upl: upliftMax(it, del[0].deliver, del[1] ? del[1].deliver : addDays(del[0].deliver, 7)), short: short, start: start, afterD2: start - dem, capped: capped, rupt: ruptureDate(it) };
+  }
+  // Días que cubre un pedido: stock al llegar + lo que se pide, consumido según la demanda prevista desde el día de entrega.
+  function coverFrom(it, deliver, addQty) {
+    var p = project(it), i0 = p.dates.indexOf(deliver); if (i0 < 0) return null;
+    var st = Math.max(0, p.start[i0]) + addQty;
+    for (var i = i0; i < HORIZON; i++) { var q = p.dem[i]; if (st - q < -1e-9) return { days: i - i0 + (q > 0 ? Math.max(0, st) / q : 0), until: p.dates[i], open: false }; st -= q; }
+    return { days: HORIZON - i0, until: p.dates[HORIZON - 1], open: true };
+  }
+  // Cuánto de lo que se pide no se llegaría a usar antes de caducar (primero se gasta lo que ya hay: lo viejo sale antes).
+  function shelfRisk(it, deliver, qty) {
+    var life = +it.shelf_life_days; if (!life) return null;
+    var p = project(it), i0 = p.dates.indexOf(deliver); if (i0 < 0) return null;
+    var used = 0; for (var i = i0; i < Math.min(HORIZON, i0 + life); i++) used += p.dem[i];
+    var old = Math.max(0, p.start[i0]), usable = Math.max(0, used - old), waste = Math.max(0, qty - usable);
+    return { life: life, waste: waste, usable: usable, bad: waste > Math.max(0.05 * qty, 1e-6) && waste > 1e-6 };
+  }
+  function lineInfo(l) {
+    var qty = l.packs * l.offer.pack_qty, cv = coverFrom(l.item, l.deliver, qty), sr = shelfRisk(l.item, l.deliver, qty), packQ = +l.offer.pack_qty || 1;
+    var fit = sr && sr.bad ? Math.max(1, Math.floor((sr.usable + 1e-9) / packQ)) : null, price = l.offer.price_cents;
+    return { cv: cv, sr: sr, qty: qty, fit: fit && fit < l.packs ? Math.max(fit, +l.offer.min_packs || 1) : null, lost: sr && sr.bad ? Math.round(sr.waste / packQ * price) : 0 };
   }
   function lineText(c) {
     var u = unit(c.item), t = [];
@@ -285,6 +322,7 @@
       ['Da de alta a tus proveedores', 'Días de pedido y reparto, hora límite, pago, mínimo y email.', S.sup.length > 0, 'sup', 'Proveedores'],
       ['Añade tus productos con precio', 'Stock, consumo estimado y qué proveedor lo vende y a cuánto.', S.items.length > 0 && withOffer, 'inv', 'Inventario'],
       ['Crea los escandallos', 'Ingredientes de cada plato o bebida, para descontar al vender.', S.recipes.length > 0, 'rec', 'Escandallos'],
+      ['Crea el perfil de demanda con IA', 'Estacionalidad y días fuertes de cada producto, para prever bien aunque aún no haya ventas.', S.items.length > 0 && S.items.filter(function (i) { return i.active; }).every(function (i) { return Array.isArray(i.season); }), 'fc', 'Previsión'],
       ['Aprueba tu primer pedido', 'El motor propone; tú revisas y envías.', S.orders.length > 0, 'buy', 'Compras']
     ];
   }
@@ -395,10 +433,13 @@
         return '<section class="st-card sk-po' + (g.urgent ? ' is-urgent' : '') + '"><header class="sk-po-h"><div><h3>' + esc(g.sup.name) + (g.urgent ? ' <span class="sk-tag sk-red">urgente</span>' : '') + '</h3>' +
           '<div class="sk-chips"><span class="sk-chip">Llega <b>' + fmtD(g.deliver) + '</b></span><span class="sk-chip ' + (d ? d.cls : '') + '">Pedir ' + (d ? d.txt : 'el <b>' + fmtD(g.order) + '</b>' + (g.sup.cutoff_min ? ' antes de las ' + mins(g.sup.cutoff_min) : '')) + '</span><span class="sk-chip">' + (+g.sup.payment_days ? 'Pago a ' + g.sup.payment_days + ' días · vence ' + fmtD(g.due) : 'Pago al contado') + '</span><span class="sk-chip">Fiabilidad ' + num(supRel(g.sup) * 100, 0) + ' %</span></div></div>' +
           '<div class="sk-po-t"><b>' + eur(g.total) + '</b>' + (+g.sup.payment_days ? '<small>valor actual ' + eurN(g.pv / 100) + '</small>' : '') + '</div></header>' +
+          (function () { var bad = g.lines.filter(function (l) { return lineInfo(l).sr && lineInfo(l).sr.bad; }), lost = bad.reduce(function (n, l) { return n + lineInfo(l).lost; }, 0); return bad.length ? '<div class="sk-expire is-top"><b>' + bad.length + ' producto' + (bad.length === 1 ? ' de este pedido caducaría' : 's de este pedido caducarían') + ' antes de usarse</b> (≈ ' + eur(lost) + ' tirados). Revisa las líneas marcadas.</div>' : ''; })() +
           (+g.sup.min_order_cents ? '<div class="sk-min ' + (g.minOk ? 'is-ok' : 'is-no') + '"><div class="sk-prog"><i style="width:' + minPct + '%"></i></div><span>' + (g.minOk ? 'Cumple el mínimo de ' + eur(g.sup.min_order_cents) : 'Faltan ' + eur(g.sup.min_order_cents - g.total) + ' para el mínimo de ' + eur(g.sup.min_order_cents)) + '</span></div>' : '') +
           '<div class="sk-lns">' + g.lines.map(function (l) {
-            var key = l.item.id + '|' + l.sup.id;
-            return '<div class="sk-ln"><div class="sk-ln-n"><b>' + esc(l.item.name) + '</b><small>' + esc(l.offer.format) + ' · ' + eur(l.offer.price_cents) + '</small><small class="sk-why">' + esc(lineText(l)) + (l.edited ? ' · <b>cambiado (recomendado: ' + num(l.recPacks) + ')</b>' : '') + '</small></div>' +
+            var key = l.item.id + '|' + l.sup.id, inf = lineInfo(l), u = unit(l.item);
+            var chips = (inf.cv ? '<span class="sk-chip' + (+l.item.shelf_life_days && inf.cv.days > +l.item.shelf_life_days + 0.5 ? ' sk-amb' : '') + '">Cubre ' + (inf.cv.open ? '+' + dias(inf.cv.days) : dias(inf.cv.days)) + (inf.cv.open ? '' : ' · hasta ' + fmtD(inf.cv.until)) + '</span>' : '') + (+l.item.shelf_life_days ? '<span class="sk-chip">Dura ' + l.item.shelf_life_days + ' día' + (+l.item.shelf_life_days === 1 ? '' : 's') + (l.item.shelf_ai ? ' (IA)' : '') + '</span>' : '<span class="sk-chip sk-gry">Sin vida útil</span>');
+            var warnL = inf.sr && inf.sr.bad ? '<div class="sk-expire"><b>Caducaría antes de usarse:</b> con la demanda prevista solo se gastan ' + num(inf.sr.usable) + ' ' + u + ' de los ' + num(inf.qty) + ' ' + u + ' en ' + inf.sr.life + ' día' + (inf.sr.life === 1 ? '' : 's') + '; unas ' + num(inf.sr.waste) + ' ' + u + ' (≈ ' + eur(inf.lost) + ') se perderían.' + (inf.fit ? ' <button type="button" class="ad-btn is-small" data-act="fitShelf" data-key="' + key + '" data-n="' + inf.fit + '">Ajustar a ' + inf.fit + ' envase' + (inf.fit === 1 ? '' : 's') + '</button>' : ' Es el envase mínimo del proveedor: considera otro formato o proveedor.') + '</div>' : '';
+            return '<div class="sk-ln"><div class="sk-ln-n"><b>' + esc(l.item.name) + '</b><small>' + esc(l.offer.format) + ' · ' + eur(l.offer.price_cents) + '</small><div class="sk-chips sk-lc">' + chips + '</div><small class="sk-why">' + esc(lineText(l)) + (l.edited ? ' · <b>cambiado (recomendado: ' + num(l.recPacks) + ')</b>' : '') + '</small>' + warnL + '</div>' +
               '<div class="sk-step" role="group" aria-label="Envases de ' + esc(l.item.name) + '"><button type="button" data-act="step" data-key="' + key + '" data-n="' + l.packs + '" data-d="-1" aria-label="Menos"' + (l.packs <= 1 ? ' disabled' : '') + '>−</button><input type="number" min="1" step="1" value="' + l.packs + '" data-pk="' + key + '" aria-label="Envases"><button type="button" data-act="step" data-key="' + key + '" data-n="' + l.packs + '" data-d="1" aria-label="Más">+</button></div>' +
               '<div class="sk-ln-q"><b>' + eur(l.cash) + '</b><small>' + num(l.packs * l.offer.pack_qty) + ' ' + unit(l.item) + '</small></div><button type="button" class="sk-x" data-act="dropLine" data-key="' + key + '" aria-label="Quitar ' + esc(l.item.name) + '" title="Quitar de este pedido">×</button></div>';
           }).join('') + '</div>' +
@@ -581,7 +622,7 @@
     var items = activeItems().filter(hasDemand).sort(function (a, b2) { return coverage(a) - coverage(b2); }), N = 14, t = today();
     var sel = byId(S.items, S.fcSel) || items[0];
     var head = '<tr><th>Producto</th>' + Array.apply(null, Array(N)).map(function (_, i) { var d = addDays(t, i); return '<th class="sk-c' + (dow(d) >= 5 ? ' sk-we' : '') + '">' + DL[dow(d) - 1] + '<br><small>' + d.slice(8) + '</small></th>'; }).join('') + '</tr>';
-    b.innerHTML = demoBar() + upliftCard() + '<p class="ad-meta">Stock previsto al <b>final de cada día</b> con la demanda esperada (consumo observado por día de la semana, mezclado con tu estimación manual hasta que haya 4 semanas de ventas) y los pedidos ya aprobados. Rojo = rotura; ámbar = por debajo del stock de seguridad; ▲ = llega un pedido.</p>' +
+    b.innerHTML = demoBar() + modelCard() + upliftCard() + '<p class="ad-meta">Stock previsto al <b>final de cada día</b> con la demanda esperada (estación del año, día de la semana y calendario, mezclados con tu estimación hasta que haya 4 semanas de ventas) y los pedidos ya aprobados. Rojo = rotura; ámbar = por debajo del stock de seguridad; ▲ = llega un pedido.</p>' +
       '<div class="ad-table-wrap"><table class="ad-table sk-mx"><thead>' + head + '</thead><tbody>' + items.map(function (i) {
         var p = project(i);
         return '<tr class="' + (sel && sel.id === i.id ? 'is-sel' : '') + '" data-fc="' + i.id + '"><td><b>' + esc(i.name) + '</b> <span class="ad-meta">' + unit(i) + '</span></td>' + p.end.slice(0, N).map(function (v, k) { return '<td class="sk-c ' + (v < -1e-9 ? 'sk-neg' : v < +i.safety ? 'sk-low' : '') + '">' + (p.inc[k] ? '▲' : '') + num(v, Math.abs(v) >= 10 ? 0 : 1) + '</td>'; }).join('') + '</tr>';
@@ -590,10 +631,65 @@
   }
   function fcDetail(it) {
     var m = model(it), p = project(it), t = today();
-    return '<div class="st-card"><h3>Detalle · ' + esc(it.name) + '</h3><p class="ad-meta">Mezcla de previsión: ' + num((1 - m.w) * 100, 0) + ' % estimación manual · ' + num(m.w * 100, 0) + ' % consumo observado (' + m.days + ' días con datos). Para cambiar la estimación, edita el producto.</p>' +
-      '<table class="ad-table"><thead><tr><th>Día</th><th>Demanda prevista</th><th>Calendario</th><th>Stock al empezar</th><th>Stock al acabar</th></tr></thead><tbody>' + p.dates.slice(0, 14).map(function (d, i) { return '<tr><td>' + fmtD(d) + (p.inc[i] ? ' <span class="ad-tag">llega ' + num(p.inc[i]) + ' ' + unit(it) + '</span>' : '') + '</td><td>' + num(p.dem[i]) + ' ' + unit(it) + '</td><td>' + (Math.abs(upliftFor(it, d) - 1) > 0.005 ? '<b>' + (upliftFor(it, d) > 1 ? '+' : '') + num((upliftFor(it, d) - 1) * 100, 0) + ' %</b>' : '—') + '</td><td>' + num(p.start[i]) + '</td><td class="' + (p.end[i] < -1e-9 ? 'sk-neg' : '') + '">' + num(p.end[i]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    return '<div class="st-card"><h3>Detalle · ' + esc(it.name) + '</h3><p class="ad-meta">Mezcla de previsión: ' + num((1 - m.w) * 100, 0) + ' % estimación (' + (m.prior === 'ia' ? 'perfil semanal propuesto por IA' : m.prior === 'manual' ? 'tu perfil semanal' : 'sin perfil semanal') + (Array.isArray(it.season) ? ' y estacionalidad anual' : '') + ') · ' + num(m.w * 100, 0) + ' % consumo observado (' + m.days + ' días con datos). Para cambiar la estimación, edita el producto.' + (it.ai_note ? '<br><b>IA:</b> ' + esc(it.ai_note) : '') + '</p>' + seasonBars(it) +
+      '<table class="ad-table"><thead><tr><th>Día</th><th>Demanda prevista</th><th>Estación</th><th>Calendario</th><th>Stock al empezar</th><th>Stock al acabar</th></tr></thead><tbody>' + p.dates.slice(0, 14).map(function (d, i) { return '<tr><td>' + fmtD(d) + (p.inc[i] ? ' <span class="ad-tag">llega ' + num(p.inc[i]) + ' ' + unit(it) + '</span>' : '') + '</td><td>' + num(p.dem[i]) + ' ' + unit(it) + '</td><td>' + (Math.abs(m.rel(d) - 1) > 0.01 ? (m.rel(d) > 1 ? '+' : '') + num((m.rel(d) - 1) * 100, 0) + ' %' : '—') + '</td><td>' + (Math.abs(upliftFor(it, d) - 1) > 0.005 ? '<b>' + (upliftFor(it, d) > 1 ? '+' : '') + num((upliftFor(it, d) - 1) * 100, 0) + ' %</b>' : '—') + '</td><td>' + num(p.start[i]) + '</td><td class="' + (p.end[i] < -1e-9 ? 'sk-neg' : '') + '">' + num(p.end[i]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
   root.addEventListener('click', function (e) { var r = e.target.closest('tr[data-fc]'); if (r) { S.fcSel = r.dataset.fc; render(); } });
+
+  // ── Modelo de demanda con IA: perfiles de estacionalidad y calendario de eventos ──
+  var MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  function seasonBars(it) {
+    if (!Array.isArray(it.season) || it.season.length !== 12) return '';
+    var cm = +today().slice(5, 7) - 1, mx = Math.max.apply(null, it.season.map(Number).concat([1.2]));
+    return '<div class="sk-sea" aria-label="Estacionalidad anual">' + it.season.map(function (v, i) { return '<div class="' + (i === cm ? 'is-now' : '') + '" title="' + MES[i] + ': ×' + num(+v, 2) + '"><i style="height:' + Math.round(+v / mx * 100) + '%"></i><span>' + MES[i] + '</span></div>'; }).join('') + '</div>';
+  }
+  function modelCard() {
+    var act = activeItems(), done = act.filter(function (i) { return Array.isArray(i.season); }).length, days = Math.max.apply(null, [0].concat(act.map(function (i) { return model(i).days; })));
+    var edit = can('stock_edit'), conf = Math.min(100, Math.round(days / 28 * 100));
+    return '<div class="st-card sk-ai"><div class="sk-guide-h"><h3>Modelo de demanda</h3><span class="sk-tag ' + (days >= 28 ? 'sk-grn' : 'sk-amb') + '">' + (days >= 28 ? 'ya aprende de tus ventas' : days ? days + ' días de ventas' : 'sin ventas aún') + '</span></div>' +
+      '<p class="ad-meta">Con pocos datos, la previsión parte de un <b>perfil propuesto por IA</b> para cada producto: cómo cambia el consumo a lo largo del año (helados en verano, caldos en invierno…) y qué días de la semana se consume más. Según entran ventas, el consumo real va ganando peso hasta mandar (' + conf + ' % de confianza en datos propios). Todo es editable en la ficha del producto.</p>' +
+      '<div class="sk-prog"><i style="width:' + conf + '%"></i></div>' +
+      '<p class="ad-meta" style="margin-top:0.6rem">Perfiles creados: <b>' + done + ' de ' + act.length + '</b> productos.</p>' +
+      (edit ? '<div class="sk-act">' + (done < act.length ? '<button type="button" class="ad-btn is-small" data-act="aiProfiles" data-all="0">Crear perfiles con IA (' + (act.length - done) + ')</button>' : '') + (done ? '<button type="button" class="ad-btn is-small is-ghost" data-act="aiProfiles" data-all="1">Rehacer todos</button>' : '') + '<button type="button" class="ad-btn is-small is-ghost" data-act="aiEvents">Sugerir eventos y festivos de Valencia</button></div>' : '') + '</div>';
+  }
+  function aiErr(r) {
+    var d = r.d || {}; return d.error === 'not_configured' ? 'La IA aún no está activada en el servidor (falta la clave).' : d.error === 'forbidden' ? 'No tienes permiso para esto.' : d.error === 'unreadable' || d.error === 'read_failed' ? 'La IA no ha podido responder ahora. Inténtalo de nuevo en un rato.' : r.status === 404 ? 'La función de IA de previsión aún no está instalada en el servidor.' : 'No se ha podido completar (' + r.status + ').';
+  }
+  function aiProfiles(all, el) {
+    var list = activeItems().filter(function (i) { return all || !Array.isArray(i.season); }); if (!list.length) { flash('Todos los productos ya tienen perfil.', 'ok'); return; }
+    var chunks = []; for (var k = 0; k < list.length; k += 25) chunks.push(list.slice(k, k + 25));
+    var wait = modal('<h2>Creando perfiles de demanda…</h2><p class="ad-meta" id="aiProg">0 de ' + list.length + ' productos</p><div class="sk-prog"><i id="aiBar" style="width:0%"></i></div><p class="ad-meta">La IA propone la estacionalidad y los días fuertes de cada producto. Puede tardar un minuto.</p>'), done = 0, failed = null;
+    function step(n) {
+      if (n >= chunks.length) return Promise.resolve();
+      return callFn('stock-forecast-ai', { mode: 'profiles', today: today(), items: chunks[n].map(function (i) { return { id: i.id, name: i.name, category: i.category, unit: i.unit, location: i.location, shelf_life_days: i.shelf_life_days || null }; }) }).then(function (r) {
+        if (!r.ok) { failed = aiErr(r); return; }
+        return Promise.all((r.d.items || []).map(function (x) {
+          var it = byId(S.items, x.id), body = { season: x.season, ai_dow: x.dow, ai_note: x.note || '', ai_at: new Date().toISOString() };
+          if (it && !it.shelf_life_days && x.shelf_life_days) { body.shelf_life_days = x.shelf_life_days; body.shelf_ai = true; }
+          return api('stock_items?id=eq.' + x.id, { method: 'PATCH', body: body, prefer: 'return=minimal' });
+        })).then(function () {
+          done += chunks[n].length; var pr = document.getElementById('aiProg'); if (pr) pr.textContent = done + ' de ' + list.length + ' productos'; var br = document.getElementById('aiBar'); if (br) br.style.width = Math.round(done * 100 / list.length) + '%';
+          return step(n + 1);
+        });
+      });
+    }
+    step(0).then(function () { wait.remove(); return reload(failed ? 'Se han creado ' + done + ' perfiles. ' + failed : 'Perfiles creados para ' + done + ' productos. Revísalos en la ficha de cada uno.'); }).catch(function (x) { wait.remove(); fail(x); });
+  }
+  function aiEvents() {
+    var wait = modal('<h2>Buscando eventos de los próximos 12 meses…</h2><p class="ad-meta">Fallas, Navidad, puentes, verano… Puede tardar un minuto.</p>');
+    callFn('stock-forecast-ai', { mode: 'events', today: today(), families: families() }).then(function (r) {
+      wait.remove(); if (!r.ok) { flash(aiErr(r), 'error'); return; }
+      var ev = (r.d.events || []).filter(function (e) { return !S.upl.some(function (u) { return u.starts_on === e.starts_on && String(u.family || '').toLowerCase() === String(e.family || '').toLowerCase() && (u.name || '').replace(/^IA · /, '') === e.name; }); });
+      if (!ev.length) { flash('La IA no propone nada nuevo: ya tienes cubiertos los eventos.', 'ok'); return; }
+      modal('<h2>Eventos propuestos por la IA</h2><p class="ad-meta">Son estimaciones: desmarca lo que no te cuadre. Se añaden al calendario de demanda y los puedes editar después. Cuando haya ventas reales, el modelo las irá contrastando.</p><table class="ad-table sk-rt"><thead><tr><th></th><th>Cuándo</th><th>Evento</th><th>Afecta a</th><th>Efecto</th></tr></thead><tbody>' + ev.map(function (e, i) { return '<tr><td data-l="Añadir"><input type="checkbox" class="evK" data-i="' + i + '" checked></td><td data-l="Cuándo" class="nowrap">' + rango(e.starts_on, e.ends_on) + '</td><td data-l="Evento"><b>' + esc(e.name) + '</b><br><span class="ad-meta">' + esc(e.why) + '</span></td><td data-l="Afecta a">' + (e.family ? esc(e.family) : 'Toda la actividad') + '</td><td data-l="Efecto" class="nowrap"><b>' + (e.pct > 0 ? '+' : '') + e.pct + ' %</b></td></tr>'; }).join('') + '</tbody></table><div class="sk-act"><button type="button" class="ad-btn" id="evGo">Añadir los marcados</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button></div>', function (m) {
+        m.querySelector('#evGo').addEventListener('click', function () {
+          var pick = [].filter.call(m.querySelectorAll('.evK'), function (c) { return c.checked; }).map(function (c) { return ev[+c.dataset.i]; }); if (!pick.length) { m.remove(); return; }
+          this.disabled = true; var self = this;
+          api('stock_uplifts', { method: 'POST', body: pick.map(function (e) { return { name: 'IA · ' + e.name, scope: e.family ? 'family' : 'all', family: e.family || '', starts_on: e.starts_on, ends_on: e.ends_on, pct: e.pct, active: true, source: 'ia', note: e.why }; }), prefer: 'return=minimal' }).then(function () { m.remove(); return reload(pick.length + ' periodos añadidos al calendario de demanda.'); }).catch(function (x) { self.disabled = false; fail(x); });
+        });
+      });
+    }).catch(function (x) { wait.remove(); fail(x); });
+  }
 
   // ── Calendario de demanda: aumentos y bajadas por periodo ──
   var SCOPE = { all: 'Toda la actividad', family: 'Familia', item: 'Producto' };
@@ -604,7 +700,7 @@
     return '<div class="st-card"><h3>Calendario de demanda</h3><p class="ad-meta">Sube o baja el consumo previsto en un periodo: por ejemplo cerveza +40 % en Fallas, o −30 % en un cierre. Se aplica a una familia (la categoría del producto), a un producto o a toda la actividad, y el motor lo tiene en cuenta al calcular coberturas y pedidos. Si coinciden varios periodos, se multiplican.</p>' +
       (list.length ? '<table class="ad-table"><tbody>' + list.map(function (u) {
         var st = !u.active ? 'Desactivado' : u.ends_on < t ? 'Pasado' : u.starts_on <= t ? 'En curso' : 'Próximo';
-        return '<tr' + (u.active && u.ends_on >= t ? '' : ' class="is-cancelled"') + '><td><b>' + esc(u.name || 'Periodo') + '</b><br><span class="ad-meta">' + uplWho(u) + '</span></td><td class="nowrap">' + fmtD(u.starts_on) + ' → ' + fmtD(u.ends_on) + '</td><td class="nowrap"><b>' + (+u.pct > 0 ? '+' : '') + num(+u.pct, 1) + ' %</b></td><td>' + st + '</td><td>' + btn('data-act="editUpl" data-id="' + u.id + '"', 'Editar', 'is-ghost') + '</td></tr>';
+        return '<tr' + (u.active && u.ends_on >= t ? '' : ' class="is-cancelled"') + '><td><b>' + esc(u.name || 'Periodo') + '</b>' + (u.source === 'ia' ? ' <span class="sk-tag sk-gry" title="' + esc(u.note || '') + '">IA</span>' : '') + '<br><span class="ad-meta">' + uplWho(u) + '</span></td><td class="nowrap">' + fmtD(u.starts_on) + ' → ' + fmtD(u.ends_on) + '</td><td class="nowrap"><b>' + (+u.pct > 0 ? '+' : '') + num(+u.pct, 1) + ' %</b></td><td>' + st + '</td><td>' + btn('data-act="editUpl" data-id="' + u.id + '"', 'Editar', 'is-ghost') + '</td></tr>';
       }).join('') + '</tbody></table>' : '<p class="ad-meta">Todavía no hay periodos.</p>') + '<div style="margin-top:0.6rem">' + btn('data-act="newUpl"', '+ Periodo') + '</div></div>';
   }
   function openUplift(u) {
@@ -804,6 +900,9 @@
     else if (act === 'seedHol') seedHolidays();
     else if (act === 'scanFor' || act === 'receive') scanAlbaran(byId(S.orders, id));
     else if (act === 'stmt') pickStatement();
+    else if (act === 'fitShelf') { S.edit[el.dataset.key] = +el.dataset.n; render(); }
+    else if (act === 'aiProfiles') aiProfiles(el.dataset.all === '1', el);
+    else if (act === 'aiEvents') aiEvents(el);
     else if (act === 'dropLine') { S.drop[el.dataset.key] = true; render(); }
     else if (act === 'approve') approve(+el.dataset.g, el, !!el.dataset.send);
     else if (act === 'mail') sendOrder(id, el);
@@ -839,7 +938,9 @@
   }
   function approve(gi, el, send) {
     var g = reco().groups[gi]; if (!g) return;
-    var q1 = !g.minOk ? ask('Este pedido no alcanza el mínimo de <b>' + esc(g.sup.name) + '</b> (' + eur(g.sup.min_order_cents) + '). ¿Aprobarlo igualmente?', 'Aprobar igualmente') : Promise.resolve(true);
+    var bad = g.lines.filter(function (l) { var i = lineInfo(l); return i.sr && i.sr.bad; });
+    var q0 = bad.length ? ask('<b>' + bad.map(function (l) { return esc(l.item.name); }).join(', ') + '</b> caducaría' + (bad.length === 1 ? '' : 'n') + ' antes de usarse (≈ ' + eur(bad.reduce(function (n, l) { return n + lineInfo(l).lost; }, 0)) + ' tirados). ¿Aprobar el pedido igualmente?', 'Aprobar igualmente') : Promise.resolve(true);
+    var q1 = q0.then(function (ok) { return ok ? (!g.minOk ? ask('Este pedido no alcanza el mínimo de <b>' + esc(g.sup.name) + '</b> (' + eur(g.sup.min_order_cents) + '). ¿Aprobarlo igualmente?', 'Aprobar igualmente') : true) : false; });
     q1.then(function (ok) { return ok && send ? ask('Se aprobará el pedido y se enviará a <b>' + esc(g.sup.name) + '</b> (' + esc(g.sup.email.trim()) + '). Recibirás copia. ¿Continuar?', 'Aprobar y enviar') : ok; }).then(function (ok) { if (ok) doApprove(g, el, send); });
   }
   function doApprove(g, el, send) {
@@ -865,9 +966,11 @@
       '<label class="ad-field"><span>Nombre</span><input id="itName" value="' + esc(it ? it.name : '') + '"></label><label class="ad-field"><span>Categoría</span><input id="itCat" value="' + esc(it ? it.category : '') + '" placeholder="Lácteos, Verdura…"></label>' +
       '<label class="ad-field"><span>Unidad</span><select id="itUnit">' + Object.keys(UN).map(function (k) { return '<option value="' + k + '"' + (it && it.unit === k ? ' selected' : '') + '>' + UN[k] + '</option>'; }).join('') + '</select></label>' +
       '<label class="ad-field"><span>Ubicación</span><select id="itLoc">' + Object.keys(LOC).map(function (k) { return '<option value="' + k + '"' + (it && it.location === k ? ' selected' : '') + '>' + LOC[k] + '</option>'; }).join('') + '</select></label>' +
-      '<label class="ad-field"><span>Stock de seguridad</span><input id="itSafe" type="number" step="any" min="0" value="' + (it ? it.safety : 0) + '"></label><label class="ad-field"><span>Caduca en (días)</span><input id="itShelf" type="number" min="1" value="' + (it && it.shelf_life_days || '') + '" placeholder="sin límite"></label>' +
+      '<label class="ad-field"><span>Stock de seguridad</span><input id="itSafe" type="number" step="any" min="0" value="' + (it ? it.safety : 0) + '"></label><label class="ad-field"><span>Vida útil al recibirlo (días)</span><input id="itShelf" type="number" min="1" value="' + (it && it.shelf_life_days || '') + '" placeholder="no caduca pronto"></label>' +
       '<label class="ad-field"><span>Consumo diario estimado</span><input id="itUse" type="number" step="any" min="0" value="' + (it ? it.daily_use : 0) + '"></label>' + (it ? '' : '<label class="ad-field"><span>Stock actual</span><input id="itStock" type="number" step="any" min="0" value="0"></label>') + '</div>' +
-      '<p class="ad-meta">Factor por día de la semana sobre el consumo diario (1 = normal; 1,6 = un 60 % más). Cuando haya ventas, se usa el consumo real.</p><div class="sk-dow">' + DN.map(function (d, i) { return '<label>' + d + '<input class="sk-in dw" type="number" step="0.1" min="0" value="' + f[i] + '"></label>'; }).join('') + '</div>' +
+      '<p class="ad-meta">Vida útil: cuántos días dura desde que llega (tomate 1–3, pescado fresco 2, leche 5). Si pides más de lo que se gasta en ese tiempo, Compras te avisa de que caducaría.' + (it && it.shelf_ai ? ' <b>La vida útil actual la estimó la IA</b>: corrígela si no es la tuya.' : '') + '</p>' +
+      '<p class="ad-meta">Factor por día de la semana sobre el consumo diario (1 = normal; 1,6 = un 60 % más). Si lo dejas todo en 1, se usa el perfil de la IA' + (it && Array.isArray(it.ai_dow) ? ' (' + DN.map(function (d, i) { return d + ' ' + num(+it.ai_dow[i], 1); }).join(' · ') + ')' : '') + '; cuando haya ventas, se usa el consumo real.</p><div class="sk-dow">' + DN.map(function (d, i) { return '<label>' + d + '<input class="sk-in dw" type="number" step="0.1" min="0" value="' + f[i] + '"></label>'; }).join('') + '</div>' +
+      '<details class="sk-ses"><summary>Estacionalidad anual' + (it && Array.isArray(it.season) ? ' (propuesta por IA, editable)' : '') + '</summary><p class="ad-meta">Factor por mes sobre el consumo medio del año (1 = normal; 2 = el doble; 0,5 = la mitad). ' + (it && it.ai_note ? '<b>IA:</b> ' + esc(it.ai_note) : 'Déjalo en blanco o todo en 1 si no hay estación.') + '</p><div class="sk-dow sk-mes">' + MES.map(function (d, i) { return '<label>' + d + '<input class="sk-in sea" type="number" step="0.1" min="0" value="' + (it && Array.isArray(it.season) ? num(+it.season[i], 2).replace(',', '.') : 1) + '"></label>'; }).join('') + '</div></details>' +
       '<h3 style="margin-top:1rem">Proveedores y precios</h3><table class="ad-table"><thead><tr><th>Proveedor</th><th>Formato</th><th>Uds. por envase</th><th>Precio envase (€, sin IVA)</th><th>Mín. envases</th><th></th></tr></thead><tbody id="itOffers">' + (offs.length ? offs.map(offRow).join('') : '') + '</tbody></table>' + (S.sup.length ? '<button type="button" class="ad-btn is-small is-ghost" id="itAddOffer">+ Proveedor</button>' : '<p class="ad-meta">Crea primero algún proveedor.</p>') +
       '<div class="ad-actions" style="display:flex;gap:0.5rem;margin-top:1rem"><button type="button" class="ad-btn" id="itSave">Guardar</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button>' + (it ? '<button type="button" class="ad-btn is-ghost is-danger" id="itDel">Archivar</button>' : '') + '</div>', function (m) {
       var add = m.querySelector('#itAddOffer'); if (add) add.addEventListener('click', function () { m.querySelector('#itOffers').insertAdjacentHTML('beforeend', offRow()); });
@@ -879,7 +982,9 @@
         var dw = [].map.call(m.querySelectorAll('.dw'), function (x) { return parseFloat(x.value) >= 0 ? parseFloat(x.value) : 1; });
         var rows = [].map.call(m.querySelectorAll('#itOffers tr'), function (tr) { return { id: tr.dataset.oid, supplier_id: tr.querySelector('.of-sup').value, format: tr.querySelector('.of-f').value.trim(), pack_qty: parseFloat(tr.querySelector('.of-q').value), price_cents: Math.round((parseFloat(tr.querySelector('.of-p').value) || 0) * 100), min_packs: parseInt(tr.querySelector('.of-m').value, 10) || 1 }; });
         if (rows.some(function (r) { return !(r.pack_qty > 0); })) { msg.textContent = 'Cada proveedor necesita las unidades que trae el envase.'; msg.hidden = false; return; }
-        var body = { name: name, category: q('#itCat').value.trim(), unit: q('#itUnit').value, location: q('#itLoc').value, safety: parseFloat(q('#itSafe').value) || 0, shelf_life_days: parseInt(q('#itShelf').value, 10) || null, daily_use: parseFloat(q('#itUse').value) || 0, dow: dw };
+        var body = { name: name, category: q('#itCat').value.trim(), unit: q('#itUnit').value, location: q('#itLoc').value, safety: parseFloat(q('#itSafe').value) || 0, shelf_life_days: parseInt(q('#itShelf').value, 10) || null, shelf_ai: it && it.shelf_ai && (parseInt(q('#itShelf').value, 10) || null) === it.shelf_life_days, season: (function () { var v = [].map.call(m.querySelectorAll('.sea'), function (x) { return parseFloat(x.value) >= 0 ? parseFloat(x.value) : 1; }); return v.some(function (x) { return Math.abs(x - 1) > 1e-9; }) ? v : null; })(), daily_use: parseFloat(q('#itUse').value) || 0, dow: dw };
+        if (!(it && 'season' in it) && body.season === null) delete body.season;   // columnas nuevas: solo si ya existen en la base o hay valor
+        if (!(it && 'shelf_ai' in it)) delete body.shelf_ai;
         this.disabled = true; var self = this;
         (it ? api('stock_items?id=eq.' + it.id, { method: 'PATCH', body: body, prefer: 'return=representation' }) : api('stock_items', { method: 'POST', body: body, prefer: 'return=representation' })).then(function (r) {
           var iid = r[0].id, keep = rows.filter(function (x) { return x.id; }).map(function (x) { return x.id; }), jobs = [];

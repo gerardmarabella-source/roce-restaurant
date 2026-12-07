@@ -207,3 +207,18 @@ button.sk-cd { cursor: pointer; } button.sk-cd:hover { background: var(--pro-fil
 .sk-chk2 input, .sk-rt input[type="checkbox"].stP { width: 1.05rem; height: 1.05rem; flex: none; }
 .sk-sheet h3 { margin: 1.1rem 0 0.4rem; font-size: 1rem; } .sk-sheet h4 { margin: 1rem 0 0.3rem; font-size: 0.92rem; }
 .sk-stl { align-items: flex-start; }
+
+/* ─── Cobertura, caducidad y modelo de demanda ─── */
+.sk-lc { margin: 0.25rem 0 0.15rem; } .sk-lc .sk-chip { font-size: 0.74rem; padding: 0.1rem 0.55rem; }
+.sk-chip.sk-gry { opacity: 0.7; }
+.sk-expire { margin-top: 0.4rem; padding: 0.5rem 0.7rem; border-radius: 10px; background: rgba(210, 59, 47, 0.1); color: #8f1f15; font-size: 0.82rem; line-height: 1.45; }
+.sk-expire .ad-btn { margin-left: 0.3rem; vertical-align: middle; }
+.sk-expire.is-top { margin: 0 1.2rem 0.7rem; }
+.sk-ai .sk-prog { margin-top: 0.7rem; }
+.sk-sea { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; align-items: end; height: 5.2rem; margin: 0.5rem 0 0.8rem; }
+.sk-sea > div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 3px; font-size: 0.66rem; color: var(--pro-soft); }
+.sk-sea i { display: block; width: 100%; min-height: 3px; border-radius: 4px 4px 0 0; background: var(--pro-line); }
+.sk-sea .is-now i { background: var(--fg); } .sk-sea .is-now { color: var(--fg); font-weight: 700; }
+.sk-ses { margin-top: 0.8rem; } .sk-ses summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; }
+.sk-mes { grid-template-columns: repeat(6, 1fr); row-gap: 0.5rem; }
+@media (max-width: 700px) { .sk-expire.is-top { margin: 0 1rem 0.7rem; } .sk-mes { grid-template-columns: repeat(4, 1fr); } }
