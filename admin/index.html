@@ -205,6 +205,7 @@
   @media (max-width: 560px) { .ad-grid { grid-template-columns: 1fr; } .ad-table { font-size: 0.8rem; } }
 </style>
 <link rel="stylesheet" href="/admin/mesas.css?v=27">
+<link rel="stylesheet" href="/admin/stock.css?v=1">
 <link rel="stylesheet" href="/admin/pro.css?v=5">
 </head>
 <body>
@@ -242,6 +243,7 @@
     <div class="ad-tabs">
       <button class="ad-group" data-group="events" aria-pressed="true" type="button">Eventos</button>
       <button class="ad-group" data-group="cover" aria-pressed="false" type="button">RoceCover</button>
+      <button class="ad-group" data-group="stock" aria-pressed="false" type="button">Compras y almacén</button>
       <button class="ad-tab" data-tab="team" id="teamTab" aria-pressed="false" type="button">Equipo</button>
     </div>
     <div class="ad-subtabs" id="subEvents" role="group" aria-label="Eventos">
@@ -251,6 +253,7 @@
       <button class="ad-tab is-sub" data-tab="lists" aria-pressed="false" type="button">Listas</button>
     </div>
     <button class="ad-tab" data-tab="tables" id="coverTab" aria-pressed="false" type="button" style="display:none !important">RoceCover</button>
+    <button class="ad-tab" data-tab="stock" id="stockTab" aria-pressed="false" type="button" style="display:none !important">Compras y almacén</button>
     <p class="ad-msg" id="appMsg" hidden></p>
 
     <section id="tabEvents">
@@ -301,6 +304,8 @@
     </section>
 
     <section id="tabTables" hidden></section>
+
+    <section id="tabStock" hidden></section>
 
     <section id="tabTeam" hidden>
       <div id="teamAdmin">
@@ -577,10 +582,11 @@
     { group: 'Reservas de eventos', items: [['bookings', 'Ver reservas'], ['bookings_manage', 'Cancelar, marcar cobrado y cambiar email', 'bookings']] },
     { group: 'Asistencia', items: [['checkin', 'Marcar llegadas en la puerta']] },
     { group: 'Listas', items: [['lists', 'Listas de invitados']] },
-    { group: 'RoceCover', items: [['tables', 'Día: ver, crear y editar reservas de mesa'], ['tables_wait', 'Lista de espera', 'tables'], ['tables_crm', 'Clientes: fichas, notas y bloqueo de clientes', 'tables'], ['tables_accounts', 'Cuentas empresa: saldos, datos fiscales y cargos', 'tables'], ['tables_blocks', 'Bloquear mesas (retener una mesa mientras se espera una reserva; no se da por defecto)', 'tables'], ['tables_stats', 'Estadísticas y actividad (no se da por defecto)', 'tables'], ['tables_config', 'Configuración: zonas, horarios, mesas, prescriptores, cierres', 'tables'], ['tables_charge', 'Cobrar tarjetas (no vino / anulación tardía)', 'tables']] }
+    { group: 'RoceCover', items: [['tables', 'Día: ver, crear y editar reservas de mesa'], ['tables_wait', 'Lista de espera', 'tables'], ['tables_crm', 'Clientes: fichas, notas y bloqueo de clientes', 'tables'], ['tables_accounts', 'Cuentas empresa: saldos, datos fiscales y cargos', 'tables'], ['tables_blocks', 'Bloquear mesas (retener una mesa mientras se espera una reserva; no se da por defecto)', 'tables'], ['tables_stats', 'Estadísticas y actividad (no se da por defecto)', 'tables'], ['tables_config', 'Configuración: zonas, horarios, mesas, prescriptores, cierres', 'tables'], ['tables_charge', 'Cobrar tarjetas (no vino / anulación tardía)', 'tables']] },
+    { group: 'Compras y almacén', items: [['stock', 'Ver compras y almacén: inventario, proveedores, pedidos y previsión'], ['stock_edit', 'Editar: productos, proveedores, escandallos, aprobar pedidos y recepciones', 'stock']] }
   ];
   var ALL_PERMS = [].concat.apply([], PERMS.map(function (g) { return g.items.map(function (i) { return i[0]; }); }));
-  var ALL_TABS = ['events', 'bookings', 'checkin', 'lists', 'tables'];
+  var ALL_TABS = ['events', 'bookings', 'checkin', 'lists', 'tables', 'stock'];
   var DEFAULT_TABS = ['events', 'events_edit', 'events_delete', 'bookings', 'bookings_manage', 'checkin', 'lists'], myTabs = DEFAULT_TABS.slice();
   function can(k) { return myTabs.indexOf(k) !== -1; }
   function applyTabs() {
@@ -591,6 +597,7 @@
     var evAny = ['events', 'bookings', 'checkin', 'lists'].some(function (t) { return myTabs.indexOf(t) !== -1; });
     document.querySelector('.ad-group[data-group="events"]').hidden = !evAny;
     document.querySelector('.ad-group[data-group="cover"]').hidden = myTabs.indexOf('tables') === -1;
+    document.querySelector('.ad-group[data-group="stock"]').hidden = myTabs.indexOf('stock') === -1;
     var first = ALL_TABS.filter(function (t) { return myTabs.indexOf(t) !== -1; })[0] || 'team';
     var btn = document.querySelector('.ad-tab[data-tab="' + first + '"]'); if (btn) btn.click();
   }
@@ -632,10 +639,11 @@
   document.querySelectorAll('.ad-tab').forEach(function (t) {
     t.addEventListener('click', function () {
       document.querySelectorAll('.ad-tab').forEach(function (x) { x.setAttribute('aria-pressed', x === t ? 'true' : 'false'); });
-      $('tabEvents').hidden = t.dataset.tab !== 'events'; $('tabBookings').hidden = t.dataset.tab !== 'bookings'; $('tabTeam').hidden = t.dataset.tab !== 'team'; $('tabCheckin').hidden = t.dataset.tab !== 'checkin'; $('tabLists').hidden = t.dataset.tab !== 'lists'; $('tabTables').hidden = t.dataset.tab !== 'tables';
+      $('tabEvents').hidden = t.dataset.tab !== 'events'; $('tabBookings').hidden = t.dataset.tab !== 'bookings'; $('tabTeam').hidden = t.dataset.tab !== 'team'; $('tabCheckin').hidden = t.dataset.tab !== 'checkin'; $('tabLists').hidden = t.dataset.tab !== 'lists'; $('tabTables').hidden = t.dataset.tab !== 'tables'; $('tabStock').hidden = t.dataset.tab !== 'stock';
       if (t.dataset.tab === 'lists') openLists();
       if (t.dataset.tab === 'checkin') openCheckin();
       if (t.dataset.tab === 'tables' && window.ROCE_ADMIN && window.ROCE_ADMIN.openTables) window.ROCE_ADMIN.openTables();
+      if (t.dataset.tab === 'stock' && window.ROCE_ADMIN && window.ROCE_ADMIN.openStock) window.ROCE_ADMIN.openStock();
       if (t.dataset.tab === 'team' && myRole === 'admin') loadTeam();
     });
   });
@@ -643,7 +651,7 @@
   // Grupos del panel: "Eventos" (eventos, reservas, asistencia, listas) y "RoceCover" (todo lo del restaurante).
   var lastSub = 'events';
   function syncGroups(tab) {
-    var grp = tab === 'tables' ? 'cover' : tab === 'team' ? 'team' : 'events';
+    var grp = tab === 'tables' ? 'cover' : tab === 'stock' ? 'stock' : tab === 'team' ? 'team' : 'events';
     document.querySelectorAll('.ad-group').forEach(function (g) { g.setAttribute('aria-pressed', g.dataset.group === grp ? 'true' : 'false'); });
     $('subEvents').hidden = grp !== 'events';
   }
@@ -656,6 +664,7 @@
   document.querySelectorAll('.ad-group').forEach(function (g) {
     g.addEventListener('click', function () {
       if (g.dataset.group === 'cover') { $('coverTab').click(); return; }
+      if (g.dataset.group === 'stock') { $('stockTab').click(); return; }
       var subs = [].slice.call(document.querySelectorAll('#subEvents .ad-tab')).filter(function (b) { return !b.hidden; });
       var btn = subs.filter(function (b) { return b.dataset.tab === lastSub; })[0] || subs[0]; if (btn) btn.click();
     });
@@ -1634,7 +1643,7 @@
   function onLiveTabs(ch) {
     if (!session || !session.access_token || $('appView').hidden) return;
     var on = document.querySelector('.ad-tab[aria-pressed="true"]'), tab = on ? on.dataset.tab : 'events';
-    if (tab === 'tables') return;   // RoceCover lo gestiona admin/mesas.js
+    if (tab === 'tables' || tab === 'stock') return;   // RoceCover (mesas.js) y Compras y almacén (stock.js) se gestionan solos
     if (tab === 'checkin') {         // en puerta se actualiza aunque estés buscando a alguien: la búsqueda no se repinta
       if (document.querySelector('.ad-modal:not([hidden])')) return false;
       return hitT(ch, ['bookings', 'invoices', 'guest_lists', 'guest_list_entries']) ? refreshCheckin() : undefined;
@@ -1668,5 +1677,6 @@
 <script src="/admin/directo.js?v=1"></script>
 <script src="/admin/mesas.js?v=61"></script>
 <script src="/admin/mesas-stats.js?v=2"></script>
+<script src="/admin/stock.js?v=1"></script>
 </body>
 </html>

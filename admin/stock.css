@@ -1,0 +1,34 @@
+/* Panel · Compras y almacén (admin/stock.js) */
+#tabStock .sk-bar { margin-bottom: 0.8rem; }
+#tabStock .sk-sp { flex: 1; }
+#tabStock .sk-chk { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.88rem; }
+#tabStock .sk-chk input { width: 1rem; height: 1rem; padding: 0; }
+#tabStock .sk-demo { padding: 0.6rem 0.9rem; margin: 0 0 1rem; background: rgba(245, 192, 74, 0.18); border-radius: 10px; font-size: 0.88rem; display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+#tabStock .sk-tag { display: inline-block; padding: 0.12rem 0.55rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+#tabStock .sk-red { background: rgba(229, 69, 58, 0.13); color: #c4281c; }
+#tabStock .sk-amb { background: rgba(245, 160, 30, 0.18); color: #8a5400; }
+#tabStock .sk-grn { background: rgba(31, 143, 78, 0.13); color: #146c3a; }
+#tabStock .sk-gry { background: rgba(0, 0, 0, 0.06); color: inherit; opacity: 0.7; }
+#tabStock .sk-list { margin: 0; padding-left: 1.1rem; font-size: 0.88rem; }
+#tabStock .sk-list li { margin-bottom: 0.3rem; }
+#tabStock .nowrap { white-space: nowrap; }
+#tabStock .ad-table td, #tabStock .ad-table th { vertical-align: top; }
+#tabStock .st-card summary { cursor: pointer; font-weight: 700; }
+.sk-in { width: 5.5rem; padding: 0.35rem 0.5rem; border: 1px solid var(--pro-line, #ddd); border-radius: 8px; background: transparent; font: inherit; }
+.sk-in.w { width: 9rem; }
+.sk-sheet { max-width: 46rem; }
+.sk-sheet .ad-table input:not(.sk-in), .sk-sheet .ad-table select { width: 100%; min-width: 6rem; padding: 0.35rem 0.5rem; border: 1px solid var(--pro-line, #ddd); border-radius: 8px; background: transparent; font: inherit; }
+.sk-sheet .ad-table-wrap, .sk-sheet table { font-size: 0.88rem; }
+.sk-dow { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.4rem; }
+.sk-dow label { display: flex; flex-direction: column; font-size: 0.75rem; text-align: center; gap: 0.2rem; }
+.sk-dow .sk-in { width: 100%; text-align: center; padding: 0.3rem 0.1rem; }
+.sk-days { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem; }
+.sk-days label { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.6rem; border: 1px solid var(--pro-line, #ddd); border-radius: 8px; font-size: 0.85rem; }
+.sk-days input { width: auto; }
+.sk-mx th.sk-c, .sk-mx td.sk-c { text-align: center; padding: 0.35rem 0.25rem; min-width: 2.6rem; font-variant-numeric: tabular-nums; }
+.sk-mx th.sk-we { background: rgba(0, 0, 0, 0.04); }
+.sk-mx td.sk-neg { background: rgba(229, 69, 58, 0.18); color: #a01b10; font-weight: 700; }
+.sk-mx td.sk-low { background: rgba(245, 160, 30, 0.2); }
+.sk-mx tr[data-fc] { cursor: pointer; }
+.sk-mx tr.is-sel td:first-child { box-shadow: inset 3px 0 0 var(--fg); }
+.sk-mx th small { opacity: 0.6; font-weight: 400; }
