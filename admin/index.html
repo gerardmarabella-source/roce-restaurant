@@ -150,6 +150,8 @@
   .ad-chip { display: inline-block; padding: 0.12rem 0.5rem; border: 1px solid var(--line); border-radius: 99px; font-size: 0.74rem; line-height: 1.5; }
   .ad-chip.is-red { border-color: var(--red); color: var(--red); }
   .ad-chip.is-off { opacity: 0.55; }
+  .ad-chip.is-role { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .ad-rolesel { padding: 0.15rem 0.4rem; border: 1px solid var(--fg); background: transparent; font-size: 0.8rem; margin-left: 0.3rem; }
   .ad-permtools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; margin: 0.5rem 0; }
   .ad-permtools select, #teamTpl { padding: 0.4rem 0.5rem; border: 1px solid var(--fg); background: transparent; font-size: 0.85rem; }
   .ad-sens > div { margin: 0.5rem 0; font-size: 0.85rem; }
@@ -214,8 +216,8 @@
   @media (max-width: 560px) { .ad-grid { grid-template-columns: 1fr; } .ad-table { font-size: 0.8rem; } }
 </style>
 <link rel="stylesheet" href="/admin/mesas.css?v=27">
-<link rel="stylesheet" href="/admin/stock.css?v=9">
-<link rel="stylesheet" href="/admin/hr.css?v=1">
+<link rel="stylesheet" href="/admin/stock.css?v=10">
+<link rel="stylesheet" href="/admin/hr.css?v=2">
 <link rel="stylesheet" href="/admin/pro.css?v=5">
 </head>
 <body>
@@ -327,6 +329,9 @@
       <div id="teamSens"></div>
       <div class="ad-bar" style="justify-content:flex-start;margin:0.8rem 0"><input type="search" id="teamQ" placeholder="Buscar persona…" aria-label="Buscar persona" style="min-width:14rem"></div>
       <ul class="ad-list" id="teamList"></ul>
+      <h2 class="ad-sub" style="margin-top:1.5rem">Roles</h2>
+      <p class="ad-meta" style="margin-bottom:.6rem">Un rol es un paquete de permisos con nombre (p. ej. «Manager de Cocina») que se asigna a cada persona con el desplegable de su ficha. Si cambias el rol, cambia para todos los que lo tienen. En Personal, los managers ven solo a su equipo: lo decide el organigrama (a quién reporta cada persona).</p>
+      <div id="teamRoles"></div>
       <details class="ad-permbox" id="teamAudit" style="margin:1rem 0"><summary>Historial de cambios de permisos y accesos a datos sensibles</summary><div id="teamAuditBody"></div></details>
       <form class="ad-sheet-inline" id="teamForm" autocomplete="off">
         <h2 class="ad-sub">Añadir a alguien</h2>
@@ -601,22 +606,31 @@
     { group: 'Listas', items: [['lists', 'Listas de invitados']] },
     { group: 'RoceCover', items: [['tables', 'Día: ver, crear y editar reservas de mesa'], ['tables_wait', 'Lista de espera', 'tables'], ['tables_crm', 'Clientes: fichas, notas y bloqueo de clientes', 'tables'], ['tables_accounts', 'Cuentas empresa: saldos, datos fiscales y cargos', 'tables'], ['tables_blocks', 'Bloquear mesas (retener una mesa mientras se espera una reserva; no se da por defecto)', 'tables'], ['tables_stats', 'Estadísticas y actividad (no se da por defecto)', 'tables'], ['tables_config', 'Configuración: zonas, horarios, mesas, prescriptores, cierres', 'tables'], ['tables_charge', 'Cobrar tarjetas (no vino / anulación tardía)', 'tables']] },
     { group: 'Compras y almacén', items: [['stock', 'Ver compras y almacén: inventario, proveedores, pedidos y previsión'], ['stock_edit', 'Editar: productos, proveedores, escandallos, aprobar pedidos y recepciones', 'stock'], ['stock_count', 'Recuento y ajustes de stock: recuentos, mermas y correcciones (cada cambio se avisa por email a bill@roce.es; no se da por defecto)', 'stock']] },
-    { group: 'Personal (RRHH)', items: [['hr', 'Ver personal: lista de personas, turnos, vacaciones y fichajes (sin sueldos ni datos personales)'], ['hr_edit', 'Editar: altas y bajas, turnos, vacaciones, PIN y corregir fichajes', 'hr'], ['hr_contracts', 'Contratos y datos personales: NIF, dirección, teléfono, IBAN, contratos y horas', 'hr', true], ['hr_pay', 'Sueldos y coste: salarios, coste por hora, nóminas y % de personal sobre ventas', 'hr', true]] }
+    { group: 'Personal (RRHH)', items: [['hr', 'Ver personal de SU EQUIPO: él mismo y quienes tiene debajo en el organigrama (turnos, vacaciones y fichajes; sin sueldos ni datos personales)'], ['hr_all', 'Ver a TODA la plantilla, no solo a su equipo (Dirección / RRHH)', 'hr', true], ['hr_edit', 'Editar: altas y bajas, turnos, vacaciones, PIN y corregir fichajes', 'hr'], ['hr_contracts', 'Contratos y datos personales: NIF, dirección, teléfono, IBAN, contratos y horas', 'hr', true], ['hr_pay', 'Sueldos y coste: salarios, coste por hora, nóminas y % de personal sobre ventas', 'hr', true]] }
   ];
   // Permisos que dan acceso a información especialmente delicada (se marcan en rojo y se pide confirmación al darlos).
-  var SENS = { hr_pay: 'Sueldos, nóminas y coste de personal', hr_contracts: 'Contratos y datos personales de la plantilla', tables_accounts: 'Cuentas de empresa y saldos', tables_charge: 'Cobro de tarjetas de clientes', tables_stats: 'Estadísticas y actividad de RoceCover' };
+  var SENS = { hr_pay: 'Sueldos, nóminas y coste de personal', hr_all: 'Toda la plantilla de Personal (no solo su equipo)', hr_contracts: 'Contratos y datos personales de la plantilla', tables_accounts: 'Cuentas de empresa y saldos', tables_charge: 'Cobro de tarjetas de clientes', tables_stats: 'Estadísticas y actividad de RoceCover' };
   // Plantillas para dar permisos de un golpe (se pueden retocar antes de guardar).
   var PRESETS = [
     ['Solo asistencia (puerta)', ['checkin']],
     ['Sala', ['checkin', 'tables', 'tables_wait', 'tables_crm']],
+    ['Manager de equipo (solo su equipo)', ['hr', 'hr_edit']],
     ['Encargado/a de sala', ['events', 'bookings', 'checkin', 'lists', 'tables', 'tables_wait', 'tables_crm', 'tables_blocks', 'hr', 'hr_edit']],
     ['Compras y almacén', ['stock', 'stock_edit', 'stock_count']],
-    ['Gestión de personal (sin sueldos)', ['hr', 'hr_edit', 'hr_contracts']],
-    ['Finanzas (sueldos y compras, solo ver)', ['hr', 'hr_pay', 'stock']],
+    ['Gestión de personal (sin sueldos)', ['hr', 'hr_all', 'hr_edit', 'hr_contracts']],
+    ['Finanzas (sueldos y compras, solo ver)', ['hr', 'hr_all', 'hr_pay', 'stock']],
     ['Sin acceso a nada', []]
   ];
   var ALL_PERMS = [].concat.apply([], PERMS.map(function (g) { return g.items.map(function (i) { return i[0]; }); }));
   var ALL_TABS = ['events', 'bookings', 'checkin', 'lists', 'tables', 'stock', 'hr'];
+  var teamRoles = [];
+  function roleOf(id) { return teamRoles.filter(function (r) { return r.id === id; })[0] || null; }
+  // Permisos efectivos de una persona = los suyos + los de su rol.
+  function effTabs(p) {
+    if (p.role === 'admin') return ALL_PERMS.slice();
+    var own = Array.isArray(p.tabs) ? p.tabs : DEFAULT_TABS, r = p.role_id ? roleOf(p.role_id) : null;
+    return own.concat(r && Array.isArray(r.tabs) ? r.tabs : []).filter(function (x, i, a) { return a.indexOf(x) === i; });
+  }
   var DEFAULT_TABS = ['events', 'events_edit', 'events_delete', 'bookings', 'bookings_manage', 'checkin', 'lists'], myTabs = DEFAULT_TABS.slice();
   function can(k) { return myTabs.indexOf(k) !== -1; }
   function applyTabs() {
@@ -633,11 +647,15 @@
     var btn = document.querySelector('.ad-tab[data-tab="' + first + '"]'); if (btn) btn.click();
   }
   function start() {
-    return api('admins?select=email,role,tabs').then(function (rows) {
+    return Promise.all([
+      api('admins?select=email,role,tabs,role_id').catch(function () { return api('admins?select=email,role,tabs'); }),
+      api('panel_roles?select=*&order=name').catch(function () { return []; })
+    ]).then(function (res) {
+      var rows = res[0]; teamRoles = res[1] || [];
       if (!rows || !rows.length) { saveSession(null); showLogin('Esta cuenta no tiene permiso para usar el panel.'); return; }
       var mine = rows.filter(function (r) { return String(r.email).toLowerCase() === String(session.email).toLowerCase(); })[0];
       myRole = mine && mine.role === 'admin' ? 'admin' : 'staff';
-      myTabs = myRole === 'admin' ? ALL_PERMS.slice() : (mine && Array.isArray(mine.tabs) ? mine.tabs.slice() : DEFAULT_TABS.slice());
+      myTabs = myRole === 'admin' ? ALL_PERMS.slice() : effTabs(mine || {});
       $('teamAdmin').hidden = myRole !== 'admin';
       $('teamTab').textContent = myRole === 'admin' ? 'Equipo' : 'Mi cuenta';
       $('whoami').textContent = session.email;
@@ -1528,9 +1546,9 @@
   }
   function permsHtml(p) {
     if (p.role === 'admin') return '<div class="ad-meta">Acceso a todo, incluido Equipo.</div>';
-    var cur = Array.isArray(p.tabs) ? p.tabs : DEFAULT_TABS;
+    var cur = Array.isArray(p.tabs) ? p.tabs : DEFAULT_TABS, rl = p.role_id ? roleOf(p.role_id) : null;
     var n = cur.filter(function (t) { return ALL_PERMS.indexOf(t) !== -1; });
-    return '<details class="ad-permbox"><summary>Permisos (' + n.length + ' de ' + ALL_PERMS.length + ')</summary>' + permTools(p.email) + '<div class="ad-perms is-grid" data-email="' + esc(p.email) + '" data-saved="' + esc(JSON.stringify(n)) + '" aria-label="Permisos de ' + esc(p.email) + '">' + permsGrid(cur) + '</div>' +
+    return '<details class="ad-permbox"><summary>Permisos (' + n.length + ' de ' + ALL_PERMS.length + ')</summary>' + (rl ? '<p class="ad-meta">Además tiene los permisos de su rol «' + esc(rl.name) + '» (' + (rl.tabs || []).length + '). Se cambian en «Roles».</p>' : '') + permTools(p.email) + '<div class="ad-perms is-grid" data-email="' + esc(p.email) + '" data-saved="' + esc(JSON.stringify(n)) + '" aria-label="Permisos de ' + esc(p.email) + '">' + permsGrid(cur) + '</div>' +
       '<div class="ad-permbar" hidden><span>Cambios sin guardar</span><button class="ad-btn is-small" type="button" data-act="saveperms" data-email="' + esc(p.email) + '">Guardar permisos</button><button class="ad-btn is-small is-ghost" type="button" data-act="resetperms" data-email="' + esc(p.email) + '">Descartar</button></div></details>';
   }
   function presetOpts() { return '<option value="">Aplicar plantilla…</option>' + PRESETS.map(function (x, i) { return '<option value="' + i + '">' + esc(x[0]) + '</option>'; }).join(''); }
@@ -1546,8 +1564,8 @@
   }
   function chipsHtml(p) {
     if (p.role === 'admin') return '<div class="ad-chips"><span class="ad-chip is-red">Acceso total · incluye sueldos y datos personales</span></div>';
-    var cur = Array.isArray(p.tabs) ? p.tabs : DEFAULT_TABS;
-    var out = PERMS.map(function (g) {
+    var cur = effTabs(p), rl = p.role_id ? roleOf(p.role_id) : null;
+    var out = (rl ? '<span class="ad-chip is-role">Rol: ' + esc(rl.name) + '</span>' : '') + PERMS.map(function (g) {
       var have = g.items.filter(function (i) { return cur.indexOf(i[0]) !== -1; });
       return have.length ? '<span class="ad-chip">' + esc(g.group) + ' ' + have.length + '/' + g.items.length + '</span>' : '';
     }).join('');
@@ -1558,17 +1576,57 @@
     var admins = rows.filter(function (r) { return r.role === 'admin'; });
     var nm = function (r) { return esc(((r.first_name || '') + ' ' + (r.last_name || '')).trim() || r.email); };
     return '<details class="ad-permbox" id="teamSensBox"><summary>Quién ve la información sensible</summary><div class="ad-sens">' + Object.keys(SENS).map(function (k) {
-      var who = rows.filter(function (r) { return r.role !== 'admin' && Array.isArray(r.tabs) && r.tabs.indexOf(k) !== -1; });
+      var who = rows.filter(function (r) { return r.role !== 'admin' && effTabs(r).indexOf(k) !== -1; });
       return '<div><b>' + esc(SENS[k]) + '</b><br>' + (admins.map(function (r) { return '<span class="ad-chip is-red">' + nm(r) + ' · admin</span>'; }).join('') + who.map(function (r) { return '<span class="ad-chip">' + nm(r) + '</span>'; }).join('') || '<span class="ad-meta" style="display:inline">Nadie</span>') + '</div>';
     }).join('') + '<p class="ad-meta">Los administradores ven todo. Mantén pocos administradores: para el resto, da solo el permiso concreto.</p></div></details>';
   }
+  // ─── Roles: paquetes de permisos con nombre (p. ej. «Manager de Cocina») ───
+  function renderRoles(ok) {
+    var box = $('teamRoles'); if (!box) return;
+    if (!ok) { box.innerHTML = '<p class="ad-meta">Para crear roles ejecuta antes supabase/hr.sql en Supabase.</p>'; return; }
+    box.innerHTML = (teamRoles.length ? '<ul class="ad-list">' + teamRoles.map(function (r) {
+      var members = teamRows.filter(function (p) { return p.role_id === r.id; }), sens = Object.keys(SENS).filter(function (k) { return (r.tabs || []).indexOf(k) !== -1; });
+      return '<li class="ad-person"><div><b>' + esc(r.name) + '</b> <span class="ad-meta" style="display:inline">' + (r.tabs || []).length + ' permisos · ' + members.length + ' persona(s)</span>' + (r.description ? '<div class="ad-meta">' + esc(r.description) + '</div>' : '') +
+        '<div class="ad-chips">' + (sens.map(function (k) { return '<span class="ad-chip is-red">' + esc(SENS[k]) + '</span>'; }).join('')) + (members.length ? members.map(function (p) { return '<span class="ad-chip">' + esc(((p.first_name || '') + ' ' + (p.last_name || '')).trim() || p.email) + '</span>'; }).join('') : '<span class="ad-chip is-off">Sin nadie</span>') + '</div></div>' +
+        '<div class="ad-actions" style="grid-column:auto"><button class="ad-btn is-small is-ghost" type="button" data-role-act="edit" data-id="' + r.id + '">Editar</button> <button class="ad-btn is-small is-danger" type="button" data-role-act="del" data-id="' + r.id + '">Borrar</button></div></li>';
+    }).join('') + '</ul>' : '<p class="ad-meta">Aún no hay roles.</p>') + '<div class="ad-bar" style="justify-content:flex-start;margin-top:.6rem"><button class="ad-btn is-small" type="button" data-role-act="new">+ Crear rol</button></div>';
+  }
+  function roleModal(r) {
+    var m = document.createElement('div'); m.className = 'ad-modal';
+    m.innerHTML = '<div class="ad-sheet"><h2 class="ad-sub">' + (r ? 'Editar rol' : 'Nuevo rol') + '</h2><div class="ad-grid"><label class="ad-field"><span>Nombre</span><input id="rlName" maxlength="60" value="' + esc(r ? r.name : '') + '" placeholder="p. ej. Manager de Cocina"></label><label class="ad-field"><span>Descripción (opcional)</span><input id="rlDesc" maxlength="200" value="' + esc(r ? r.description : '') + '"></label></div>' +
+      '<div class="ad-permtools"><select id="rlTpl">' + presetOpts() + '</select><span class="ad-meta" style="display:inline">Qué puede hacer quien tenga este rol. En Personal, los managers ven solo a su equipo (él y quienes cuelgan de él en el organigrama) salvo que marques «Toda la plantilla».</span></div>' +
+      '<div class="ad-perms is-grid" id="rlPerms">' + permsGrid(r ? r.tabs || [] : []) + '</div><div class="ad-bar" style="justify-content:flex-start;margin-top:1rem"><button class="ad-btn" type="button" id="rlSave">Guardar rol</button><button class="ad-btn is-ghost" type="button" data-x>Cancelar</button></div></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-x]')) m.remove(); });
+    var wrap = m.querySelector('#rlPerms');
+    wrap.addEventListener('change', function (e) { var b = e.target.closest('input'); if (b) fixDeps(wrap, b); });
+    m.querySelector('#rlTpl').addEventListener('change', function (e) { if (e.target.value) { setPerms(wrap, PRESETS[+e.target.value][1]); e.target.value = ''; } });
+    m.querySelector('#rlSave').addEventListener('click', function () {
+      var name = m.querySelector('#rlName').value.trim(); if (!name) { flash('Pon un nombre al rol.', 'error'); return; }
+      var tabs = permsTabs(wrap), was = r ? r.tabs || [] : [], add = Object.keys(SENS).filter(function (k) { return tabs.indexOf(k) !== -1 && was.indexOf(k) === -1; });
+      if (add.length && !confirm('Este rol dará acceso a información sensible a quien lo tenga:\n\n• ' + add.map(function (k) { return SENS[k]; }).join('\n• ') + '\n\nQuedará registrado. ¿Continuar?')) return;
+      var body = { name: name, description: m.querySelector('#rlDesc').value.trim(), tabs: tabs };
+      (r ? api('panel_roles?id=eq.' + r.id, { method: 'PATCH', body: body }) : api('panel_roles', { method: 'POST', body: body })).then(function () { m.remove(); flash('Rol guardado.', 'ok'); return loadTeam(); })
+        .catch(function (x) { flash(/duplicate|unique/i.test(x.message) ? 'Ya existe un rol con ese nombre.' : 'No se ha podido guardar el rol: ' + x.message, 'error'); });
+    });
+  }
+  $('teamRoles').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-role-act]'); if (!b) return; var a = b.dataset.roleAct, r = roleOf(b.dataset.id);
+    if (a === 'new') roleModal(null); else if (a === 'edit' && r) roleModal(r);
+    else if (a === 'del' && r) {
+      var n = teamRows.filter(function (p) { return p.role_id === r.id; }).length;
+      if (!confirm('¿Borrar el rol «' + r.name + '»?' + (n ? ' ' + n + ' persona(s) perderán sus permisos.' : ''))) return;
+      api('panel_roles?id=eq.' + r.id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { flash('Rol borrado.', 'ok'); return loadTeam(); }).catch(function (x) { flash('No se ha podido borrar: ' + x.message, 'error'); });
+    }
+  });
   var AUDIT_AREA = { permisos: 'Permisos', acceso: 'Accesos', sueldos: 'Sueldos', nominas: 'Nóminas', personal: 'Personal', fichajes: 'Fichajes' };
   function permName(k) { for (var g = 0; g < PERMS.length; g++) for (var i = 0; i < PERMS[g].items.length; i++) if (PERMS[g].items[i][0] === k) return PERMS[g].items[i][1].split(':')[0].split(' (')[0]; return k; }
   function auditDetail(r) {
     var d = r.detail || {};
-    if (r.area === 'permisos' && r.action === 'cambio') {
+    if (r.area === 'permisos' && (r.action === 'cambio' || r.action === 'cambia rol')) {
       var add = (d['añadidos'] || []).map(permName), del = (d.quitados || []).map(permName), t = [];
-      if (d.role_antes !== d.role_ahora) t.push('nivel: ' + (d.role_antes === 'admin' ? 'Administrador' : 'Equipo') + ' → ' + (d.role_ahora === 'admin' ? 'Administrador' : 'Equipo'));
+      if (d.role_antes !== d.role_ahora && d.role_antes != null) t.push('nivel: ' + (d.role_antes === 'admin' ? 'Administrador' : 'Equipo') + ' → ' + (d.role_ahora === 'admin' ? 'Administrador' : 'Equipo'));
+      if (d.rol_antes !== d.rol_ahora && (d.rol_antes || d.rol_ahora)) t.push('rol: ' + (d.rol_antes || 'ninguno') + ' → ' + (d.rol_ahora || 'ninguno'));
       if (add.length) t.push('+ ' + add.join(', ')); if (del.length) t.push('− ' + del.join(', '));
       return t.join(' · ');
     }
@@ -1591,6 +1649,12 @@
   }
   // Se marcan y desmarcan los permisos sin guardar nada; al terminar, un solo botón "Guardar permisos".
   $('teamList').addEventListener('change', function (ev) {
+    var rs = ev.target.closest('select[data-rolesel]');
+    if (rs) {
+      var rr = rs.value ? roleOf(rs.value) : null, ns = rr ? Object.keys(SENS).filter(function (k) { return (rr.tabs || []).indexOf(k) !== -1; }) : [];
+      if (ns.length && !confirm('El rol «' + rr.name + '» da acceso a información sensible a ' + rs.dataset.email + ':\n\n• ' + ns.map(function (k) { return SENS[k]; }).join('\n• ') + '\n\nQuedará registrado. ¿Continuar?')) { return loadTeam(); }
+      return void api('admins?email=eq.' + encodeURIComponent(rs.dataset.email), { method: 'PATCH', body: { role_id: rs.value || null } }).then(function () { flash(rr ? rs.dataset.email + ' ahora tiene el rol «' + rr.name + '».' : 'Rol quitado a ' + rs.dataset.email + '.', 'ok'); return loadTeam(); }).catch(function (x) { flash('No se ha podido cambiar el rol: ' + x.message + ' (¿has ejecutado supabase/hr.sql?)', 'error'); loadTeam(); });
+    }
     var sel = ev.target.closest('select[data-tpl], select[data-copy]');
     if (sel) {
       var w = sel.closest('details').querySelector('.ad-perms'); if (!sel.value) return;
@@ -1609,8 +1673,9 @@
   $('teamRole').addEventListener('change', function () { $('teamNewTabs').closest('.ad-field').hidden = $('teamRole').value === 'admin'; });
   var teamRows = [];
   function loadTeam() {
-    return Promise.all([api('rpc/admin_team', { method: 'POST', body: {} }), api('admins?select=email,notify').catch(function () { return null; })]).then(function (res) {
-      var rows = res[0], nmap = {}; teamRows = rows || [];
+    return Promise.all([api('rpc/admin_team', { method: 'POST', body: {} }), api('admins?select=email,notify').catch(function () { return null; }), api('admins?select=email,role_id').catch(function () { return null; }), api('panel_roles?select=*&order=name').catch(function () { return null; })]).then(function (res) {
+      var rows = res[0], nmap = {}; teamRoles = res[3] || teamRoles; var rmap = {}; (res[2] || []).forEach(function (r) { rmap[String(r.email).toLowerCase()] = r.role_id; });
+      (rows || []).forEach(function (p) { p.role_id = rmap[p.email.toLowerCase()] || null; }); teamRows = rows || []; renderRoles(res[3] !== null);
       if (Array.isArray(res[1])) res[1].forEach(function (r) { nmap[String(r.email).toLowerCase()] = Array.isArray(r.notify) ? r.notify : []; });
       (rows || []).forEach(function (p) { if (nmap[p.email.toLowerCase()]) p.notify = nmap[p.email.toLowerCase()]; else if (Array.isArray(res[1])) p.notify = []; });
       var me = String(session.email).toLowerCase();
@@ -1618,7 +1683,7 @@
       $('teamList').innerHTML = (rows || []).map(function (p) {
         var mine = p.email.toLowerCase() === me;
         var full = ((p.first_name || '') + ' ' + (p.last_name || '')).trim();
-        return '<li class="ad-person" data-q="' + esc((full + ' ' + p.email).toLowerCase()) + '"><div><b>' + esc(full || p.email) + '</b>' + (full ? ' <span class="ad-meta" style="display:inline">' + esc(p.email) + '</span>' : '') + (mine ? ' <span class="ad-tag">Tú</span>' : '') + ' <span class="ad-tag' + (p.role === 'admin' ? ' is-green' : '') + '">' + (p.role === 'admin' ? 'Administrador' : 'Equipo') + '</span>' +
+        return '<li class="ad-person" data-q="' + esc((full + ' ' + p.email).toLowerCase()) + '"><div><b>' + esc(full || p.email) + '</b>' + (full ? ' <span class="ad-meta" style="display:inline">' + esc(p.email) + '</span>' : '') + (mine ? ' <span class="ad-tag">Tú</span>' : '') + ' <span class="ad-tag' + (p.role === 'admin' ? ' is-green' : '') + '">' + (p.role === 'admin' ? 'Administrador' : 'Equipo') + '</span>' + (p.role !== 'admin' && teamRoles.length ? ' <select class="ad-rolesel" data-rolesel data-email="' + esc(p.email) + '" aria-label="Rol de ' + esc(p.email) + '"><option value="">Sin rol</option>' + teamRoles.map(function (r) { return '<option value="' + r.id + '"' + (p.role_id === r.id ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('') + '</select>' : '') +
           (mine || !Array.isArray(p.notify) ? '' : '<details class="ad-permbox"><summary>Avisos por email (' + p.notify.length + ' de ' + NOTIFY.length + ')</summary><div class="ad-perms is-grid is-notify" data-email="' + esc(p.email) + '">' + notifyBoxes(p.notify) + '</div><div class="ad-bar" style="justify-content:flex-start;margin-top:0.4rem"><button class="ad-btn is-small" type="button" data-act="savenotify" data-email="' + esc(p.email) + '">Guardar avisos</button></div></details>') +
           '<div class="ad-meta">' + (p.has_account
             ? (p.last_sign_in ? 'Último acceso: ' + esc(fmtDate(p.last_sign_in, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) : 'Cuenta creada, aún no ha entrado')
@@ -1781,7 +1846,7 @@
 <script src="/admin/directo.js?v=1"></script>
 <script src="/admin/mesas.js?v=61"></script>
 <script src="/admin/mesas-stats.js?v=2"></script>
-<script src="/admin/stock.js?v=10"></script>
-<script src="/admin/hr.js?v=1"></script>
+<script src="/admin/stock.js?v=11"></script>
+<script src="/admin/hr.js?v=2"></script>
 </body>
 </html>

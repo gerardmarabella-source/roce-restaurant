@@ -83,3 +83,4 @@
   .ad-top, .ad-tabs, .ad-subtabs, .sk-nav, .hr-bar, .hr-note, #appMsg { display: none !important; }
   #tabHr .st-card { box-shadow: none; }
 }
+.hr-br { opacity: 0.4; margin-right: 0.35rem; }

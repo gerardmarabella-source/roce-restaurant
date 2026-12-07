@@ -262,7 +262,7 @@ button.sk-cd { cursor: pointer; } button.sk-cd:hover { background: var(--pro-fil
 .sk-sheet .st-kpi span { display: block; font-size: 0.75rem; opacity: 0.65; } .sk-sheet .st-kpi b { display: block; font-size: 1.25rem; line-height: 1.2; } .sk-sheet .st-kpi small { display: block; font-size: 0.74rem; opacity: 0.65; }
 .sk-sheet .st-card { margin: 0.8rem 0; padding: 0.9rem 1rem; border: 1px solid var(--pro-line); border-radius: var(--pro-r); }
 .sk-sheet .st-card h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
-.pd-days { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 0.25rem; align-items: end; margin: 0.6rem 0; }
+.pd-days { display: grid; gap: 0.25rem; align-items: end; margin: 0.6rem 0; }
 .pd-d { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.15rem; min-height: 6.4rem; font-size: 0.7rem; font-variant-numeric: tabular-nums; }
 .pd-d i { display: block; width: 100%; max-width: 1.6rem; border-radius: 4px 4px 0 0; background: #1f8f4e; }
 .pd-d i.is-low { background: #d98a0b; } .pd-d i.is-neg { background: #d23b2f; }
@@ -271,4 +271,9 @@ button.sk-cd { cursor: pointer; } button.sk-cd:hover { background: var(--pro-fil
 .pd-wk div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.15rem; min-height: 4.6rem; } .pd-wk i { display: block; width: 70%; max-width: 2rem; background: var(--fg); border-radius: 4px 4px 0 0; opacity: 0.8; } .pd-wk small { opacity: 0.6; }
 .pd-hist { display: flex; align-items: flex-end; gap: 2px; height: 3rem; margin: 0.5rem 0 0.2rem; } .pd-hist i { flex: 1; background: var(--fg); opacity: 0.75; border-radius: 2px 2px 0 0; } .pd-hist i.is-we { opacity: 0.4; }
 .pd-tot { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; font-size: 0.85rem; }
-@media (max-width: 560px) { .pd-days { grid-template-columns: repeat(7, minmax(0, 1fr)); } .pd-days .pd-d:nth-child(n+8) { display: none; } }
+
+.pd-per { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.4rem 0 0.2rem; }
+.pd-chip { padding: 0.4rem 0.9rem; border: 1px solid var(--pro-line); border-radius: 999px; background: transparent; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.pd-chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; }
+.pd-cu { display: inline-flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.85rem; } .pd-cu label { display: inline-flex; align-items: center; gap: 0.3rem; } .pd-cu input { padding: 0.3rem 0.4rem; border: 1px solid var(--pro-line); border-radius: 8px; background: transparent; font: inherit; }
+.pd-tot { margin: 0.4rem 0; }

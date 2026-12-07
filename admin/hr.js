@@ -10,12 +10,12 @@
   var can = function (k) { return A.can ? A.can(k) : true; };
   var DN = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'], MN = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   var MFULL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-  var AREAS = { sala: 'Sala', cocina: 'Cocina', barra: 'Barra', gestion: 'Gestión', otro: 'Otro' };
+  var AREAS = { sala: 'Sala', cocina: 'Cocina', barra: 'Barra', marketing: 'Marketing', direccion: 'Dirección', gestion: 'Gestión', otro: 'Otro' };
   var KINDS = { indefinido: 'Indefinido', temporal: 'Temporal', fijo_discontinuo: 'Fijo discontinuo', practicas: 'Prácticas', formacion: 'Formación', obra: 'Obra o servicio', otro: 'Otro' };
   var AUS = { vacaciones: 'Vacaciones', baja: 'Baja médica', permiso: 'Permiso retribuido', asuntos: 'Asuntos propios', otro: 'Otra' };
   var AUC = { vacaciones: '#3b82c4', baja: '#d23b2f', permiso: '#8a63c8', asuntos: '#d98a0b', otro: '#888' };
   var VIEWS = [['hoy', 'Hoy'], ['eq', 'Personas'], ['tur', 'Turnos'], ['aus', 'Vacaciones y ausencias'], ['fic', 'Fichajes'], ['cos', 'Coste de personal']];
-  var H = { view: 'hoy', loaded: false, emp: [], priv: {}, con: [], terms: [], pay: [], ms: [], hol: [], shifts: [], abs: [], punches: [], pins: {}, wh: {}, set: {}, sec: {}, week: null, month: null, pr: null, fq: '', showOff: false, fEmp: '', logged: {}, q: '' };
+  var H = { view: 'hoy', loaded: false, emp: [], priv: {}, con: [], terms: [], pay: [], ms: [], hol: [], shifts: [], abs: [], punches: [], pins: {}, wh: {}, set: {}, sec: {}, week: null, month: null, pr: null, fq: '', showOff: false, fArea: '', fEmp: '', logged: {}, q: '' };
 
   // ─── Utilidades ─────────────────────────────────────────────────────
   function today() { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()); }
@@ -98,6 +98,16 @@
   function reload(msg) { return load().then(function () { render(); if (msg) flash(msg, 'ok'); }); }
 
   // ─── Cálculos ───────────────────────────────────────────────────────
+  function mineEmp() { var m = me(); return m ? H.emp.filter(function (e) { return e.panel_email && String(e.panel_email).toLowerCase() === m; })[0] || null : null; }
+  // Organigrama: cada persona debajo de su responsable (solo entre las que se ven).
+  function treeOrder(list) {
+    var ids = {}, kids = {}, out = [];
+    list.forEach(function (e) { ids[e.id] = 1; });
+    list.forEach(function (e) { var k = e.manager_id && ids[e.manager_id] ? e.manager_id : ''; (kids[k] = kids[k] || []).push(e); });
+    function walk(k, d, seen) { (kids[k] || []).sort(function (a, b) { return ename(a) < ename(b) ? -1 : 1; }).forEach(function (e) { if (seen[e.id]) return; seen[e.id] = 1; out.push({ e: e, d: d }); walk(e.id, d + 1, seen); }); }
+    walk('', 0, {}); list.forEach(function (e) { if (!out.some(function (o) { return o.e.id === e.id; })) out.push({ e: e, d: 0 }); });
+    return out;
+  }
   function activeEmps(date) { date = date || today(); return H.emp.filter(function (e) { return e.active && (!e.ended_on || e.ended_on >= date); }); }
   function contractAt(id, d) { var c = H.con.filter(function (x) { return x.employee_id === id && x.starts_on <= d && (!x.ends_on || x.ends_on >= d); }); return c.length ? c[c.length - 1] : (H.con.filter(function (x) { return x.employee_id === id; }).pop() || null); }
   function termsAt(id, d) { var t = H.terms.filter(function (x) { return x.employee_id === id && x.from_date <= d; }); return t.length ? t[t.length - 1] : null; }
@@ -216,7 +226,7 @@
     if (can('hr_pay')) {
       var m = monthOf(t), pm = monthAdd(m, -1), mc = monthCost(pm), sl = monthSales(pm);
       costBlock = '<div class="sk-kpis st-kpis">' + kpi('Coste de personal · ' + MFULL[+pm.slice(5, 7) - 1], mc.none ? '—' : eur0(mc.c), mc.est ? 'estimado con los sueldos' : 'según nóminas', '', 'cos') +
-        kpi('Personal sobre ventas', sl && !mc.none ? pct(mc.c / sl) : '—', sl ? 'objetivo ' + targetPct() + ' %' : 'faltan las ventas del mes', sl && !mc.none ? (mc.c / sl * 100 > targetPct() ? 'sk-k-red' : 'sk-k-grn') : '', 'cos') + '</div>';
+        (can('hr_all') ? kpi('Personal sobre ventas', sl && !mc.none ? pct(mc.c / sl) : '—', sl ? 'objetivo ' + targetPct() + ' %' : 'faltan las ventas del mes', sl && !mc.none ? (mc.c / sl * 100 > targetPct() ? 'sk-k-red' : 'sk-k-grn') : '', 'cos') : '') + '</div>';
     }
     b.innerHTML = '<div class="sk-kpis st-kpis">' + kpi('Dentro ahora', nowIn.length, nowIn.length ? esc(nowIn.slice(0, 3).map(function (x) { return (byId(H.emp, x.id) || {}).first_name; }).join(', ')) : 'nadie ha fichado', nowIn.length ? 'sk-k-grn' : '', 'fic') +
       kpi('Turnos de hoy', shifts.length, hrs(mins2) + ' previstas', '', 'tur') + kpi('Ausentes hoy', abs.length, abs.length ? esc(abs.slice(0, 3).map(function (e) { return e.first_name; }).join(', ')) : 'todos disponibles', abs.length ? 'sk-k-amb' : '', 'aus') +
@@ -235,16 +245,22 @@
 
   // ─── Personas ───────────────────────────────────────────────────────
   function vEq(b) {
-    var q = norm(H.q), L = H.emp.filter(function (e) { return (H.showOff || (e.active && (!e.ended_on || e.ended_on >= today()))) && (!q || norm(ename(e) + ' ' + e.job_title).indexOf(q) !== -1); });
-    var cost = can('hr_pay'), con = can('hr_contracts'), t = today();
-    b.innerHTML = '<div class="ad-bar hr-bar"><input type="search" id="hrQ" placeholder="Buscar persona…" value="' + esc(H.q) + '" aria-label="Buscar persona"><label class="hr-chk"><input type="checkbox" id="hrOff"' + (H.showOff ? ' checked' : '') + '> Ver bajas</label><span class="sk-sp"></span>' + addBtn('emp-add', '+ Añadir persona') + '</div>' +
-      (L.length ? '<div class="ad-table-wrap"><table class="ad-table hr-tbl"><thead><tr><th>Persona</th><th>Puesto</th><th>Horas/sem</th><th>Vacaciones ' + t.slice(0, 4) + '</th><th>PIN</th>' + (cost ? '<th>Coste/hora</th>' : '') + '</tr></thead><tbody>' + L.map(function (e) {
-        var w = weeklyH(e.id), used = absDaysIn(e.id, 'vacaciones', t.slice(0, 4)), pin = H.pins[e.id], ch = cost ? costHour(e.id) : null, off = !e.active || (e.ended_on && e.ended_on < t);
-        return '<tr data-hr="emp-open" data-id="' + e.id + '" class="hr-row' + (off ? ' is-off' : '') + '"><td>' + dot(e) + '<b>' + esc(ename(e)) + '</b>' + (off ? ' ' + tag('Baja', 'gry') : '') + '</td><td>' + esc(e.job_title || '—') + '<br><small>' + esc(AREAS[e.area] || '') + '</small></td><td>' + (w ? dec(w, 1) : '<span class="ad-meta">—</span>') + '</td><td>' + used + ' / ' + vacDays(e.id) + ' días</td><td>' +
+    var q = norm(H.q), t = today(), flat = !!(q || H.fArea), all = can('hr_all'), mine = mineEmp();
+    var L = H.emp.filter(function (e) { return (H.showOff || (e.active && (!e.ended_on || e.ended_on >= t))) && (!H.fArea || e.area === H.fArea) && (!q || norm(ename(e) + ' ' + e.job_title).indexOf(q) !== -1); });
+    var rows = flat ? L.map(function (e) { return { e: e, d: 0 }; }) : treeOrder(L), cost = can('hr_pay'), con = can('hr_contracts');
+    b.innerHTML = '<div class="ad-bar hr-bar"><input type="search" id="hrQ" placeholder="Buscar persona…" value="' + esc(H.q) + '" aria-label="Buscar persona"><select id="hrArea" aria-label="Equipo"><option value="">Todos los equipos</option>' + Object.keys(AREAS).map(function (k) { return '<option value="' + k + '"' + (H.fArea === k ? ' selected' : '') + '>' + AREAS[k] + '</option>'; }).join('') + '</select><label class="hr-chk"><input type="checkbox" id="hrOff"' + (H.showOff ? ' checked' : '') + '> Ver bajas</label><span class="sk-sp"></span>' + addBtn('emp-add', '+ Añadir persona') + '</div>' +
+      (all ? '' : '<p class="sk-note">Estás viendo a tu equipo' + (mine ? ' (tú y quienes te reportan)' : '') + '. ' + (mine ? '' : 'Tu cuenta aún no está vinculada a una ficha de Personal: pide a Dirección que la vincule. ') + 'El resto de la plantilla no es visible para ti.</p>') +
+      (rows.length ? '<div class="ad-table-wrap"><table class="ad-table hr-tbl"><thead><tr><th>Persona</th><th>Equipo</th><th>Horas/sem</th><th>Vacaciones ' + t.slice(0, 4) + '</th><th>PIN</th>' + (cost ? '<th>Coste/hora</th>' : '') + '</tr></thead><tbody>' + rows.map(function (r) {
+        var e = r.e, w = weeklyH(e.id), used = absDaysIn(e.id, 'vacaciones', t.slice(0, 4)), pin = H.pins[e.id], ch = cost ? costHour(e.id) : null, off = !e.active || (e.ended_on && e.ended_on < t), mg = e.manager_id ? byId(H.emp, e.manager_id) : null;
+        return '<tr data-hr="emp-open" data-id="' + e.id + '" class="hr-row' + (off ? ' is-off' : '') + '"><td style="padding-left:' + (0.6 + r.d * 1.4) + 'rem">' + (r.d ? '<span class="hr-br">└</span>' : '') + dot(e) + '<b>' + esc(ename(e)) + '</b>' + (off ? ' ' + tag('Baja', 'gry') : '') + (e.panel_email ? ' <span class="hr-tag gry" title="Tiene cuenta en el panel">cuenta</span>' : '') + '<br><small>' + esc(e.job_title || '') + '</small></td><td>' + esc(AREAS[e.area] || '') + (mg ? '<br><small>reporta a ' + esc(ename(mg)) + '</small>' : '') + '</td><td>' + (w ? dec(w, 1) : '<span class="ad-meta">—</span>') + '</td><td>' + used + ' / ' + vacDays(e.id) + ' días</td><td>' +
           (pin ? (pin.locked ? tag('Bloqueado', 'red') + (can('hr_edit') ? ' <button class="ad-link" data-hr="unlock" data-id="' + e.id + '" type="button">Desbloquear</button>' : '') : tag('Sí', 'ok')) : tag('Sin PIN', 'amb')) + '</td>' +
           (cost ? '<td>' + (ch ? dec(ch.perHour / 100, 2) + ' €/h' + (ch.est ? '<br><small>festivos estimados</small>' : '') : '<span class="ad-meta">sin sueldo</span>') + '</td>' : '') + '</tr>';
       }).join('') + '</tbody></table></div>' : none('No hay nadie con ese filtro.')) +
       (con ? '' : '<p class="ad-meta hr-note">Los datos personales, los contratos y los sueldos solo los ve quien tiene ese permiso en Equipo.</p>');
+  }
+  function mgrField(e, isNew) {
+    var all = can('hr_all'), cur = e.manager_id || (isNew && !all && mineEmp() ? mineEmp().id : '');
+    return '<label class="ad-field"><span>Reporta a</span><select id="fMgr">' + (all ? '<option value="">Nadie (Dirección)</option>' : '') + H.emp.filter(function (x) { return x.id !== e.id && (x.active || x.id === cur); }).map(function (x) { return '<option value="' + x.id + '"' + (x.id === cur ? ' selected' : '') + '>' + esc(ename(x)) + (x.job_title ? ' · ' + esc(x.job_title) : '') + '</option>'; }).join('') + '</select></label>';
   }
   function empForm(e) {
     var p = e && H.priv[e.id] || {}, c = e && contractAt(e.id, today()) || {}, t = e && termsAt(e.id, today()) || {}, isNew = !e; e = e || { active: true, area: 'sala', color: '#' + ('00000' + Math.floor(Math.random() * 0xcccccc).toString(16)).slice(-6), started_on: today() };
@@ -252,7 +268,7 @@
     function sel(id, label, opts, val) { return '<label class="ad-field"><span>' + label + '</span><select id="' + id + '">' + Object.keys(opts).map(function (k) { return '<option value="' + k + '"' + (k === val ? ' selected' : '') + '>' + esc(opts[k]) + '</option>'; }).join('') + '</select></label>'; }
     var h = '<h2 class="ad-sub">' + (isNew ? 'Nueva persona' : esc(ename(e))) + '</h2><div class="ad-grid">' +
       f('fFirst', 'Nombre', e.first_name, 'text', 'maxlength="60" required') + f('fLast', 'Apellidos', e.last_name, 'text', 'maxlength="80"') + f('fJob', 'Puesto', e.job_title, 'text', 'placeholder="p. ej. Camarero/a"') + sel('fArea', 'Área', AREAS, e.area) +
-      f('fStart', 'Alta', e.started_on, 'date') + f('fEnd', 'Baja (si se va)', e.ended_on, 'date') + f('fColor', 'Color en el cuadrante', e.color, 'color') +
+      mgrField(e, isNew) + (can('hr_all') ? '<label class="ad-field"><span>Cuenta del panel (email)</span><input id="fPanel" type="email" value="' + esc(e.panel_email || '') + '" placeholder="si tiene acceso al panel" autocomplete="off"></label>' : '') + f('fStart', 'Alta', e.started_on, 'date') + f('fEnd', 'Baja (si se va)', e.ended_on, 'date') + f('fColor', 'Color en el cuadrante', e.color, 'color') +
       '<label class="ad-field"><span>Activo</span><select id="fActive"><option value="1"' + (e.active ? ' selected' : '') + '>Sí</option><option value="0"' + (e.active ? '' : ' selected') + '>No (baja)</option></select></label></div>';
     if (can('hr_contracts')) {
       h += '<h3 class="hr-h3">Datos personales <span class="hr-tag red">Sensible</span></h3><div class="ad-grid">' + f('pNif', 'NIF / NIE', p.nif) + f('pSs', 'Nº Seguridad Social', p.ss_number) + f('pBirth', 'Nacimiento', p.birth_date, 'date') + f('pPhone', 'Teléfono', p.phone, 'tel') + f('pMail', 'Email', p.email, 'email') + f('pIban', 'IBAN', p.iban, 'text', 'autocomplete="off" spellcheck="false"') +
@@ -275,7 +291,8 @@
       m.querySelector('[data-pin]') && m.querySelector('[data-pin]').addEventListener('click', function () { setPin(e); });
       m.querySelector('[data-save]').addEventListener('click', function () {
         if (!v('fFirst').trim()) { flash('Falta el nombre.', 'error'); return; }
-        var body = { first_name: v('fFirst').trim(), last_name: v('fLast').trim(), job_title: v('fJob').trim(), area: v('fArea'), started_on: v('fStart') || null, ended_on: v('fEnd') || null, color: v('fColor'), active: v('fActive') === '1' };
+        var body = { first_name: v('fFirst').trim(), last_name: v('fLast').trim(), job_title: v('fJob').trim(), area: v('fArea'), started_on: v('fStart') || null, ended_on: v('fEnd') || null, color: v('fColor'), active: v('fActive') === '1', manager_id: v('fMgr') || null };
+        if (v('fPanel') != null) body.panel_email = v('fPanel').trim().toLowerCase() || null;
         var btn = m.querySelector('[data-save]'); btn.disabled = true;
         var p0 = can('hr_edit') ? (e ? api('hr_employees?id=eq.' + e.id, { method: 'PATCH', body: body, prefer: 'return=minimal' }).then(function () { return e.id; }) : api('hr_employees', { method: 'POST', body: body, prefer: 'return=representation' }).then(function (r) { return r[0].id; })) : Promise.resolve(e.id);
         p0.then(function (eid) {
@@ -462,24 +479,24 @@
   // ─── Coste de personal ──────────────────────────────────────────────
   function vCos(b) {
     logAccess('sueldos');
-    var m = H.cmonth || (H.cmonth = (function () { var p = H.pay[0]; return p ? monthOf(p.period_start) : monthAdd(monthOf(today()), -1); })()), mc = monthCost(m), sl = monthSales(m), E = activeEmps(m + '-15');
+    var m = H.cmonth || (H.cmonth = (function () { var p = H.pay[0]; return p ? monthOf(p.period_start) : monthAdd(monthOf(today()), -1); })()), mc = monthCost(m), all = can('hr_all'), sl = all ? monthSales(m) : null, E = activeEmps(m + '-15');
     var hoursOf = function (id) { var W = worked()[id] || {}, n = 0, any = false; Object.keys(W).forEach(function (d) { if (monthOf(d) === m) { n += W[d].min; any = true; } }); return any ? n : null; };
     var trend = []; for (var i = 5; i >= 0; i--) { var mm = monthAdd(m, -i), c = monthCost(mm), s = monthSales(mm); trend.push({ m: mm, c: c, s: s }); }
     var mx = Math.max.apply(null, trend.map(function (x) { return x.c.c; }).concat([1]));
-    b.innerHTML = '<div class="ad-bar hr-bar"><button class="ad-btn is-small is-ghost" data-hr="cm" data-n="-1" type="button">←</button><b class="hr-wk">' + esc(monthLabel(m)) + '</b><button class="ad-btn is-small is-ghost" data-hr="cm" data-n="1" type="button">→</button><span class="sk-sp"></span><button class="ad-btn is-small" data-hr="imp" type="button">Importar nóminas (Excel)</button></div>' +
-      '<div class="sk-kpis st-kpis">' + kpi('Coste de personal', mc.none ? '—' : eur0(mc.c), mc.est ? 'estimado con los sueldos' : 'según nóminas importadas', mc.est ? 'sk-k-amb' : '') + kpi('Ventas netas del mes', sl ? eur0(sl) : '—', '<button class="ad-link" data-hr="ms-edit" type="button">' + (sl ? 'Cambiar' : 'Introducir') + '</button>') +
+    b.innerHTML = '<div class="ad-bar hr-bar"><button class="ad-btn is-small is-ghost" data-hr="cm" data-n="-1" type="button">←</button><b class="hr-wk">' + esc(monthLabel(m)) + '</b><button class="ad-btn is-small is-ghost" data-hr="cm" data-n="1" type="button">→</button><span class="sk-sp"></span>' + (all ? '<button class="ad-btn is-small" data-hr="imp" type="button">Importar nóminas (Excel)</button>' : '') + '</div>' +
+      '<div class="sk-kpis st-kpis">' + kpi(all ? 'Coste de personal' : 'Coste de tu equipo', mc.none ? '—' : eur0(mc.c), mc.est ? 'estimado con los sueldos' : 'según nóminas importadas', mc.est ? 'sk-k-amb' : '') + (!all ? '' : kpi('Ventas netas del mes', sl ? eur0(sl) : '—', '<button class="ad-link" data-hr="ms-edit" type="button">' + (sl ? 'Cambiar' : 'Introducir') + '</button>') +
       kpi('Personal sobre ventas', sl && !mc.none ? pct(mc.c / sl) : '—', 'objetivo ' + targetPct() + ' % · <button class="ad-link" data-hr="tg-edit" type="button">cambiar</button>', sl && !mc.none ? (mc.c / sl * 100 > targetPct() ? 'sk-k-red' : 'sk-k-grn') : '') +
-      kpi('Margen que consume', sl && !mc.none ? eur0(sl - mc.c) : '—', 'ventas menos personal') + '</div>' +
-      (sl && !mc.none ? '<p class="sk-note">' + (mc.c / sl * 100 > targetPct() ? 'El personal se lleva el ' + pct(mc.c / sl) + ' de las ventas, ' + dec(mc.c / sl * 100 - targetPct(), 1) + ' puntos por encima del objetivo: son ' + eur0(Math.round(mc.c - sl * targetPct() / 100)) + ' de más este mes.' : 'El personal está dentro del objetivo (' + pct(mc.c / sl) + ' de las ventas).') + (mc.est ? ' Es una estimación: importa la nómina del mes para el dato real.' : '') + '</p>' : '<p class="sk-note">Introduce las ventas netas (sin IVA) del mes para ver qué parte se lleva el personal.' + (mc.est ? ' Importa también la nómina del mes para tener el coste real.' : '') + '</p>') +
+      kpi('Margen que consume', sl && !mc.none ? eur0(sl - mc.c) : '—', 'ventas menos personal')) + '</div>' +
+      (!all ? '<p class="sk-note">Aquí ves el coste de tu equipo. El % sobre ventas de todo el negocio lo ve quien tiene acceso a toda la plantilla.</p>' : sl && !mc.none ? '<p class="sk-note">' + (mc.c / sl * 100 > targetPct() ? 'El personal se lleva el ' + pct(mc.c / sl) + ' de las ventas, ' + dec(mc.c / sl * 100 - targetPct(), 1) + ' puntos por encima del objetivo: son ' + eur0(Math.round(mc.c - sl * targetPct() / 100)) + ' de más este mes.' : 'El personal está dentro del objetivo (' + pct(mc.c / sl) + ' de las ventas).') + (mc.est ? ' Es una estimación: importa la nómina del mes para el dato real.' : '') + '</p>' : '<p class="sk-note">Introduce las ventas netas (sin IVA) del mes para ver qué parte se lleva el personal.' + (mc.est ? ' Importa también la nómina del mes para tener el coste real.' : '') + '</p>') +
       '<div class="st-card"><h3>Por persona</h3>' + ((mc.rows.length || E.length) ? '<div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Persona</th><th>Bruto</th><th>Líquido</th><th>Coste empresa</th><th>Horas fichadas</th><th>Coste/hora real</th><th>Coste/hora (sueldo)</th></tr></thead><tbody>' + (mc.rows.length ? mc.rows.map(function (p) {
         var e = byId(H.emp, p.employee_id), h = e ? hoursOf(e.id) : null, ch = e ? costHour(e.id, m + '-15') : null;
         return '<tr><td>' + (e ? dot(e) + esc(ename(e)) : esc(p.worker_name) + ' ' + tag('Sin ficha', 'amb')) + '</td><td>' + eur(p.gross_cents) + '</td><td>' + eur(p.net_cents) + '</td><td><b>' + eur(p.employer_cost_cents) + '</b></td><td>' + (h ? hrs(h) : '—') + '</td><td>' + (h ? dec(p.employer_cost_cents / 100 / (h / 60), 2) + ' €/h' : '—') + '</td><td>' + (ch ? dec(ch.perHour / 100, 2) + ' €/h' : '—') + '</td></tr>';
       }).join('') + '<tr class="hr-tot"><td>Total</td><td>' + eur(sumP(mc.rows, 'gross_cents')) + '</td><td>' + eur(sumP(mc.rows, 'net_cents')) + '</td><td><b>' + eur(mc.c) + '</b></td><td></td><td></td><td></td></tr>' :
         E.map(function (e) { var ch = costHour(e.id, m + '-15'), t = termsAt(e.id, m + '-15'); return '<tr><td>' + dot(e) + esc(ename(e)) + '</td><td>' + (t ? eur(Math.round(t.gross_year_cents / 12)) : '—') + '</td><td>—</td><td>' + (t ? eur(Math.round(employerYear(t) / 12)) : '—') + '</td><td>' + (hoursOf(e.id) ? hrs(hoursOf(e.id)) : '—') + '</td><td>—</td><td>' + (ch ? dec(ch.perHour / 100, 2) + ' €/h' : '—') + '</td></tr>'; }).join('')) + '</tbody></table></div>' : '<p class="ad-meta">Aún no hay sueldos ni nóminas.</p>') + '</div>' +
-      '<div class="st-card"><h3>Últimos 6 meses</h3><div class="hr-trend">' + trend.map(function (x) {
+      (!all ? '' : '<div class="st-card"><h3>Últimos 6 meses</h3><div class="hr-trend">' + trend.map(function (x) {
         var p = x.s && !x.c.none ? x.c.c / x.s * 100 : null;
         return '<div class="hr-tr' + (x.m === m ? ' is-on' : '') + '"><span class="hr-bar-c" style="height:' + Math.round(x.c.c / mx * 90) + 'px" title="' + eur0(x.c.c) + '"></span><b>' + (p == null ? '—' : dec(p, 1) + ' %') + '</b><small>' + MN[+x.m.slice(5, 7) - 1] + (x.c.est && !x.c.none ? ' (est.)' : '') + '</small></div>';
-      }).join('') + '</div></div>' +
+      }).join('') + '</div></div>') +
       '<p class="ad-meta hr-note">Coste por hora real = coste de empresa de la nómina ÷ horas fichadas del mes. Coste por hora (sueldo) = coste anual con Seguridad Social ÷ horas reales al año (descontadas vacaciones y festivos).</p>';
   }
   function editMonthSales() {
@@ -591,5 +608,5 @@
     }
   });
   root.addEventListener('input', function (e) { if (e.target.id === 'hrQ') { H.q = e.target.value; var p = e.target.selectionStart; vEq(document.getElementById('hrBody')); var q = document.getElementById('hrQ'); q.focus(); q.setSelectionRange(p, p); } });
-  root.addEventListener('change', function (e) { if (e.target.id === 'hrOff') { H.showOff = e.target.checked; render(); } });
+  root.addEventListener('change', function (e) { if (e.target.id === 'hrArea') { H.fArea = e.target.value; render(); } if (e.target.id === 'hrOff') { H.showOff = e.target.checked; render(); } });
 })();

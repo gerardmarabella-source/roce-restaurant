@@ -2,8 +2,9 @@
 -- Se puede ejecutar más de una vez. Ejecútalo DESPUÉS de schema.sql (usa has_tab y can_manage_team).
 --
 -- DATOS MUY SENSIBLES. Cada parte tiene su propio permiso (se dan en Equipo; los administradores lo tienen todo):
---   hr            ver la lista de personas, turnos, ausencias y fichajes
---   hr_edit       crear/editar turnos, ausencias, altas y bajas, y corregir fichajes
+--   hr            ver personas, turnos, ausencias y fichajes DE SU EQUIPO (él mismo y quienes tiene debajo en el organigrama)
+--   hr_all        ver a TODA la plantilla (sin este permiso, solo el equipo propio)
+--   hr_edit       crear/editar turnos, ausencias, altas y bajas, y corregir fichajes (dentro de lo que ve)
 --   hr_contracts  datos personales (NIF, dirección, IBAN, teléfono…) y contratos
 --   hr_pay        sueldos, coste por hora, nóminas importadas y % de personal sobre ventas
 -- Nadie sin sesión lee nada: todas las tablas tienen RLS y no hay ninguna política para «anon».
@@ -32,6 +33,36 @@ language sql security definer set search_path = public as $$
 $$;
 revoke all on function public.panel_log(text, text, text, jsonb) from public, anon, authenticated;
 
+-- ─── Roles del panel: paquetes de permisos con nombre (p. ej. «Manager de Cocina») que se asignan a cada persona en Equipo ───
+-- Los permisos de una persona = sus permisos propios + los de su rol. Si cambias un rol, cambia para todos los que lo tienen.
+create table if not exists public.panel_roles (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null unique check (btrim(name) <> ''),
+  description text not null default '',
+  tabs        text[] not null default '{}',
+  created_at  timestamptz not null default now()
+);
+alter table public.admins add column if not exists role_id uuid references public.panel_roles(id) on delete set null;
+
+create or replace function public.has_tab(t text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.admins a left join public.panel_roles r on r.id = a.role_id
+    where lower(a.email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      and (a.role = 'admin'
+        or coalesce(a.tabs, array['events', 'events_edit', 'events_delete', 'bookings', 'bookings_manage', 'checkin', 'lists']) @> array[t]
+        or coalesce(r.tabs, '{}'::text[]) @> array[t])
+  );
+$$;
+
+alter table public.panel_roles enable row level security;
+drop policy if exists panel_roles_read on public.panel_roles;
+create policy panel_roles_read on public.panel_roles for select to authenticated using (public.is_admin());
+drop policy if exists panel_roles_write on public.panel_roles;
+create policy panel_roles_write on public.panel_roles for all to authenticated using (public.can_manage_team()) with check (public.can_manage_team());
+grant select, insert, update, delete on public.panel_roles to authenticated;
+revoke all on public.panel_roles from anon;
+
 -- Avisa de cada cambio de nivel o de permisos en Equipo.
 create or replace function public.admins_audit() returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -39,9 +70,10 @@ begin
     perform public.panel_log('permisos', 'alta', new.email, jsonb_build_object('role', new.role, 'tabs', new.tabs));
   elsif tg_op = 'DELETE' then
     perform public.panel_log('permisos', 'baja', old.email, jsonb_build_object('role', old.role, 'tabs', old.tabs));
-  elsif new.role is distinct from old.role or new.tabs is distinct from old.tabs then
+  elsif new.role is distinct from old.role or new.tabs is distinct from old.tabs or new.role_id is distinct from old.role_id then
     perform public.panel_log('permisos', 'cambio', new.email, jsonb_build_object(
       'role_antes', old.role, 'role_ahora', new.role,
+      'rol_antes', (select name from public.panel_roles where id = old.role_id), 'rol_ahora', (select name from public.panel_roles where id = new.role_id),
       'tabs_antes', old.tabs, 'tabs_ahora', new.tabs,
       'añadidos', (select coalesce(jsonb_agg(x), '[]'::jsonb) from unnest(coalesce(new.tabs, '{}'::text[])) x where not (x = any(coalesce(old.tabs, '{}'::text[])))),
       'quitados', (select coalesce(jsonb_agg(x), '[]'::jsonb) from unnest(coalesce(old.tabs, '{}'::text[])) x where not (x = any(coalesce(new.tabs, '{}'::text[]))))));
@@ -49,7 +81,21 @@ begin
   return coalesce(new, old);
 end $$;
 drop trigger if exists admins_audit on public.admins;
-create trigger admins_audit after insert or update of role, tabs or delete on public.admins for each row execute function public.admins_audit();
+create trigger admins_audit after insert or update of role, tabs, role_id or delete on public.admins for each row execute function public.admins_audit();
+
+create or replace function public.panel_roles_audit() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'DELETE' then perform public.panel_log('permisos', 'borra rol', old.name, jsonb_build_object('tabs', old.tabs));
+  elsif tg_op = 'INSERT' then perform public.panel_log('permisos', 'crea rol', new.name, jsonb_build_object('tabs', new.tabs));
+  elsif new.tabs is distinct from old.tabs or new.name is distinct from old.name then
+    perform public.panel_log('permisos', 'cambia rol', new.name, jsonb_build_object('tabs_antes', old.tabs, 'tabs_ahora', new.tabs,
+      'añadidos', (select coalesce(jsonb_agg(x), '[]'::jsonb) from unnest(new.tabs) x where not (x = any(old.tabs))),
+      'quitados', (select coalesce(jsonb_agg(x), '[]'::jsonb) from unnest(old.tabs) x where not (x = any(new.tabs)))));
+  end if;
+  return coalesce(new, old);
+end $$;
+drop trigger if exists panel_roles_audit on public.panel_roles;
+create trigger panel_roles_audit after insert or update or delete on public.panel_roles for each row execute function public.panel_roles_audit();
 
 -- Lo abre un administrador desde la pestaña de sueldos/personales: queda constancia de quién miró datos sensibles.
 create or replace function public.hr_log_access(p_what text) returns void language plpgsql security definer set search_path = public as $$
@@ -68,14 +114,61 @@ create table if not exists public.hr_employees (
   first_name  text not null,
   last_name   text not null default '',
   job_title   text not null default '',                      -- puesto: camarero/a, cocinero/a…
-  area        text not null default 'sala' check (area in ('sala', 'cocina', 'barra', 'gestion', 'otro')),
+  area        text not null default 'sala',
+  manager_id  uuid references public.hr_employees(id) on delete set null,   -- a quién reporta (organigrama)
   started_on  date,
   ended_on    date,
   active      boolean not null default true,
   color       text not null default '#888888',
-  panel_email text,                                           -- si tiene cuenta en el panel (opcional)
+  panel_email text,                                           -- su cuenta del panel: de ahí sale a quién puede ver (él y quienes tiene debajo)
   created_at  timestamptz not null default now()
 );
+
+alter table public.hr_employees add column if not exists manager_id uuid references public.hr_employees(id) on delete set null;
+alter table public.hr_employees drop constraint if exists hr_employees_area_check;
+alter table public.hr_employees add constraint hr_employees_area_check check (area in ('sala', 'cocina', 'barra', 'marketing', 'direccion', 'gestion', 'otro'));
+create unique index if not exists hr_employees_panel_email_uk on public.hr_employees (lower(panel_email)) where panel_email is not null and panel_email <> '';
+create index if not exists hr_employees_manager_idx on public.hr_employees (manager_id);
+
+-- Equipo visible para quien está conectado: su propia ficha y todas las que cuelgan de ella en el organigrama (a cualquier nivel).
+-- Nadie ve a sus iguales ni a quien está por encima. hr_all lo salta (ve a toda la plantilla).
+create or replace function public.hr_scope_ids() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  with recursive t(id) as (
+    select e.id from public.hr_employees e where e.panel_email is not null and lower(e.panel_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+    union
+    select c.id from public.hr_employees c join t on c.manager_id = t.id
+  ) select id from t;
+$$;
+revoke all on function public.hr_scope_ids() from public, anon;
+grant execute on function public.hr_scope_ids() to authenticated;
+
+-- ¿Puede esta persona ver/tocar a este empleado?
+create or replace function public.hr_can_see(p_emp uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.has_tab('hr_all') or p_emp in (select public.hr_scope_ids());
+$$;
+revoke all on function public.hr_can_see(uuid) from public, anon;
+grant execute on function public.hr_can_see(uuid) to authenticated;
+
+-- Quién reporta a quién y qué cuenta del panel tiene cada persona solo lo cambia quien ve a toda la plantilla (si no, un manager podría darse más alcance).
+create or replace function public.hr_employees_guard() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.manager_id is not null and new.manager_id = new.id then raise exception 'Una persona no puede reportarse a sí misma.'; end if;
+  if tg_op = 'UPDATE' and new.manager_id is distinct from old.manager_id and new.manager_id is not null and exists (
+    with recursive d(id) as (select new.id union select c.id from public.hr_employees c join d on c.manager_id = d.id) select 1 from d where d.id = new.manager_id) then
+    raise exception 'Eso crearía un círculo en el organigrama.';
+  end if;
+  -- Sin sesión de persona (editor SQL, funciones del servidor) no se aplican las reglas de alcance.
+  if coalesce(auth.jwt() ->> 'email', '') <> '' and not public.has_tab('hr_all') then
+    if coalesce(new.panel_email, '') <> '' and (tg_op = 'INSERT' or new.panel_email is distinct from old.panel_email) then raise exception 'Solo quien ve a toda la plantilla puede vincular una cuenta del panel.'; end if;
+    if tg_op = 'INSERT' and (new.manager_id is null or not (new.manager_id in (select public.hr_scope_ids()))) then raise exception 'La persona nueva tiene que colgar de alguien de tu equipo.'; end if;
+    if tg_op = 'UPDATE' and new.manager_id is distinct from old.manager_id and (new.manager_id is null or not (new.manager_id in (select public.hr_scope_ids()))) then raise exception 'Solo puedes moverla bajo alguien de tu equipo.'; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists hr_employees_guard on public.hr_employees;
+create trigger hr_employees_guard before insert or update on public.hr_employees for each row execute function public.hr_employees_guard();
 
 -- Datos personales (hr_contracts).
 create table if not exists public.hr_private (
@@ -257,28 +350,35 @@ begin
 end $$;
 
 -- ─── Permisos de lectura y escritura (RLS) ───
+-- Además del permiso, cada fila solo se ve si es de tu equipo (hr_scope_ids) o tienes hr_all.
 do $$
-declare r record;
+declare r record; cond text;
 begin
-  -- (tabla, permiso para leer, permiso para escribir)
+  -- (tabla, permiso para leer, permiso para escribir, columna que identifica a la persona; '*' = dato de empresa → exige hr_all)
   for r in select * from (values
-    ('hr_employees', 'hr', 'hr_edit'), ('hr_shifts', 'hr', 'hr_edit'), ('hr_absences', 'hr', 'hr_edit'), ('hr_holidays', 'hr', 'hr_edit'),
-    ('hr_private', 'hr_contracts', 'hr_contracts'), ('hr_contracts', 'hr_contracts', 'hr_contracts'),
-    ('hr_pay_terms', 'hr_pay', 'hr_pay'), ('hr_payroll', 'hr_pay', 'hr_pay'), ('hr_month_sales', 'hr_pay', 'hr_pay')
-  ) as x(t, rd, wr) loop
+    ('hr_employees', 'hr', 'hr_edit', 'id'), ('hr_shifts', 'hr', 'hr_edit', 'employee_id'), ('hr_absences', 'hr', 'hr_edit', 'employee_id'),
+    ('hr_private', 'hr_contracts', 'hr_contracts', 'employee_id'), ('hr_contracts', 'hr_contracts', 'hr_contracts', 'employee_id'),
+    ('hr_pay_terms', 'hr_pay', 'hr_pay', 'employee_id'), ('hr_payroll', 'hr_pay', 'hr_pay', 'employee_id'),
+    ('hr_month_sales', 'hr_pay', 'hr_pay', '*'), ('hr_holidays', 'hr', 'hr_edit', '')
+  ) as x(t, rd, wr, col) loop
+    cond := case when r.col = '' then 'true' when r.col = '*' then 'public.has_tab(''hr_all'')' else format('public.hr_can_see(%I)', r.col) end;
     execute format('alter table public.%I enable row level security', r.t);
     execute format('drop policy if exists %I on public.%I', r.t || '_read', r.t);
     execute format('drop policy if exists %I on public.%I', r.t || '_write', r.t);
-    execute format('create policy %I on public.%I for select to authenticated using (public.has_tab(%L))', r.t || '_read', r.t, r.rd);
-    execute format('create policy %I on public.%I for all to authenticated using (public.has_tab(%L)) with check (public.has_tab(%L))', r.t || '_write', r.t, r.wr, r.wr);
+    execute format('create policy %I on public.%I for select to authenticated using (public.has_tab(%L) and %s)', r.t || '_read', r.t, r.rd, cond);
+    execute format('create policy %I on public.%I for all to authenticated using (public.has_tab(%L) and %s) with check (public.has_tab(%L) and %s)', r.t || '_write', r.t, r.wr, cond, r.wr, cond);
   end loop;
 end $$;
+
+-- Alta de personas por un manager: la fila nueva todavía no está en su equipo, así que se permite si cuelga de alguien de su equipo (lo comprueba el guard).
+drop policy if exists hr_employees_insert on public.hr_employees;
+create policy hr_employees_insert on public.hr_employees for insert to authenticated with check (public.has_tab('hr_edit') and (public.has_tab('hr_all') or manager_id in (select public.hr_scope_ids())));
 
 -- Los contratos solo los ve quien tiene hr_contracts, pero las horas semanales y los días de vacaciones hacen falta para el cuadrante: se exponen sin más datos.
 create or replace function public.hr_weekly_hours() returns table (employee_id uuid, weekly_hours numeric, vacation_days int)
 language sql stable security definer set search_path = public as $$
   select distinct on (c.employee_id) c.employee_id, c.weekly_hours, c.vacation_days from public.hr_contracts c
-  where public.has_tab('hr') and c.starts_on <= current_date and (c.ends_on is null or c.ends_on >= current_date)
+  where public.has_tab('hr') and public.hr_can_see(c.employee_id) and c.starts_on <= current_date and (c.ends_on is null or c.ends_on >= current_date)
   order by c.employee_id, c.starts_on desc;
 $$;
 revoke all on function public.hr_weekly_hours() from public, anon;
@@ -287,11 +387,11 @@ grant execute on function public.hr_weekly_hours() to authenticated;
 -- Fichajes: ver = hr; añadir correcciones a mano y anular = hr_edit (el quiosco usa hr_clock).
 alter table public.hr_punches enable row level security;
 drop policy if exists hr_punches_read on public.hr_punches;
-create policy hr_punches_read on public.hr_punches for select to authenticated using (public.has_tab('hr'));
+create policy hr_punches_read on public.hr_punches for select to authenticated using (public.has_tab('hr') and public.hr_can_see(employee_id));
 drop policy if exists hr_punches_insert on public.hr_punches;
-create policy hr_punches_insert on public.hr_punches for insert to authenticated with check (public.has_tab('hr_edit') and source = 'manual' and btrim(note) <> '');
+create policy hr_punches_insert on public.hr_punches for insert to authenticated with check (public.has_tab('hr_edit') and public.hr_can_see(employee_id) and source = 'manual' and btrim(note) <> '');
 drop policy if exists hr_punches_update on public.hr_punches;
-create policy hr_punches_update on public.hr_punches for update to authenticated using (public.has_tab('hr_edit')) with check (public.has_tab('hr_edit'));
+create policy hr_punches_update on public.hr_punches for update to authenticated using (public.has_tab('hr_edit') and public.hr_can_see(employee_id)) with check (public.has_tab('hr_edit') and public.hr_can_see(employee_id));
 
 -- Solo administradores: claves del quiosco, ajustes y registro de auditoría. Los PIN no se leen nunca.
 alter table public.hr_secrets  enable row level security;
@@ -326,7 +426,7 @@ revoke all on function public.hr_pin_hash(text, text) from public, anon, authent
 create or replace function public.hr_set_pin(p_employee uuid, p_pin text) returns void language plpgsql security definer set search_path = public as $$
 declare v_salt text := encode(gen_random_bytes_compat(), 'hex');
 begin
-  if not public.has_tab('hr_edit') then raise exception 'forbidden'; end if;
+  if not public.has_tab('hr_edit') or not public.hr_can_see(p_employee) then raise exception 'forbidden'; end if;
   if p_pin !~ '^[0-9]{4,6}$' then raise exception 'bad_pin'; end if;
   if not exists (select 1 from public.hr_employees where id = p_employee) then raise exception 'not_found'; end if;
   insert into public.hr_pins (employee_id, salt, pin_hash) values (p_employee, v_salt, public.hr_pin_hash(v_salt, p_pin))
@@ -344,7 +444,7 @@ grant execute on function public.hr_set_pin(uuid, text) to authenticated;
 
 create or replace function public.hr_unlock_pin(p_employee uuid) returns void language plpgsql security definer set search_path = public as $$
 begin
-  if not public.has_tab('hr_edit') then raise exception 'forbidden'; end if;
+  if not public.has_tab('hr_edit') or not public.hr_can_see(p_employee) then raise exception 'forbidden'; end if;
   update public.hr_pins set fails = 0, lock_count = 0, locked_until = null where employee_id = p_employee;
   perform public.panel_log('fichajes', 'desbloquea PIN', p_employee::text, '{}'::jsonb);
 end $$;
@@ -354,7 +454,7 @@ grant execute on function public.hr_unlock_pin(uuid) to authenticated;
 -- ¿Qué personas tienen PIN? (sin revelar nada más)
 create or replace function public.hr_pin_status() returns table (employee_id uuid, locked boolean, fails int, updated_at timestamptz)
 language sql stable security definer set search_path = public as $$
-  select p.employee_id, coalesce(p.locked_until > now(), false), p.fails, p.updated_at from public.hr_pins p where public.has_tab('hr');
+  select p.employee_id, coalesce(p.locked_until > now(), false), p.fails, p.updated_at from public.hr_pins p where public.has_tab('hr') and public.hr_can_see(p.employee_id);
 $$;
 revoke all on function public.hr_pin_status() from public, anon;
 grant execute on function public.hr_pin_status() to authenticated;
@@ -450,3 +550,10 @@ begin
 end $$;
 revoke all on function public.hr_clock(text, uuid, text, text) from public;
 grant execute on function public.hr_clock(text, uuid, text, text) to anon, authenticated;
+
+-- Roles de ejemplo (puedes cambiarlos o borrarlos en Equipo → Roles). Ven y gestionan solo a su equipo: lo decide el organigrama (a quién reporta cada persona).
+insert into public.panel_roles (name, description, tabs) values
+  ('Manager de Cocina', 'Ve y gestiona a su equipo de cocina: turnos, vacaciones y fichajes.', array['hr', 'hr_edit']),
+  ('Manager de Sala', 'Ve y gestiona a su equipo de sala: turnos, vacaciones y fichajes.', array['hr', 'hr_edit']),
+  ('Manager de Marketing', 'Ve y gestiona a su equipo de marketing: turnos, vacaciones y fichajes.', array['hr', 'hr_edit'])
+on conflict (name) do nothing;

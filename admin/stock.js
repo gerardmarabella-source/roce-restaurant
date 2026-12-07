@@ -981,9 +981,22 @@
     if (u === 'l') return q > 0 && q < 1 ? num(q * 100, 0) + ' cl' : num(q, 2) + ' L';
     return num(q, 2) + ' ud';
   }
+  // Periodo de la ficha: 1 día, 1 semana, 1 mes o personalizado. Lo pasado se muestra con datos reales; lo que va de hoy en adelante, con la previsión.
+  var PD_K = [['1', '1 día'], ['7', '1 semana'], ['30', '1 mes'], ['c', 'Personalizado']];
+  function pdRange() {
+    var P = S.pdP || (S.pdP = { k: '7', from: '', to: '' }), t = today(), past, fut, f, e, tmp;
+    if (P.k === 'c') {
+      f = P.from || addDays(t, -7); e = P.to || addDays(t, 7); if (e < f) { tmp = f; f = e; e = tmp; }
+      past = f < t ? [f, e < t ? e : addDays(t, -1)] : null; fut = e >= t ? [f > t ? f : t, e] : null;
+    } else { var n = +P.k; past = [addDays(t, -n), addDays(t, -1)]; fut = [t, addDays(t, n - 1)]; }
+    var lim = addDays(t, HORIZON - 1), clamped = false;
+    if (fut && fut[1] > lim) { clamped = true; fut = fut[0] > lim ? null : [fut[0], lim]; }
+    if (past && diff(past[0], past[1]) > 364) past = [addDays(past[1], -364), past[1]];
+    return { past: past, fut: fut, clamped: clamped, from: P.from || addDays(t, -7), to: P.to || addDays(t, 7) };
+  }
   function openProduct(it) {
     if (!it) return;
-    var p = project(it), dm = model(it), st = status(it), cov = coverage(it), rd = ruptureDate(it), cost = curCost(it), t = today(), sup = {};
+    var st = status(it), cov = coverage(it), rd = ruptureDate(it), cost = curCost(it), t = today(), sup = {}, mvFrom = null, mvData = [], salesData = [];
     S.sup.forEach(function (s) { sup[s.id] = s; });
     var uses = S.lines.filter(function (l) { return l.item_id === it.id; }).map(function (l) {
       var r = byId(S.recipes, l.recipe_id); if (!r || r.active === false) return null;
@@ -991,18 +1004,44 @@
       return { r: r, lk: lk, q: +l.qty, part: part, share: rc > 0 ? part / rc : 0, price: price, margin: net > 0 && rc > 0 ? (net - rc) / net : null };
     }).filter(Boolean).sort(function (a, b2) { return b2.share - a.share; });
     var dem7 = [], dd; for (dd = 1; dd <= 7; dd++) { var o = S.cons[it.id] && S.cons[it.id][dd]; dem7.push(o && o.n ? +o.s / o.n : 0); }
-    var mx7 = Math.max.apply(null, dem7.concat([0.0001])), N = 14, hi = Math.max.apply(null, p.end.slice(0, N).map(function (x, i) { return Math.max(p.start[i], 0); }).concat([+it.safety, 0.0001]));
+    var mx7 = Math.max.apply(null, dem7.concat([0.0001]));
     var offs = S.offers.filter(function (o) { return o.item_id === it.id && o.active !== false; }).sort(function (a, b2) { return offCost(a) - offCost(b2); });
     var lg = plog()[it.id] || {}, hist = []; Object.keys(lg).forEach(function (k) { lg[k].forEach(function (e, i) { if (i > 0 || lg[k].length === 1) hist.push(e); }); }); hist.sort(function (a, b2) { return a.t < b2.t ? 1 : -1; });
-    var ex = expiry().byItem[it.id];
+    var ex = expiry().byItem[it.id], dm = model(it);
     var src = dm.days >= 1 ? 'Aprendida de <b>' + dm.days + '</b> día(s) de consumo real (pesa un ' + Math.round(dm.w * 100) + ' % en el cálculo; el resto es tu estimación de ' + num(+it.daily_use) + ' ' + unit(it) + '/día).' : 'Todavía no hay consumo real: se usa tu estimación de <b>' + num(+it.daily_use) + ' ' + unit(it) + '/día</b>' + (dm.prior === 'ia' ? ' con el reparto semanal aprendido por la IA.' : dm.prior === 'manual' ? ' con tu reparto por días.' : '.');
-    var m = modal('<h2 class="ad-sub">' + esc(it.name) + ' ' + tag(st) + (ex ? ' <span class="sk-tag ' + (ex === 'expired' ? 'sk-red' : 'sk-amb') + '">' + (ex === 'expired' ? 'Caducado' : 'Caduca pronto') + '</span>' : '') + '</h2><p class="ad-meta">' + esc(it.category || 'Sin categoría') + ' · ' + LOC[it.location] + (it.supplier_note ? '' : '') + '</p>' +
+    function perBar() {
+      var P = S.pdP || (S.pdP = { k: '7', from: '', to: '' }), R = pdRange();
+      return '<div class="pd-per" role="group" aria-label="Periodo">' + PD_K.map(function (k) { return '<button type="button" class="pd-chip" data-pdk="' + k[0] + '" aria-pressed="' + (P.k === k[0]) + '">' + k[1] + '</button>'; }).join('') +
+        (P.k === 'c' ? '<span class="pd-cu"><label>Del <input type="date" data-pdd="from" value="' + R.from + '"></label><label>al <input type="date" data-pdd="to" value="' + R.to + '"></label></span>' : '') + '</div>';
+    }
+    function fcHtml(R) {
+      if (!R.fut) return '<p class="ad-meta">Este periodo es todo pasado: mira abajo el consumo real. La previsión va de hoy hacia delante.</p>';
+      var p = project(it), i0 = diff(t, R.fut[0]), n = diff(R.fut[0], R.fut[1]) + 1, i1 = i0 + n - 1, tot = 0, inc = 0, i, bad = null;
+      for (i = i0; i <= i1; i++) { tot += p.dem[i]; inc += p.inc[i]; if (bad === null && p.end[i] < -1e-9) bad = p.dates[i]; }
+      var hi = Math.max.apply(null, p.start.slice(i0, i1 + 1).map(function (x) { return Math.max(x, 0); }).concat([+it.safety, 0.0001])), many = n > 21;
+      return '<div class="pd-tot"><span>Consumo previsto <b>' + fq(it, tot) + '</b>' + (n > 1 ? ' · media ' + fq(it, tot / n) + '/día' : '') + '</span><span>Entregas en camino <b>' + fq(it, inc) + '</b></span><span>Stock al final <b>' + fq(it, p.end[i1]) + '</b></span>' + (bad ? '<span class="sk-warn">Se agota el <b>' + fmtD(bad) + '</b></span>' : '<span>Sin rotura prevista</span>') + '</div>' +
+        '<div class="pd-days" style="grid-template-columns:repeat(' + n + ',minmax(0,1fr))">' + p.dates.slice(i0, i1 + 1).map(function (d, j) {
+          var k = i0 + j, e = p.end[k], h = Math.max(2, Math.round(Math.max(p.start[k], 0) / hi * 56)), cls = e < -1e-9 ? 'is-neg' : e < +it.safety ? 'is-low' : '';
+          return '<div class="pd-d' + (dow(d) > 5 ? ' is-we' : '') + '" title="' + fmtD(d) + ': demanda ' + fq(it, p.dem[k]) + ', stock al cierre ' + fq(it, e) + '">' + (many ? '' : '<span class="pd-v">' + (p.dem[k] ? num(p.dem[k], p.dem[k] < 10 ? 1 : 0) : '·') + '</span>') + '<i class="' + cls + '" style="height:' + h + 'px"></i>' + (p.inc[k] && !many ? '<em>+' + num(p.inc[k], 0) + '</em>' : '') + '<small>' + (many ? (j % 5 === 0 ? d.slice(8) : '') : DL[dow(d) - 1] + '<br>' + d.slice(8)) + '</small></div>';
+        }).join('') + '</div><p class="ad-meta">' + (R.clamped ? 'La previsión llega hasta ' + HORIZON + ' días. ' : '') + 'Barras = stock al empezar el día' + (many ? '' : ' · número = consumo previsto (' + unit(it) + ') · <b>+n</b> = entrega de un pedido en camino') + '.</p>';
+    }
+    function realHtml(R) {
+      if (!R.past) return '<p class="ad-meta">Este periodo es todo futuro: aún no hay consumo real que mostrar.</p>';
+      var from = R.past[0], to = R.past[1], by = {}, cons = 0, waste = 0, ent = 0, k, days = [], d;
+      mvData.forEach(function (x) { var dy = isoLocal(x.moved_at); if (dy < from || dy > to) return; if (x.kind === 'consumo') { by[dy] = (by[dy] || 0) - +x.qty; cons -= +x.qty; } if (x.kind === 'merma') waste -= +x.qty; if (x.kind === 'entrada') ent += +x.qty; });
+      for (d = from; d <= to; d = addDays(d, 1)) days.push(d);
+      var mxd = Math.max.apply(null, days.map(function (x) { return by[x] || 0; }).concat([0.0001])), sq = {}, nd = days.length;
+      salesData.forEach(function (s) { if (s.day >= from && s.day <= to) sq[s.recipe_id] = (sq[s.recipe_id] || 0) + +s.qty; });
+      return '<div class="pd-hist">' + days.map(function (x) { return '<i class="' + (dow(x) > 5 ? 'is-we' : '') + '" style="height:' + Math.max(2, Math.round((by[x] || 0) / mxd * 44)) + 'px" title="' + fmtD(x) + ': ' + fq(it, by[x] || 0) + '"></i>'; }).join('') + '</div><p class="ad-meta">Consumo del ' + fmtD(from) + ' al ' + fmtD(to) + ' (' + nd + ' día' + (nd === 1 ? '' : 's') + ').</p>' +
+        '<div class="pd-tot"><span>Consumido <b>' + fq(it, cons) + '</b>' + (nd > 1 ? ' · media ' + fq(it, cons / nd) + '/día' : '') + '</span><span>Entradas <b>' + fq(it, ent) + '</b></span><span>Mermas <b>' + fq(it, waste) + '</b>' + (cons > 0 && waste > 0 ? ' (' + Math.round(waste / (cons + waste) * 100) + ' %)' : '') + '</span></div>' +
+        (uses.length ? '<p class="ad-meta" style="margin-top:.5rem">' + (Object.keys(sq).length ? '<b>Ventas registradas:</b> ' + uses.filter(function (x) { return sq[x.r.id]; }).map(function (x) { return esc(x.r.name) + ' ' + num(sq[x.r.id], 0) + ' ud'; }).join(' · ') : 'No hay ventas registradas de estos artículos en el periodo.') + '</p>' : '') +
+        (mvData.length ? '<details style="margin-top:.5rem"><summary class="ad-meta">Últimos movimientos</summary><table class="ad-table"><tbody>' + mvData.filter(function (x) { var dy = isoLocal(x.moved_at); return x.kind !== 'consumo' && dy >= from && dy <= to; }).slice(0, 8).map(function (x) { return '<tr><td class="nowrap">' + fmtD(isoLocal(x.moved_at)) + '</td><td>' + esc(x.kind) + '</td><td class="nowrap">' + (+x.qty > 0 ? '+' : '') + fq(it, +x.qty) + '</td><td>' + esc(x.note || x.ref || '') + '</td></tr>'; }).join('') + '</tbody></table></details>' : '');
+    }
+    var m = modal('<h2 class="ad-sub">' + esc(it.name) + ' ' + tag(st) + (ex ? ' <span class="sk-tag ' + (ex === 'expired' ? 'sk-red' : 'sk-amb') + '">' + (ex === 'expired' ? 'Caducado' : 'Caduca pronto') + '</span>' : '') + '</h2><p class="ad-meta">' + esc(it.category || 'Sin categoría') + ' · ' + LOC[it.location] + '</p>' +
       '<div class="sk-kpis st-kpis pd-kpis">' + kpi('Stock', num(+it.stock) + ' ' + unit(it), 'mínimo ' + num(+it.safety) + ' ' + unit(it)) + kpi('Cobertura', cov === Infinity ? '+' + HORIZON + ' d' : dias(cov), rd ? 'se agota el ' + fmtD(rd) : 'sin rotura prevista', st === 'critico' ? 'sk-k-red' : st === 'reponer' || st === 'bajo' ? 'sk-k-amb' : 'sk-k-grn') +
       kpi('Coste actual', cost ? eurU(cost) + '/' + unit(it) : '—', cost ? 'valor en stock ' + eurN(Math.max(0, +it.stock) * cost) : 'sin tarifa') + kpi('Se usa en', uses.length + ' artículo' + (uses.length === 1 ? '' : 's'), uses.length ? 'ver abajo' : 'sin escandallo') + '</div>' +
-      '<div class="st-card"><h3>Previsión · próximos ' + N + ' días</h3><p class="ad-meta">' + src + '</p><div class="pd-days">' + p.dates.slice(0, N).map(function (d, i) {
-        var e = p.end[i], h = Math.max(2, Math.round(Math.max(p.start[i], 0) / hi * 56)), cls = e < -1e-9 ? 'is-neg' : e < +it.safety ? 'is-low' : '';
-        return '<div class="pd-d' + (dow(d) > 5 ? ' is-we' : '') + '" title="' + fmtD(d) + ': demanda ' + fq(it, p.dem[i]) + ', stock al cierre ' + fq(it, e) + '"><span class="pd-v">' + (p.dem[i] ? num(p.dem[i], p.dem[i] < 10 ? 1 : 0) : '·') + '</span><i class="' + cls + '" style="height:' + h + 'px"></i>' + (p.inc[i] ? '<em>+' + num(p.inc[i], 0) + '</em>' : '') + '<small>' + DL[dow(d) - 1] + '<br>' + d.slice(8) + '</small></div>';
-      }).join('') + '</div><p class="ad-meta">Barras = stock al empezar el día · número arriba = consumo previsto (' + unit(it) + ') · <b>+n</b> = entrega de un pedido en camino.</p></div>' +
+      '<div id="pdBar">' + perBar() + '</div>' +
+      '<div class="st-card"><h3>Previsión</h3><p class="ad-meta">' + src + '</p><div id="pdFc"></div></div>' +
       '<div class="st-card"><h3>Consumo y ventas reales</h3><div class="pd-wk">' + dem7.map(function (v, i) { return '<div><i style="height:' + Math.max(2, Math.round(v / mx7 * 44)) + 'px"></i><b>' + (v ? num(v, v < 10 ? 1 : 0) : '·') + '</b><small>' + DL[i] + '</small></div>'; }).join('') + '</div><p class="ad-meta">Media de consumo por día de la semana (' + unit(it) + '), de las últimas semanas.</p><div id="pdReal"><p class="ad-meta">Cargando movimientos y ventas…</p></div></div>' +
       '<div class="st-card"><h3>En qué artículos se usa</h3>' + (uses.length ? '<div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Artículo</th><th>Cantidad</th><th>Coste aquí</th><th>% del coste</th><th>PVP</th><th>Margen</th></tr></thead><tbody>' + uses.map(function (x) {
         return '<tr><td><b>' + esc(x.r.name) + '</b>' + (x.lk ? ' <span class="sk-tag sk-gry">Ágora</span>' : '') + '</td><td class="nowrap"><b>' + fq(it, x.q) + '</b></td><td class="nowrap">' + eurU(x.part) + '</td><td>' + Math.round(x.share * 100) + ' %</td><td class="nowrap">' + (x.price ? eur(x.price) : '—') + '</td><td>' + (x.margin == null ? '—' : pct1(x.margin)) + '</td></tr>';
@@ -1014,24 +1053,23 @@
       '<div class="sk-act">' + (can('stock_edit') ? '<button type="button" class="ad-btn is-small" data-edit>Editar producto</button>' : '') + '<button type="button" class="ad-btn is-small is-ghost" data-close>Cerrar</button></div>', function (m) {
       var ed = m.querySelector('[data-edit]'); if (ed) ed.addEventListener('click', function () { m.remove(); openItem(it); });
     });
-    // Movimientos y ventas se piden al abrir (no se cargan con toda la pantalla).
-    var from = addDays(t, -28), rids = dedupe(uses.map(function (x) { return x.r.id; }));
-    Promise.all([
-      api('stock_movements?select=kind,qty,extra,moved_at,note,ref&item_id=eq.' + it.id + '&moved_at=gte.' + addDays(t, -60) + 'T00:00:00Z&order=moved_at.desc&limit=500').catch(function () { return []; }),
-      rids.length ? api('stock_sales?select=recipe_id,qty,day,extra&recipe_id=in.(' + rids.join(',') + ')&day=gte.' + from).catch(function () { return []; }) : Promise.resolve([])
-    ]).then(function (r) {
-      var box = m.querySelector('#pdReal'); if (!box || !document.body.contains(m)) return;
-      var mv = r[0] || [], sales = r[1] || [], by = {}, cons = 0, waste = 0, ent = 0, k;
-      mv.forEach(function (x) { var d = isoLocal(x.moved_at); if (x.kind === 'consumo' && d >= from) { by[d] = (by[d] || 0) - +x.qty; cons -= +x.qty; } if (x.kind === 'merma' && d >= from) waste -= +x.qty; if (x.kind === 'entrada' && d >= from) ent += +x.qty; });
-      var days = []; for (k = 27; k >= 0; k--) days.push(addDays(t, -k));
-      var mxd = Math.max.apply(null, days.map(function (d) { return by[d] || 0; }).concat([0.0001]));
-      var sq = {}; sales.forEach(function (s) { sq[s.recipe_id] = (sq[s.recipe_id] || 0) + +s.qty; });
-      var nz = days.filter(function (d) { return by[d]; }).length;
-      box.innerHTML = '<div class="pd-hist">' + days.map(function (d) { return '<i class="' + (dow(d) > 5 ? 'is-we' : '') + '" style="height:' + Math.max(2, Math.round((by[d] || 0) / mxd * 44)) + 'px" title="' + fmtD(d) + ': ' + fq(it, by[d] || 0) + '"></i>'; }).join('') + '</div><p class="ad-meta">Consumo de los últimos 28 días.</p>' +
-        '<div class="pd-tot"><span>Consumido <b>' + fq(it, cons) + '</b>' + (nz ? ' · media ' + fq(it, cons / 28) + '/día' : '') + '</span><span>Entradas <b>' + fq(it, ent) + '</b></span><span>Mermas <b>' + fq(it, waste) + '</b>' + (cons > 0 && waste > 0 ? ' (' + Math.round(waste / (cons + waste) * 100) + ' %)' : '') + '</span></div>' +
-        (uses.length ? '<p class="ad-meta" style="margin-top:.5rem">' + (Object.keys(sq).length ? '<b>Ventas registradas (28 días):</b> ' + uses.filter(function (x) { return sq[x.r.id]; }).map(function (x) { return esc(x.r.name) + ' ' + num(sq[x.r.id], 0) + ' ud'; }).join(' · ') : 'No hay ventas registradas de estos artículos en los últimos 28 días.') + '</p>' : '') +
-        (mv.length ? '<details style="margin-top:.5rem"><summary class="ad-meta">Últimos movimientos</summary><table class="ad-table"><tbody>' + mv.filter(function (x) { return x.kind !== 'consumo'; }).slice(0, 8).map(function (x) { return '<tr><td class="nowrap">' + fmtD(isoLocal(x.moved_at)) + '</td><td>' + esc(x.kind) + '</td><td class="nowrap">' + (+x.qty > 0 ? '+' : '') + fq(it, +x.qty) + '</td><td>' + esc(x.note || x.ref || '') + '</td></tr>'; }).join('') + '</tbody></table></details>' : '');
-    });
+    var rids = dedupe(uses.map(function (x) { return x.r.id; }));
+    // Los movimientos y las ventas se piden para el tramo pasado que haga falta; solo se vuelve a pedir si se amplía hacia atrás.
+    function paint() {
+      var R = pdRange(), fc = m.querySelector('#pdFc'), re = m.querySelector('#pdReal'); if (!fc || !document.body.contains(m)) return;
+      fc.innerHTML = fcHtml(R);
+      if (!R.past) { re.innerHTML = realHtml(R); return; }
+      if (mvFrom !== null && mvFrom <= R.past[0]) { re.innerHTML = realHtml(R); return; }
+      re.innerHTML = '<p class="ad-meta">Cargando movimientos y ventas…</p>';
+      var want = R.past[0] < addDays(t, -60) ? R.past[0] : addDays(t, -60);
+      Promise.all([
+        api('stock_movements?select=kind,qty,extra,moved_at,note,ref&item_id=eq.' + it.id + '&moved_at=gte.' + want + 'T00:00:00Z&order=moved_at.desc&limit=5000').catch(function () { return []; }),
+        rids.length ? api('stock_sales?select=recipe_id,qty,day,extra&recipe_id=in.(' + rids.join(',') + ')&day=gte.' + want).catch(function () { return []; }) : Promise.resolve([])
+      ]).then(function (r) { mvData = r[0] || []; salesData = r[1] || []; mvFrom = want; var R2 = pdRange(); var re2 = m.querySelector('#pdReal'); if (re2 && document.body.contains(m)) re2.innerHTML = realHtml(R2); });
+    }
+    m.addEventListener('click', function (e) { var c = e.target.closest('[data-pdk]'); if (!c) return; S.pdP.k = c.dataset.pdk; m.querySelector('#pdBar').innerHTML = perBar(); paint(); });
+    m.addEventListener('change', function (e) { var c = e.target.closest('[data-pdd]'); if (!c) return; S.pdP[c.dataset.pdd] = c.value; paint(); });
+    paint();
   }
   function isoLocal(iso) { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso)); }
 
