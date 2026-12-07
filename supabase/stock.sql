@@ -146,6 +146,29 @@ create table if not exists public.stock_settings (
   value jsonb not null
 );
 
+-- Catálogo de Ágora (lo rellena la función stock-agora, solo lectura del TPV): familias y productos que se venden.
+create table if not exists public.stock_agora_families (
+  id        bigint primary key,
+  name      text not null,
+  synced_at timestamptz not null default now()
+);
+create table if not exists public.stock_agora_products (
+  id          bigint primary key,
+  name        text not null,
+  family_id   bigint,
+  price_cents int not null default 0,                              -- precio de la tarifa general (IVA incluido)
+  vat_rate    numeric,
+  formats     jsonb not null default '[]',                         -- formatos de venta (copa, botella, chupito…): [{id, name, ratio, price_cents}]
+  active      boolean not null default true,                       -- false = ya no existe en Ágora
+  synced_at   timestamptz not null default now()
+);
+create index if not exists stock_agora_products_family_idx on public.stock_agora_products (family_id);
+-- Un escandallo se cuelga de un producto de Ágora (agora_id) y, si el producto tiene formatos, de uno de ellos (agora_format = nombre del formato; vacío = formato base).
+alter table public.stock_recipes add column if not exists agora_format text not null default '';
+-- Envío del pedido al proveedor por email.
+alter table public.stock_orders add column if not exists sent_at timestamptz;
+alter table public.stock_orders add column if not exists sent_to  text not null default '';
+
 -- Mantiene el stock teórico y el coste medio ponderado.
 create or replace function public.stock_movements_apply() returns trigger language plpgsql as $$
 begin
@@ -231,7 +254,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['stock_suppliers', 'stock_items', 'stock_offers', 'stock_recipes', 'stock_recipe_lines', 'stock_orders', 'stock_order_lines', 'stock_sales', 'stock_movements', 'stock_uplifts', 'stock_settings'] loop
+  foreach t in array array['stock_suppliers', 'stock_items', 'stock_offers', 'stock_recipes', 'stock_recipe_lines', 'stock_orders', 'stock_order_lines', 'stock_sales', 'stock_movements', 'stock_uplifts', 'stock_agora_families', 'stock_agora_products', 'stock_settings'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists %I on public.%I', t || '_read', t);
     execute format('drop policy if exists %I on public.%I', t || '_write', t);
@@ -244,7 +267,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['stock_suppliers', 'stock_items', 'stock_offers', 'stock_recipes', 'stock_recipe_lines', 'stock_orders', 'stock_order_lines', 'stock_sales', 'stock_movements', 'stock_uplifts', 'stock_settings'] loop
+  foreach t in array array['stock_suppliers', 'stock_items', 'stock_offers', 'stock_recipes', 'stock_recipe_lines', 'stock_orders', 'stock_order_lines', 'stock_sales', 'stock_movements', 'stock_uplifts', 'stock_agora_families', 'stock_agora_products', 'stock_settings'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;
