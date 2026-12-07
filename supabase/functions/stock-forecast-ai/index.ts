@@ -18,7 +18,7 @@ const json = (body: unknown, status = 200) =>
 const KEY = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
 const MODEL = Deno.env.get('FORECAST_MODEL') ?? 'claude-sonnet-5-5';
 
-const CONTEXT = 'Restaurante en el centro de Valencia (España): brunch, panadería, café y cocina todo el día, con coctelería; abre de día todos los días, con muchos clientes locales y turistas. Hay terraza.';
+const CONTEXT = 'Restaurante en el centro de Valencia (España): brunch, panadería, café y cocina todo el día, con coctelería; abre de día todos los días, con clientes locales y turistas.';
 
 const PROFILE_TOOL = {
   name: 'registrar_perfiles',
