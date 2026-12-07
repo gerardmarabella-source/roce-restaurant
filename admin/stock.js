@@ -206,19 +206,33 @@
   function reco() { if (!S.rec) S.rec = recommend(); return S.rec; }
 
   // ─── Interfaz ───────────────────────────────────────────────────────
-  var VIEWS = [['panel', 'Panel'], ['inv', 'Inventario'], ['buy', 'Compras'], ['sup', 'Proveedores'], ['ag', 'Carta Ágora'], ['rec', 'Escandallos'], ['fc', 'Previsión'], ['fin', 'Finanzas'], ['cfg', 'Configuración']];
+  var IC = {
+    panel: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', buy: 'M3 4h2l2.4 11h10.2L20 7H6M9 20a1 1 0 100-2 1 1 0 000 2zm9 0a1 1 0 100-2 1 1 0 000 2z',
+    inv: 'M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10', sup: 'M3 17h2m0 0a2 2 0 104 0m-4 0a2 2 0 114 0m0 0h6m0 0a2 2 0 104 0m-4 0a2 2 0 114 0m0 0h2V9l-3-4h-4v12M3 6h10v11',
+    rec: 'M6 3h9l4 4v14H6V3zM14 3v5h5M9 13h7M9 17h7', ag: 'M4 5h16M4 12h16M4 19h10', fc: 'M3 20h18M6 16v-5m4 5V6m4 10v-8m4 8v-3', fin: 'M12 3v18M16 7.5c0-1.7-1.8-3-4-3s-4 1.1-4 2.8 1.6 2.4 4 3 4 1.2 4 3-1.8 2.8-4 2.8-4-1.3-4-3',
+    cfg: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12a7 7 0 00-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 00-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 00-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 002 1.2l.4 2.7h4l.4-2.7a7 7 0 002-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z'
+  };
+  function ico(k) { return '<svg class="sk-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + IC[k] + '"/></svg>'; }
+  var VIEWS = [['panel', 'Hoy'], ['buy', 'Compras'], ['inv', 'Inventario'], ['sup', 'Proveedores'], ['rec', 'Escandallos'], ['ag', 'Carta Ágora'], ['fc', 'Previsión'], ['fin', 'Finanzas'], ['cfg', 'Configuración']];
   function shell() {
-    root.innerHTML = '<div class="mt-nav" role="group" aria-label="Compras y almacén">' + VIEWS.map(function (v) { return '<button type="button" class="ck-chip" data-sk="' + v[0] + '" aria-pressed="' + (S.view === v[0]) + '">' + v[1] + '</button>'; }).join('') + '</div><div id="skBody"></div>';
+    root.innerHTML = '<div class="mt-nav sk-nav" role="group" aria-label="Compras y almacén">' + VIEWS.map(function (v) { return '<button type="button" class="ck-chip" data-sk="' + v[0] + '" aria-pressed="' + (S.view === v[0]) + '">' + ico(v[0]) + '<span>' + v[1] + '</span><em class="sk-n" data-n="' + v[0] + '" hidden></em></button>'; }).join('') + '</div><div id="skBody"></div>';
+  }
+  // Contadores en las pestañas: pedidos por hacer (Compras) y productos en riesgo (Inventario).
+  function badges() {
+    var buy = 0, risk = 0;
+    if (S.loaded && !noData()) { buy = reco().groups.length; risk = activeItems().filter(function (i) { var t = status(i); return t === 'critico' || t === 'reponer'; }).length; }
+    [['buy', buy, ''], ['inv', risk, 'is-red']].forEach(function (x) { var e = root.querySelector('[data-n="' + x[0] + '"]'); if (e) { e.hidden = !x[1]; e.textContent = x[1]; e.className = 'sk-n ' + x[2]; } });
   }
   function render() {
     var b = document.getElementById('skBody'); if (!b) return;
     S.dm = {}; S.pr = {}; S.rec = null;
     root.querySelectorAll('[data-sk]').forEach(function (c) { c.setAttribute('aria-pressed', String(c.dataset.sk === S.view)); });
     ({ panel: vPanel, inv: vInv, buy: vBuy, sup: vSup, ag: vAg, rec: vRec, fc: vFc, fin: vFin, cfg: vCfg })[S.view](b);
+    badges();
   }
   function enter() {
     if (!document.getElementById('skBody')) shell();
-    var b = document.getElementById('skBody'); if (b && !S.loaded) b.innerHTML = '<p class="ad-empty">Cargando…</p>';
+    var b = document.getElementById('skBody'); if (b && !S.loaded) b.innerHTML = '<div class="sk-skel" aria-busy="true"><i></i><i></i><i></i><i></i></div>';
     return load().then(render).catch(function (e) { flash('No se ha podido cargar Compras y almacén: ' + (/relation|stock_/.test(e.message) ? 'falta ejecutar supabase/stock.sql.' : e.message), 'error'); if (b) b.innerHTML = '<p class="ad-empty">Compras y almacén aún no está activado en la base de datos.</p>'; });
   }
   A.openStock = function () { shell(); enter(); };
@@ -230,6 +244,19 @@
     m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
     if (onReady) onReady(m); return m;
   }
+  // Ventana de confirmación propia (en lugar del confirm() del navegador). El texto debe venir ya escapado.
+  function ask(msg, okLabel, danger) {
+    return new Promise(function (res) {
+      var m = document.createElement('div'); m.className = 'ad-modal'; m.setAttribute('role', 'alertdialog');
+      m.innerHTML = '<div class="ad-sheet sk-sheet sk-ask"><p>' + msg + '</p><div class="sk-act"><button type="button" class="ad-btn' + (danger ? ' is-danger' : '') + '" data-y>' + (okLabel || 'Aceptar') + '</button><button type="button" class="ad-btn is-ghost" data-n>Cancelar</button></div></div>';
+      document.body.appendChild(m);
+      function end(v) { document.removeEventListener('keydown', key); m.remove(); res(v); }
+      function key(e) { if (e.key === 'Escape') end(false); }
+      document.addEventListener('keydown', key);
+      m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-n]')) end(false); else if (e.target.closest('[data-y]')) end(true); });
+      m.querySelector('[data-y]').focus();
+    });
+  }
   function btn(attr, label, cls) { return can('stock_edit') ? '<button type="button" class="ad-btn is-small ' + (cls || '') + '" ' + attr + '>' + label + '</button>' : ''; }
   function reload(msg) { return load().then(function () { render(); if (msg) flash(msg, 'ok'); }); }
   function fail(e) { flash('No se ha podido guardar: ' + (e && e.message || e), 'error'); }
@@ -239,50 +266,101 @@
     if (S.items.some(function (i) { return i.demo; })) return '<p class="sk-demo">Estás viendo <b>datos de ejemplo</b> (proveedores, productos y ventas simuladas). <button type="button" class="ad-btn is-small is-ghost" data-act="clearDemo">Borrar datos de ejemplo</button></p>';
     return '';
   }
-  function emptyState() {
-    return '<div class="st-card"><h3>Empieza aquí</h3><p>Todavía no hay nada cargado. Dos caminos:</p><div class="ad-actions" style="display:flex;gap:0.6rem;flex-wrap:wrap">' + btn('data-act="loadDemo"', 'Cargar datos de ejemplo') + btn('data-act="newItem"', '+ Producto', 'is-ghost') + btn('data-act="newSup"', '+ Proveedor', 'is-ghost') + '</div>' +
-      '<p class="ad-meta" style="margin-top:0.8rem">Los datos de ejemplo (5 proveedores, 20 productos, 8 escandallos y 4 semanas de ventas simuladas) sirven para probar el motor y se borran con un clic.</p></div>';
+  // Guía de primeros pasos: se muestra mientras falte algo por configurar.
+  function steps() {
+    var withOffer = S.items.some(function (i) { return S.offers.some(function (o) { return o.item_id === i.id; }); });
+    return [
+      ['Trae tu carta de Ágora', 'Familias y productos que ya vendes, para saber qué se consume.', S.agP.length > 0, 'ag', 'Sincronizar'],
+      ['Da de alta a tus proveedores', 'Días de pedido y reparto, hora límite, pago, mínimo y email.', S.sup.length > 0, 'sup', 'Proveedores'],
+      ['Añade tus productos con precio', 'Stock, consumo estimado y qué proveedor lo vende y a cuánto.', S.items.length > 0 && withOffer, 'inv', 'Inventario'],
+      ['Crea los escandallos', 'Ingredientes de cada plato o bebida, para descontar al vender.', S.recipes.length > 0, 'rec', 'Escandallos'],
+      ['Aprueba tu primer pedido', 'El motor propone; tú revisas y envías.', S.orders.length > 0, 'buy', 'Compras']
+    ];
   }
-  function kpi(l, v, sub) { return '<div class="st-kpi"><span>' + l + '</span><b>' + v + '</b><small>' + (sub || '') + '</small></div>'; }
+  function checklist() {
+    var st = steps(), done = st.filter(function (x) { return x[2]; }).length;
+    if (done === st.length) return '';
+    return '<div class="st-card sk-guide"><div class="sk-guide-h"><h3>Puesta en marcha</h3><span class="sk-tag sk-gry">' + done + ' de ' + st.length + '</span></div><div class="sk-prog"><i style="width:' + Math.round(done * 100 / st.length) + '%"></i></div><ol class="sk-steps">' +
+      st.map(function (x, n) { return '<li class="' + (x[2] ? 'is-done' : '') + '"><span class="sk-dot">' + (x[2] ? '✓' : n + 1) + '</span><div><b>' + x[0] + '</b><small>' + x[1] + '</small></div>' + (x[2] ? '' : '<button type="button" class="ad-btn is-small is-ghost" data-sk="' + x[3] + '">' + x[4] + '</button>') + '</li>'; }).join('') + '</ol></div>';
+  }
+  function emptyState() {
+    return checklist() + '<div class="st-card"><h3>¿Quieres probarlo antes?</h3><p class="ad-meta">Carga datos de ejemplo (5 proveedores, 20 productos, 8 escandallos y 4 semanas de ventas simuladas) para ver cómo funciona el motor. Se borran con un clic y no tocan lo que crees tú.</p><div class="sk-act">' + btn('data-act="loadDemo"', 'Cargar datos de ejemplo') + btn('data-act="newItem"', '+ Producto', 'is-ghost') + btn('data-act="newSup"', '+ Proveedor', 'is-ghost') + '</div></div>';
+  }
+  function kpi(l, v, sub, cls) { return '<div class="st-kpi ' + (cls || '') + '"><span>' + l + '</span><b>' + v + '</b><small>' + (sub || '') + '</small></div>'; }
   function tag(st) { var s = STL[st]; return '<span class="sk-tag ' + s[1] + '">' + s[0] + '</span>'; }
+  // Barra de cobertura: cuántos días aguanta el stock (verde > 5, ámbar 2-5, rojo < 2).
+  function covBar(i) {
+    if (!hasDemand(i)) return '<span class="ad-meta">sin consumo</span>';
+    var c = coverage(i), cls = c < 2 ? 'sk-red' : c < 5 ? 'sk-amb' : 'sk-grn', pct = c === Infinity ? 100 : Math.max(4, Math.min(100, c / 14 * 100));
+    return '<div class="sk-cov"><div class="sk-bar2"><i class="' + cls + '" style="width:' + pct.toFixed(0) + '%"></i></div><span>' + (c === Infinity ? '+' + HORIZON + ' días' : dias(c)) + '</span></div>';
+  }
+  // Hora límite de un pedido que hay que hacer hoy.
+  function deadline(g) {
+    if (g.order !== today()) return null;
+    var c = +g.sup.cutoff_min; if (!c) return { txt: 'hoy', cls: '' };
+    var left = c - nowMin(); if (left <= 0) return { txt: 'hoy · la hora límite (' + mins(c) + ') ya ha pasado', cls: 'sk-red' };
+    return { txt: 'hoy antes de las ' + mins(c) + ' · quedan ' + (left >= 60 ? Math.floor(left / 60) + ' h ' : '') + (left % 60) + ' min', cls: left < 60 ? 'sk-amb' : '' };
+  }
+  function phoneWa(ph) { var d = String(ph || '').replace(/[^\d]/g, ''); if (d.length === 9) d = '34' + d; return d.length >= 11 ? d : ''; }
+  function waLink(sup, text) { var n = phoneWa(sup && sup.phone); return n ? '<a class="ad-btn is-small is-ghost" target="_blank" rel="noopener" href="https://wa.me/' + n + '?text=' + encodeURIComponent(text) + '">WhatsApp</a>' : ''; }
+  function csv(name, rows) {
+    var t = '﻿' + rows.map(function (r) { return r.map(function (c) { c = String(c == null ? '' : c); return /[;"\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(';'); }).join('\r\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv;charset=utf-8' })); a.download = name + '-' + today() + '.csv'; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
 
   // ── Panel ──
   function vPanel(b) {
     if (noData()) { b.innerHTML = emptyState(); return; }
     var items = activeItems(), val = items.reduce(function (n, i) { return n + Math.max(0, +i.stock) * +i.cost; }, 0);
-    var R = reco(), buy = R.groups.reduce(function (n, g) { return n + g.total; }, 0);
+    var R = reco(), buy = R.groups.reduce(function (n, g) { return n + g.total; }, 0), td = today();
     var crit = items.filter(function (i) { return status(i) === 'critico'; });
     var wd = items.filter(hasDemand), safe7 = wd.filter(function (i) { var p = project(i); return p.end.slice(0, 7).every(function (x) { return x >= -1e-9; }); }).length;
-    var risk = items.filter(function (i) { var s = status(i); return s === 'critico' || s === 'reponer' || s === 'bajo'; }).sort(function (a, b2) { return coverage(a) - coverage(b2); }).slice(0, 10);
-    var open = S.orders.filter(function (o) { return o.status === 'aprobado' || o.status === 'enviado'; });
+    var risk = items.filter(function (i) { var s = status(i); return s === 'critico' || s === 'reponer' || s === 'bajo'; }).sort(function (a, b2) { return coverage(a) - coverage(b2); }).slice(0, 8);
+    var open = S.orders.filter(function (o) { return o.status === 'aprobado' || o.status === 'enviado'; }).sort(function (a, b2) { return String(a.expected_on || '9').localeCompare(String(b2.expected_on || '9')); });
     var warn = [];
     R.noOffer.forEach(function (i) { warn.push('«' + esc(i.name) + '» se agota en menos de 7 días y no tiene proveedor con precio.'); });
     S.sup.filter(function (s) { return s.active && !s.email && !s.phone; }).forEach(function (s) { warn.push('«' + esc(s.name) + '» no tiene email ni teléfono.'); });
     S.recipes.filter(function (r) { return r.active; }).forEach(function (r) { var ls = S.lines.filter(function (l) { return l.recipe_id === r.id; }); if (!ls.length) warn.push('El escandallo «' + esc(r.name) + '» no tiene ingredientes.'); else if (ls.some(function (l) { var it = byId(S.items, l.item_id); return it && !+it.cost; })) warn.push('El escandallo «' + esc(r.name) + '» tiene ingredientes sin coste (se calcula con la primera entrada).'); });
-    b.innerHTML = demoBar() + '<div class="st-kpis">' + kpi('Valor del inventario', eur(Math.round(val * 100)), items.length + ' productos') + kpi('Compra recomendada', eur(buy), R.groups.length + ' pedido' + (R.groups.length === 1 ? '' : 's')) +
-      kpi('Productos críticos', String(crit.length), 'se agotan en menos de 2 días') + kpi('Disponibilidad prevista', wd.length ? num(safe7 * 100 / wd.length, 1) + ' %' : '—', 'sin rotura en 7 días') + '</div>' +
-      '<div class="st-grid"><div class="st-card"><h3>Productos con riesgo · próximos días</h3>' + (risk.length ? '<table class="ad-table"><tbody>' + risk.map(function (i) { var c = coverage(i); return '<tr><td><b>' + esc(i.name) + '</b><br><span class="ad-meta">' + num(+i.stock) + ' ' + unit(i) + ' disponibles</span></td><td class="nowrap">' + (c === Infinity ? '—' : dias(c)) + '</td><td>' + tag(status(i)) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="ad-meta">Nada en riesgo con la previsión actual.</p>') + '</div>' +
-      '<div class="st-card"><h3>Pedidos recomendados hoy</h3>' + (R.groups.length ? R.groups.map(function (g) { return '<p><b>' + esc(g.sup.name) + '</b> · ' + g.lines.length + ' ' + (g.lines.length === 1 ? 'línea' : 'líneas') + ' · ' + eur(g.total) + '<br><span class="ad-meta">llega ' + fmtD(g.deliver) + (g.urgent ? ' · <b>urgente</b>' : '') + (g.minOk ? '' : ' · no alcanza el mínimo') + '</span></p>'; }).join('') + '<button type="button" class="ad-btn is-small" data-sk="buy">Revisar y aprobar</button>' : '<p class="ad-meta">No hace falta pedir nada ahora.</p>') +
-      (R.deferred.length ? '<p class="ad-meta" style="margin-top:0.6rem">Pospuestos para agrupar (sin riesgo): ' + R.deferred.map(function (d) { return esc(d.it.name) + (d.on ? ' → ' + fmtD(d.on) : ''); }).join(', ') + '.</p>' : '') + '</div></div>' +
-      '<div class="st-grid"><div class="st-card"><h3>Pedidos por recibir</h3>' + (open.length ? '<table class="ad-table"><tbody>' + open.map(function (o) { var s = byId(S.sup, o.supplier_id); return '<tr><td><b>' + esc(s ? s.name : '—') + '</b><br><span class="ad-meta">' + ST[o.status] + '</span></td><td class="nowrap">' + (o.expected_on ? fmtD(o.expected_on) + (o.expected_on < today() ? ' <span class="sk-tag sk-red">retrasado</span>' : '') : '—') + '</td><td class="nowrap">' + eur(o.total_cents) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="ad-meta">No hay pedidos pendientes de recibir.</p>') + '</div>' +
-      '<div class="st-card"><h3>Avisos</h3>' + (warn.length ? '<ul class="sk-list">' + warn.slice(0, 8).map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul>' : '<p class="ad-meta">Todo en orden.</p>') + '</div></div>';
+    // Qué hay que hacer hoy
+    var todo = [];
+    R.groups.filter(function (g) { return g.order === td; }).forEach(function (g) {
+      var d = deadline(g);
+      todo.push('<div class="sk-todo ' + (g.urgent || (d && d.cls === 'sk-red') ? 'is-red' : d && d.cls ? 'is-amb' : '') + '"><div class="sk-todo-t"><b>Pedir a ' + esc(g.sup.name) + '</b><span>' + g.lines.length + ' ' + (g.lines.length === 1 ? 'línea' : 'líneas') + ' · ' + eur(g.total) + ' · llega ' + fmtD(g.deliver) + (g.urgent ? ' · <b>urgente</b>' : '') + '</span><small>' + (d ? d.txt : '') + '</small></div><button type="button" class="ad-btn is-small" data-sk="buy">Revisar pedido</button></div>');
+    });
+    open.filter(function (o) { return o.expected_on && o.expected_on <= td; }).forEach(function (o) {
+      var sp = byId(S.sup, o.supplier_id), late = o.expected_on < td;
+      todo.push('<div class="sk-todo ' + (late ? 'is-red' : 'is-grn') + '"><div class="sk-todo-t"><b>' + (late ? 'Retrasado: ' : 'Llega hoy: ') + esc(sp ? sp.name : '—') + '</b><span>' + eur(o.total_cents) + ' · esperado ' + fmtD(o.expected_on) + '</span><small>' + (late ? 'Revisa con el proveedor.' : 'Cuando llegue, compara con el albarán.') + '</small></div>' + btn('data-act="receive" data-id="' + o.id + '"', 'Recibir') + '</div>');
+    });
+    var later = R.groups.filter(function (g) { return g.order !== td; });
+    b.innerHTML = demoBar() + checklist() +
+      '<div class="sk-hoy"><h2 class="ad-sub">' + (todo.length ? 'Hoy toca' : 'Hoy') + ' <span class="ad-meta">· ' + fmtD(td) + '</span></h2>' + (todo.length ? '<div class="sk-todos">' + todo.join('') + '</div>' : '<div class="sk-todo is-grn"><div class="sk-todo-t"><b>Nada urgente hoy</b><span>No hay pedidos que hacer ni entregas pendientes.</span>' + (later.length ? '<small>Próximo pedido: ' + esc(later[0].sup.name) + ' el ' + fmtD(later[0].order) + '.</small>' : '') + '</div></div>') + '</div>' +
+      '<div class="st-kpis sk-kpis">' + kpi('Valor del inventario', eur(Math.round(val * 100)), items.length + ' productos') + kpi('Compra recomendada', eur(buy), R.groups.length + ' pedido' + (R.groups.length === 1 ? '' : 's'), R.groups.length ? 'sk-k-amb' : '') +
+      kpi('Productos críticos', String(crit.length), 'se agotan en menos de 2 días', crit.length ? 'sk-k-red' : 'sk-k-grn') + kpi('Disponibilidad prevista', wd.length ? num(safe7 * 100 / wd.length, 1) + ' %' : '—', 'sin rotura en 7 días', wd.length && safe7 === wd.length ? 'sk-k-grn' : '') + '</div>' +
+      '<div class="st-grid"><div class="st-card"><h3>Productos con riesgo</h3>' + (risk.length ? '<table class="ad-table sk-t2"><tbody>' + risk.map(function (i) { return '<tr><td><b>' + esc(i.name) + '</b><br><span class="ad-meta">' + num(+i.stock) + ' ' + unit(i) + '</span> ' + tag(status(i)) + '</td><td>' + covBar(i) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="ad-meta">Nada en riesgo con la previsión actual.</p>') + '</div>' +
+      '<div class="st-card"><h3>Pedidos recomendados</h3>' + (R.groups.length ? R.groups.map(function (g) { return '<div class="sk-row"><div><b>' + esc(g.sup.name) + '</b><br><span class="ad-meta">' + g.lines.length + ' ' + (g.lines.length === 1 ? 'línea' : 'líneas') + ' · llega ' + fmtD(g.deliver) + (g.urgent ? ' · <b>urgente</b>' : '') + (g.minOk ? '' : ' · no alcanza el mínimo') + '</span></div><b class="nowrap">' + eur(g.total) + '</b></div>'; }).join('') + '<button type="button" class="ad-btn is-small" data-sk="buy">Revisar y aprobar</button>' : '<p class="ad-meta">No hace falta pedir nada ahora.</p>') +
+      (R.deferred.length ? '<p class="ad-meta" style="margin-top:0.7rem">Pospuestos para agrupar (sin riesgo): ' + R.deferred.map(function (d) { return esc(d.it.name) + (d.on ? ' → ' + fmtD(d.on) : ''); }).join(', ') + '.</p>' : '') + '</div></div>' +
+      '<div class="st-grid"><div class="st-card"><h3>Pedidos por recibir</h3>' + (open.length ? '<table class="ad-table sk-t2"><tbody>' + open.map(function (o) { var sp = byId(S.sup, o.supplier_id); return '<tr><td><b>' + esc(sp ? sp.name : '—') + '</b><br><span class="ad-meta">' + ST[o.status] + '</span></td><td class="nowrap">' + (o.expected_on ? fmtD(o.expected_on) + (o.expected_on < td ? ' <span class="sk-tag sk-red">retrasado</span>' : '') : '—') + '</td><td class="nowrap">' + eur(o.total_cents) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="ad-meta">No hay pedidos pendientes de recibir.</p>') + '</div>' +
+      '<div class="st-card"><h3>Avisos</h3>' + (warn.length ? '<ul class="sk-list">' + warn.slice(0, 8).map(function (w) { return '<li>' + w + '</li>'; }).join('') + '</ul>' + (warn.length > 8 ? '<p class="ad-meta">y ' + (warn.length - 8) + ' más…</p>' : '') : '<p class="ad-meta">Todo en orden.</p>') + '</div></div>';
   }
 
   // ── Inventario ──
   function vInv(b) {
     if (noData()) { b.innerHTML = emptyState(); return; }
     var q = S.q.toLowerCase(), list = S.items.filter(function (i) { return (!q || (i.name + ' ' + i.category).toLowerCase().indexOf(q) !== -1) && (!S.loc || i.location === S.loc) && (!S.risk || ['critico', 'reponer', 'bajo'].indexOf(status(i)) !== -1); });
+    if (S.risk) list.sort(function (a, b2) { return coverage(a) - coverage(b2); });
     var tot = list.reduce(function (n, i) { return n + Math.max(0, +i.stock) * +i.cost; }, 0);
-    b.innerHTML = demoBar() + '<div class="ad-bar sk-bar"><input type="search" id="skQ" placeholder="Buscar producto" value="' + esc(S.q) + '"><select id="skLoc"><option value="">Todas las ubicaciones</option>' + Object.keys(LOC).map(function (k) { return '<option value="' + k + '"' + (S.loc === k ? ' selected' : '') + '>' + LOC[k] + '</option>'; }).join('') + '</select>' +
-      '<label class="sk-chk"><input type="checkbox" id="skRisk"' + (S.risk ? ' checked' : '') + '> Solo en riesgo</label>' +
-      '<span class="sk-sp"></span>' + (S.count ? '<button type="button" class="ad-btn is-small" data-act="saveCount">Guardar recuento</button><button type="button" class="ad-btn is-small is-ghost" data-act="cancelCount">Cancelar</button>' : btn('data-act="startCount"', 'Recuento', 'is-ghost') + btn('data-act="move"', 'Entrada / merma', 'is-ghost') + btn('data-act="newItem"', '+ Producto')) + '</div>' +
-      (S.count ? '<p class="ad-meta">Escribe lo que hay <b>de verdad</b> en cada producto (deja en blanco lo que no hayas contado). La diferencia con el stock teórico se guarda como ajuste: sirve para detectar mermas y fallos de escandallo.</p>' : '') +
-      '<div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Producto</th><th>Ubicación</th><th>Stock</th><th>Cobertura</th><th>Mínimo</th><th>Coste</th><th>Valor</th><th>Estado</th><th></th></tr></thead><tbody>' +
+    var nr = activeItems().filter(function (i) { return ['critico', 'reponer', 'bajo'].indexOf(status(i)) !== -1; }).length;
+    b.innerHTML = demoBar() + '<div class="ad-bar sk-bar"><input type="search" id="skQ" placeholder="Buscar producto o categoría" value="' + esc(S.q) + '"><select id="skLoc"><option value="">Todas las ubicaciones</option>' + Object.keys(LOC).map(function (k) { return '<option value="' + k + '"' + (S.loc === k ? ' selected' : '') + '>' + LOC[k] + '</option>'; }).join('') + '</select>' +
+      '<label class="sk-pill' + (S.risk ? ' is-on' : '') + '"><input type="checkbox" id="skRisk"' + (S.risk ? ' checked' : '') + '> En riesgo' + (nr ? ' <b>' + nr + '</b>' : '') + '</label>' +
+      '<span class="sk-sp"></span>' + (S.count ? '<button type="button" class="ad-btn is-small" data-act="saveCount">Guardar recuento</button><button type="button" class="ad-btn is-small is-ghost" data-act="cancelCount">Cancelar</button>' : btn('data-act="startCount"', 'Recuento', 'is-ghost') + btn('data-act="move"', 'Entrada / merma', 'is-ghost') + '<button type="button" class="ad-btn is-small is-ghost" data-act="csvInv">Exportar CSV</button>' + btn('data-act="newItem"', '+ Producto')) + '</div>' +
+      (S.count ? '<p class="sk-note">Escribe lo que hay <b>de verdad</b> en cada producto (deja en blanco lo que no hayas contado). La diferencia con el stock teórico se guarda como ajuste: sirve para detectar mermas y fallos de escandallo.</p>' : '') +
+      (list.length ? '<div class="ad-table-wrap"><table class="ad-table sk-rt sk-inv"><thead><tr><th>Producto</th><th>Stock</th><th>Cobertura</th><th>Mínimo</th><th>Valor</th><th>Estado</th><th></th></tr></thead><tbody>' +
       list.map(function (i) {
-        var c = coverage(i), st = status(i);
-        return '<tr' + (i.active ? '' : ' class="is-cancelled"') + '><td><b>' + esc(i.name) + '</b><br><span class="ad-meta">' + esc(i.category) + '</span></td><td>' + LOC[i.location] + '</td><td class="nowrap">' + (S.count ? '<input type="number" step="any" min="0" class="sk-in" data-count="' + i.id + '" placeholder="' + num(+i.stock) + '"> ' : '<b>' + num(+i.stock) + '</b> ') + unit(i) + '</td>' +
-          '<td class="nowrap">' + (hasDemand(i) ? (c === Infinity ? '+' + HORIZON + ' días' : dias(c)) : '—') + '</td><td>' + num(+i.safety) + '</td><td class="nowrap">' + (+i.cost ? eurN(+i.cost) + '/' + unit(i) : '—') + '</td><td class="nowrap">' + eurN(Math.max(0, +i.stock) * +i.cost) + '</td><td>' + tag(st) + '</td><td class="nowrap">' + btn('data-act="editItem" data-id="' + i.id + '"', 'Editar', 'is-ghost') + '</td></tr>';
-      }).join('') + '</tbody></table></div><p class="ad-meta">' + list.length + ' productos · valor ' + eurN(tot) + '</p>' +
+        var st = status(i);
+        return '<tr class="sk-st-' + st + (i.active ? '' : ' is-cancelled') + '"><td data-l="Producto"><b>' + esc(i.name) + '</b><br><span class="ad-meta">' + esc(i.category) + (i.category ? ' · ' : '') + LOC[i.location] + '</span></td><td data-l="Stock" class="nowrap">' + (S.count ? '<input type="number" step="any" min="0" class="sk-in" data-count="' + i.id + '" placeholder="' + num(+i.stock) + '"> ' : '<b>' + num(+i.stock) + '</b> ') + unit(i) + '</td>' +
+          '<td data-l="Cobertura">' + covBar(i) + '</td><td data-l="Mínimo">' + num(+i.safety) + ' ' + unit(i) + '</td><td data-l="Valor" class="nowrap">' + eurN(Math.max(0, +i.stock) * +i.cost) + (+i.cost ? '<br><span class="ad-meta">' + eurN(+i.cost) + '/' + unit(i) + '</span>' : '') + '</td><td data-l="Estado">' + tag(st) + '</td><td class="nowrap sk-end">' + btn('data-act="editItem" data-id="' + i.id + '"', 'Editar', 'is-ghost') + '</td></tr>';
+      }).join('') + '</tbody></table></div><p class="ad-meta">' + list.length + ' productos · valor ' + eurN(tot) + '</p>' : '<div class="sk-none"><b>' + (S.q || S.loc || S.risk ? 'Ningún producto coincide con el filtro.' : 'Aún no hay productos.') + '</b>' + (S.q || S.loc || S.risk ? '<button type="button" class="ad-btn is-small is-ghost" data-act="clearFilters">Quitar filtros</button>' : btn('data-act="newItem"', '+ Producto')) + '</div>') +
       (S.moves.length ? '<details class="st-card"><summary>Últimas mermas y recuentos</summary><table class="ad-table"><tbody>' + S.moves.slice(0, 20).map(function (m) { return '<tr><td class="nowrap">' + fmtD(m.moved_at.slice(0, 10)) + '</td><td>' + esc(m.stock_items ? m.stock_items.name : '') + '</td><td>' + (m.kind === 'merma' ? 'Merma' : 'Recuento') + '</td><td class="nowrap">' + (m.qty > 0 ? '+' : '') + num(+m.qty) + ' ' + esc(m.stock_items ? UN[m.stock_items.unit] : '') + '</td><td class="ad-meta">' + esc(m.note || '') + '</td></tr>'; }).join('') + '</tbody></table></details>' : '');
   }
   root.addEventListener('input', function (e) { if (e.target.id === 'skQ') { S.q = e.target.value; var pos = e.target.selectionStart; vInv(document.getElementById('skBody')); var q = document.getElementById('skQ'); q.focus(); q.setSelectionRange(pos, pos); } });
@@ -297,43 +375,55 @@
   function vBuy(b) {
     if (noData()) { b.innerHTML = emptyState(); return; }
     var R = reco();
-    b.innerHTML = demoBar() + '<h2 class="ad-sub">Pedidos recomendados</h2><p class="ad-meta">El motor calcula cuánto pedir a cada proveedor para que llegue a tiempo y cubra hasta la siguiente entrega, eligiendo el coste efectivo más bajo de toda la cesta (precio, aplazamiento de pago, fiabilidad y pedido mínimo). Tú revisas, cambias cantidades si quieres y aprobáis.</p>' +
+    b.innerHTML = demoBar() + '<div class="sk-head"><div><h2 class="ad-sub">Pedidos recomendados</h2><p class="ad-meta">El motor elige a quién pedir cada cosa para que llegue a tiempo al menor coste real (precio, plazo de pago, fiabilidad y mínimo). Cambia cantidades si quieres y aprueba.</p></div></div>' +
       (R.groups.length ? R.groups.map(function (g, gi) {
-        return '<div class="st-card"><h3>' + esc(g.sup.name) + ' · llega ' + fmtD(g.deliver) + (g.urgent ? ' <span class="sk-tag sk-red">urgente</span>' : '') + '</h3><p class="ad-meta">Pedir ' + (g.order === today() ? 'hoy' : 'el ' + fmtD(g.order)) + (g.sup.cutoff_min ? ' antes de las ' + mins(g.sup.cutoff_min) : '') + ' · pago ' + (+g.sup.payment_days ? 'a ' + g.sup.payment_days + ' días (vence ' + fmtD(g.due) + ')' : 'al contado') + ' · fiabilidad ' + num(supRel(g.sup) * 100, 0) + ' %</p>' +
-          '<table class="ad-table"><thead><tr><th>Producto</th><th>Envases</th><th>Cantidad</th><th>Importe</th><th>Por qué</th><th></th></tr></thead><tbody>' + g.lines.map(function (l) {
+        var d = deadline(g), minPct = +g.sup.min_order_cents ? Math.min(100, Math.round(g.total * 100 / g.sup.min_order_cents)) : 100;
+        return '<section class="st-card sk-po' + (g.urgent ? ' is-urgent' : '') + '"><header class="sk-po-h"><div><h3>' + esc(g.sup.name) + (g.urgent ? ' <span class="sk-tag sk-red">urgente</span>' : '') + '</h3>' +
+          '<div class="sk-chips"><span class="sk-chip">Llega <b>' + fmtD(g.deliver) + '</b></span><span class="sk-chip ' + (d ? d.cls : '') + '">Pedir ' + (d ? d.txt : 'el <b>' + fmtD(g.order) + '</b>' + (g.sup.cutoff_min ? ' antes de las ' + mins(g.sup.cutoff_min) : '')) + '</span><span class="sk-chip">' + (+g.sup.payment_days ? 'Pago a ' + g.sup.payment_days + ' días · vence ' + fmtD(g.due) : 'Pago al contado') + '</span><span class="sk-chip">Fiabilidad ' + num(supRel(g.sup) * 100, 0) + ' %</span></div></div>' +
+          '<div class="sk-po-t"><b>' + eur(g.total) + '</b>' + (+g.sup.payment_days ? '<small>valor actual ' + eurN(g.pv / 100) + '</small>' : '') + '</div></header>' +
+          (+g.sup.min_order_cents ? '<div class="sk-min ' + (g.minOk ? 'is-ok' : 'is-no') + '"><div class="sk-prog"><i style="width:' + minPct + '%"></i></div><span>' + (g.minOk ? 'Cumple el mínimo de ' + eur(g.sup.min_order_cents) : 'Faltan ' + eur(g.sup.min_order_cents - g.total) + ' para el mínimo de ' + eur(g.sup.min_order_cents)) + '</span></div>' : '') +
+          '<div class="sk-lns">' + g.lines.map(function (l) {
             var key = l.item.id + '|' + l.sup.id;
-            return '<tr><td><b>' + esc(l.item.name) + '</b><br><span class="ad-meta">' + esc(l.offer.format) + ' · ' + eur(l.offer.price_cents) + '</span></td><td><input type="number" class="sk-in" min="1" step="1" value="' + l.packs + '" data-pk="' + key + '"></td><td class="nowrap">' + num(l.packs * l.offer.pack_qty) + ' ' + unit(l.item) + '</td><td class="nowrap">' + eur(l.cash) + '</td><td class="ad-meta">' + esc(lineText(l)) + (l.edited ? ' · <b>cambiado (recomendado: ' + num(l.recPacks) + ')</b>' : '') + '</td><td><button type="button" class="ad-btn is-small is-ghost" data-act="dropLine" data-key="' + key + '">Quitar</button></td></tr>';
-          }).join('') + '</tbody></table>' +
-          '<p><b>Total ' + eur(g.total) + '</b>' + (+g.sup.payment_days ? ' · valor actual ' + eurN(g.pv / 100) + ' (ahorro financiero ' + eurN((g.total - g.pv) / 100) + ')' : '') + (g.minOk ? '' : ' · <span class="sk-tag sk-red">No alcanza el mínimo de ' + eur(g.sup.min_order_cents) + '</span>') + '</p>' +
-          '<div class="ad-actions" style="display:flex;gap:0.5rem;flex-wrap:wrap">' + btn('data-act="approve" data-g="' + gi + '"', 'Aprobar pedido') + (validMail(g.sup.email) ? btn('data-act="approve" data-send="1" data-g="' + gi + '"', 'Aprobar y enviar por email', '') : '<span class="ad-meta">Sin email del proveedor: añádelo en su ficha para enviarle el pedido directamente.</span>') + '<button type="button" class="ad-btn is-small is-ghost" data-act="copyOrder" data-g="' + gi + '">Copiar texto del pedido</button></div></div>';
-      }).join('') : '<div class="st-card"><p>No hace falta pedir nada ahora mismo: la previsión está cubierta hasta las próximas entregas.</p></div>') +
+            return '<div class="sk-ln"><div class="sk-ln-n"><b>' + esc(l.item.name) + '</b><small>' + esc(l.offer.format) + ' · ' + eur(l.offer.price_cents) + '</small><small class="sk-why">' + esc(lineText(l)) + (l.edited ? ' · <b>cambiado (recomendado: ' + num(l.recPacks) + ')</b>' : '') + '</small></div>' +
+              '<div class="sk-step" role="group" aria-label="Envases de ' + esc(l.item.name) + '"><button type="button" data-act="step" data-key="' + key + '" data-n="' + l.packs + '" data-d="-1" aria-label="Menos"' + (l.packs <= 1 ? ' disabled' : '') + '>−</button><input type="number" min="1" step="1" value="' + l.packs + '" data-pk="' + key + '" aria-label="Envases"><button type="button" data-act="step" data-key="' + key + '" data-n="' + l.packs + '" data-d="1" aria-label="Más">+</button></div>' +
+              '<div class="sk-ln-q"><b>' + eur(l.cash) + '</b><small>' + num(l.packs * l.offer.pack_qty) + ' ' + unit(l.item) + '</small></div><button type="button" class="sk-x" data-act="dropLine" data-key="' + key + '" aria-label="Quitar ' + esc(l.item.name) + '" title="Quitar de este pedido">×</button></div>';
+          }).join('') + '</div>' +
+          '<footer class="sk-act">' + btn('data-act="approve" data-g="' + gi + '"', 'Aprobar pedido', validMail(g.sup.email) ? 'is-ghost' : '') + (validMail(g.sup.email) ? btn('data-act="approve" data-send="1" data-g="' + gi + '"', 'Aprobar y enviar por email', '') : '') + waLink(g.sup, orderText(g)) +
+          '<button type="button" class="ad-btn is-small is-ghost" data-act="copyOrder" data-g="' + gi + '">Copiar texto</button>' + (validMail(g.sup.email) ? '' : '<span class="ad-meta">Añade el email del proveedor en su ficha para enviarle el pedido directamente.</span>') + '</footer></section>';
+      }).join('') : '<div class="sk-todo is-grn"><div class="sk-todo-t"><b>No hace falta pedir nada ahora</b><span>La previsión está cubierta hasta las próximas entregas.</span></div></div>') +
       (R.deferred.length ? '<div class="st-card"><h3>Pospuestos para agrupar</h3><p class="ad-meta">No hay riesgo de rotura ni caducidad si esperan; se pedirán junto con otros productos para alcanzar el mínimo del proveedor.</p><ul class="sk-list">' + R.deferred.map(function (d) { return '<li><b>' + esc(d.it.name) + '</b> · ' + esc(d.sup.name) + (d.on ? ' → pedir el ' + fmtD(d.on) : '') + '</li>'; }).join('') + '</ul></div>' : '') +
       (R.noOffer.length ? '<div class="st-card"><h3>Sin proveedor</h3><ul class="sk-list">' + R.noOffer.map(function (i) { return '<li><b>' + esc(i.name) + '</b> se agota en ' + num(coverage(i), 1) + ' días y no tiene precio de ningún proveedor.</li>'; }).join('') + '</ul></div>' : '') +
-      '<div class="ad-bar sk-bar" style="margin-top:1.4rem"><h2 class="ad-sub" style="margin:0">Pedidos</h2>' + btn('data-act="scan"', 'Escanear albarán', '') + '</div>' + ordersTable();
+      '<div class="sk-head sk-gap"><h2 class="ad-sub">Pedidos</h2><span class="sk-sp"></span>' + (S.orders.length ? '<button type="button" class="ad-btn is-small is-ghost" data-act="csvOrd">Exportar CSV</button>' : '') + btn('data-act="scan"', 'Escanear albarán', '') + '</div>' + ordersTable();
   }
   function ordersTable() {
-    if (!S.orders.length) return '<p class="ad-meta">Aún no hay pedidos.</p>';
-    return '<div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Proveedor</th><th>Pedido</th><th>Entrega</th><th>Líneas</th><th>Importe</th><th>Pago</th><th>Estado</th><th></th></tr></thead><tbody>' + S.orders.map(function (o) {
+    if (!S.orders.length) return '<div class="sk-none"><b>Aún no hay pedidos.</b><span class="ad-meta">Cuando apruebes uno aparecerá aquí con su seguimiento.</span></div>';
+    var OT = { borrador: 'sk-gry', aprobado: 'sk-amb', enviado: 'sk-amb', recibido: 'sk-grn', cancelado: 'sk-gry' };
+    return '<div class="ad-table-wrap"><table class="ad-table sk-rt"><thead><tr><th>Proveedor</th><th>Pedido</th><th>Entrega</th><th>Líneas</th><th>Importe</th><th>Pago</th><th>Estado</th><th></th></tr></thead><tbody>' + S.orders.map(function (o) {
       var s = byId(S.sup, o.supplier_id), ls = o.stock_order_lines || [], pending = o.status === 'aprobado' || o.status === 'enviado';
-      return '<tr><td><b>' + esc(s ? s.name : '—') + '</b></td><td class="nowrap">' + fmtD(o.ordered_on) + '</td><td class="nowrap">' + (o.expected_on ? fmtD(o.expected_on) : '—') + '</td><td>' + ls.map(function (l) { var it = byId(S.items, l.item_id); var dv = l.rec_packs != null && +l.rec_packs !== +l.packs ? ' <span class="ad-meta">(rec. ' + num(+l.rec_packs) + ')</span>' : ''; return esc(it ? it.name : '?') + ' × ' + num(+l.packs) + dv; }).join('<br>') + '</td><td class="nowrap">' + eur(o.total_cents) + '</td><td class="nowrap">' + (o.due_on ? (o.paid_at ? 'Pagado' : 'vence ' + fmtD(o.due_on)) : '—') + '</td><td>' + ST[o.status] + (o.sent_to ? '<br><span class="ad-meta">enviado a ' + esc(o.sent_to) + '</span>' : '') + '</td><td class="nowrap">' +
-        (pending ? btn('data-act="receive" data-id="' + o.id + '"', 'Recibir') + (validMail(s && s.email) ? btn('data-act="mail" data-id="' + o.id + '"', o.sent_to ? 'Reenviar por email' : 'Enviar por email', 'is-ghost') : '') + (o.status === 'aprobado' ? btn('data-act="sent" data-id="' + o.id + '"', 'Marcar enviado', 'is-ghost') : '') + btn('data-act="cancelOrder" data-id="' + o.id + '"', 'Cancelar', 'is-ghost is-danger') : '') + '</td></tr>';
+      return '<tr' + (o.status === 'cancelado' ? ' class="is-cancelled"' : '') + '><td data-l="Proveedor"><b>' + esc(s ? s.name : '—') + '</b></td><td data-l="Pedido" class="nowrap">' + fmtD(o.ordered_on) + '</td><td data-l="Entrega" class="nowrap">' + (o.expected_on ? fmtD(o.expected_on) + (pending && o.expected_on < today() ? ' <span class="sk-tag sk-red">retrasado</span>' : '') : '—') + '</td><td data-l="Líneas">' + ls.map(function (l) { var it = byId(S.items, l.item_id); var dv = l.rec_packs != null && +l.rec_packs !== +l.packs ? ' <span class="ad-meta">(rec. ' + num(+l.rec_packs) + ')</span>' : ''; return esc(it ? it.name : '?') + ' × ' + num(+l.packs) + dv; }).join('<br>') + '</td><td data-l="Importe" class="nowrap"><b>' + eur(o.total_cents) + '</b></td><td data-l="Pago" class="nowrap">' + (o.due_on ? (o.paid_at ? '<span class="sk-tag sk-grn">Pagado</span>' : 'vence ' + fmtD(o.due_on)) : '—') + '</td><td data-l="Estado"><span class="sk-tag ' + OT[o.status] + '">' + ST[o.status] + '</span>' + (o.sent_to ? '<br><span class="ad-meta">enviado a ' + esc(o.sent_to) + '</span>' : '') + '</td><td class="sk-end"><div class="sk-acts">' +
+        (pending ? btn('data-act="receive" data-id="' + o.id + '"', 'Recibir') + (validMail(s && s.email) ? btn('data-act="mail" data-id="' + o.id + '"', o.sent_to ? 'Reenviar email' : 'Enviar email', 'is-ghost') : '') + waLink(s, orderTextO(o)) + (o.status === 'aprobado' ? btn('data-act="sent" data-id="' + o.id + '"', 'Marcar enviado', 'is-ghost') : '') + btn('data-act="cancelOrder" data-id="' + o.id + '"', 'Cancelar', 'is-ghost is-danger') : (o.status === 'recibido' && o.due_on && !o.paid_at ? btn('data-act="paid" data-id="' + o.id + '"', 'Marcar pagado', 'is-ghost') : '')) + '</div></td></tr>';
     }).join('') + '</tbody></table></div>';
   }
   function validMail(e) { return /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(String(e || '').trim()); }
+  function orderTextO(o) {
+    return 'Pedido ROCE' + (o.expected_on ? ' para ' + fmtD(o.expected_on) : '') + '\n' + (o.stock_order_lines || []).map(function (l) { var it = byId(S.items, l.item_id), of = byId(S.offers, l.offer_id); return '- ' + num(+l.packs) + ' × ' + (of ? of.format + ' ' : '') + (it ? it.name : ''); }).join('\n') + '\nGracias.';
+  }
   function orderText(g) {
     return 'Pedido ROCE para ' + fmtD(g.deliver) + '\n' + g.lines.map(function (l) { return '- ' + l.packs + ' × ' + l.offer.format + ' ' + l.item.name; }).join('\n') + '\nGracias.';
   }
 
   // ── Proveedores ──
   function vSup(b) {
-    b.innerHTML = demoBar() + '<div class="ad-bar sk-bar"><span class="sk-sp"></span>' + btn('data-act="newSup"', '+ Proveedor') + '</div>' + (S.sup.length ? '<ul class="ad-list">' + S.sup.map(function (s) {
-      var del = deliveries(s, 1)[0], offers = S.offers.filter(function (o) { return o.supplier_id === s.id && o.active; });
-      return '<li class="ad-card"><div><div class="ad-name">' + esc(s.name) + (s.active ? '' : ' <span class="ad-tag">Inactivo</span>') + '</div>' +
-        '<div class="ad-meta">Pide: ' + (s.order_days || []).map(function (d) { return DL[d - 1]; }).join(' ') + ' hasta las ' + mins(s.cutoff_min) + ' · reparte: ' + (s.delivery_days || []).map(function (d) { return DL[d - 1]; }).join(' ') + ' · plazo ' + s.lead_days + ' día' + (s.lead_days === 1 ? '' : 's') + '</div>' +
-        '<div class="ad-meta">Pago ' + (+s.payment_days ? 'a ' + s.payment_days + ' días' : 'al contado') + ' · mínimo ' + (+s.min_order_cents ? eur(s.min_order_cents) : 'sin mínimo') + ' · fiabilidad ' + num(supRel(s) * 100, 0) + ' % (' + s.fill_n + ' recepciones) · ' + offers.length + ' productos con precio</div>' +
-        '<div class="ad-meta">' + (del ? 'Próxima entrega si pides ' + (del.order === today() ? 'hoy' : 'el ' + fmtD(del.order)) + ': <b>' + fmtD(del.deliver) + '</b>' : 'Sin días de pedido válidos') + (s.email || s.phone ? ' · ' + esc([s.contact, s.email, s.phone].filter(Boolean).join(' · ')) : ' · <b>sin datos de contacto</b>') + '</div></div>' +
-        '<div class="ad-actions">' + btn('data-act="editSup" data-id="' + s.id + '"', 'Editar', 'is-ghost') + '</div></li>';
-    }).join('') + '</ul>' : emptyState());
+    function week(a) { return '<span class="sk-wk">' + DL.map(function (l, n) { return '<i class="' + ((a || []).indexOf(n + 1) !== -1 ? 'on' : '') + '">' + l + '</i>'; }).join('') + '</span>'; }
+    b.innerHTML = demoBar() + '<div class="ad-bar sk-bar"><span class="ad-meta">' + S.sup.length + ' proveedor' + (S.sup.length === 1 ? '' : 'es') + '</span><span class="sk-sp"></span>' + btn('data-act="newSup"', '+ Proveedor') + '</div>' + (S.sup.length ? '<div class="sk-cards">' + S.sup.map(function (s) {
+      var del = deliveries(s, 1)[0], offers = S.offers.filter(function (o) { return o.supplier_id === s.id && o.active; }), rel = supRel(s) * 100, contact = [s.contact, s.email, s.phone].filter(Boolean);
+      return '<article class="st-card sk-sup' + (s.active ? '' : ' is-off') + '"><header><div><h3>' + esc(s.name) + (s.active ? '' : ' <span class="sk-tag sk-gry">Inactivo</span>') + '</h3>' +
+        '<p class="ad-meta">' + (contact.length ? esc(contact.join(' · ')) : '<b class="sk-warn">Sin datos de contacto</b>') + (s.email && !validMail(s.email) ? ' · <b class="sk-warn">email no válido</b>' : '') + '</p></div>' + btn('data-act="editSup" data-id="' + s.id + '"', 'Editar', 'is-ghost') + '</header>' +
+        '<dl class="sk-dl"><div><dt>Pides</dt><dd>' + week(s.order_days) + '<small>hasta las ' + mins(s.cutoff_min) + '</small></dd></div><div><dt>Reparte</dt><dd>' + week(s.delivery_days) + '<small>plazo ' + s.lead_days + ' día' + (s.lead_days === 1 ? '' : 's') + '</small></dd></div>' +
+        '<div><dt>Pago</dt><dd>' + (+s.payment_days ? 'a ' + s.payment_days + ' días' : 'al contado') + '</dd></div><div><dt>Mínimo</dt><dd>' + (+s.min_order_cents ? eur(s.min_order_cents) : 'sin mínimo') + '</dd></div>' +
+        '<div><dt>Fiabilidad</dt><dd><span class="sk-tag ' + (rel >= 90 ? 'sk-grn' : rel >= 75 ? 'sk-amb' : 'sk-red') + '">' + num(rel, 0) + ' %</span><small>' + s.fill_n + ' recepciones</small></dd></div><div><dt>Productos</dt><dd>' + offers.length + '<small>con precio</small></dd></div></dl>' +
+        '<footer>' + (del ? 'Si pides ' + (del.order === today() ? '<b>hoy</b>' : 'el <b>' + fmtD(del.order) + '</b>') + ', llega <b>' + fmtD(del.deliver) + '</b>' : '<span class="sk-warn">Sin días de pedido válidos</span>') + '</footer></article>';
+    }).join('') + '</div>' : emptyState());
   }
 
   // ── Carta de Ágora: lo que vendemos ──
@@ -452,7 +542,7 @@
       var q = function (x) { return m.querySelector(x); };
       function sync() { var sc = q('#upScope').value; q('#upFamW').hidden = sc !== 'family'; q('#upItemW').hidden = sc !== 'item'; }
       q('#upScope').addEventListener('change', sync); sync();
-      var del = q('#upDel'); if (del) del.addEventListener('click', function () { if (confirm('¿Borrar este periodo?')) api('stock_uplifts?id=eq.' + u.id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { m.remove(); return reload('Periodo borrado.'); }).catch(fail); });
+      var del = q('#upDel'); if (del) del.addEventListener('click', function () { ask('¿Borrar este periodo?', 'Borrar', true).then(function (ok) { if (ok) api('stock_uplifts?id=eq.' + u.id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { m.remove(); return reload('Periodo borrado.'); }).catch(fail); }); });
       q('#upSave').addEventListener('click', function () {
         var msg = q('#upMsg'), sc = q('#upScope').value, pct = parseFloat(q('#upPct').value), a = q('#upFrom').value, z = q('#upTo').value;
         function bad(t) { msg.textContent = t; msg.hidden = false; }
@@ -521,7 +611,7 @@
     var el = e.target.closest('[data-act]'); if (!el) return;
     var act = el.dataset.act, id = el.dataset.id;
     if (act === 'loadDemo') { el.disabled = true; api('rpc/stock_load_demo', { method: 'POST', body: {} }).then(function () { return reload('Datos de ejemplo cargados.'); }).catch(function (x) { el.disabled = false; fail(x); }); }
-    else if (act === 'clearDemo') { if (confirm('¿Borrar los datos de ejemplo (proveedores, productos, escandallos, ventas y pedidos de ejemplo)? Lo que hayas creado tú no se toca.')) api('rpc/stock_clear_demo', { method: 'POST', body: {} }).then(function () { return reload('Datos de ejemplo borrados.'); }).catch(fail); }
+    else if (act === 'clearDemo') { ask('¿Borrar los datos de ejemplo (proveedores, productos, escandallos, ventas y pedidos de ejemplo)? Lo que hayas creado tú no se toca.', 'Borrar ejemplos', true).then(function (ok) { if (ok) api('rpc/stock_clear_demo', { method: 'POST', body: {} }).then(function () { return reload('Datos de ejemplo borrados.'); }).catch(fail); }); }
     else if (act === 'scan') scanAlbaran(null);
     else if (act === 'agSync') agSync(el);
     else if (act === 'recipeFor') { var uu = agUnits().map[el.dataset.key]; if (uu) openRecipe(null, uu); }
@@ -538,19 +628,23 @@
     else if (act === 'startCount') { S.count = true; render(); }
     else if (act === 'cancelCount') { S.count = false; render(); }
     else if (act === 'saveCount') saveCount();
+    else if (act === 'step') { var k2 = el.dataset.key, n2 = Math.max(1, (+el.dataset.n || 1) + (+el.dataset.d || 0)); S.edit[k2] = n2; render(); }
+    else if (act === 'clearFilters') { S.q = ''; S.loc = ''; S.risk = false; render(); }
+    else if (act === 'csvInv') csv('inventario', [['Producto', 'Categoría', 'Ubicación', 'Unidad', 'Stock', 'Mínimo', 'Coste unitario (€)', 'Valor (€)', 'Cobertura (días)', 'Estado']].concat(S.items.filter(function (i) { return i.active; }).map(function (i) { var c = coverage(i); return [i.name, i.category, LOC[i.location], unit(i), num(+i.stock, 2), num(+i.safety, 2), num(+i.cost, 2), num(Math.max(0, +i.stock) * +i.cost, 2), hasDemand(i) ? (c === Infinity ? '+' + HORIZON : num(c, 1)) : '', STL[status(i)][0]]; })));
+    else if (act === 'csvOrd') csv('pedidos', [['Proveedor', 'Pedido', 'Entrega', 'Estado', 'Importe (€)', 'Vence', 'Pagado', 'Líneas']].concat(S.orders.map(function (o) { var sp = byId(S.sup, o.supplier_id); return [sp ? sp.name : '', o.ordered_on, o.expected_on || '', ST[o.status], num(o.total_cents / 100, 2), o.due_on || '', o.paid_at ? 'sí' : '', (o.stock_order_lines || []).map(function (l) { var it = byId(S.items, l.item_id); return (it ? it.name : '?') + ' x' + num(+l.packs); }).join(' | ')]; })));
     else if (act === 'dropLine') { S.drop[el.dataset.key] = true; render(); }
     else if (act === 'approve') approve(+el.dataset.g, el, !!el.dataset.send);
     else if (act === 'mail') sendOrder(id, el);
     else if (act === 'copyOrder') { var g = reco().groups[+el.dataset.g]; if (g && navigator.clipboard) navigator.clipboard.writeText(orderText(g)).then(function () { flash('Pedido copiado: pégalo en WhatsApp o en el email.', 'ok'); }); }
     else if (act === 'receive') openReceive(byId(S.orders, id));
     else if (act === 'sent') api('stock_orders?id=eq.' + id, { method: 'PATCH', body: { status: 'enviado' }, prefer: 'return=minimal' }).then(function () { return reload('Pedido marcado como enviado.'); }).catch(fail);
-    else if (act === 'cancelOrder') { if (confirm('¿Cancelar este pedido?')) api('stock_orders?id=eq.' + id, { method: 'PATCH', body: { status: 'cancelado' }, prefer: 'return=minimal' }).then(function () { return reload('Pedido cancelado.'); }).catch(fail); }
+    else if (act === 'cancelOrder') { ask('¿Cancelar este pedido?', 'Cancelar pedido', true).then(function (ok) { if (ok) api('stock_orders?id=eq.' + id, { method: 'PATCH', body: { status: 'cancelado' }, prefer: 'return=minimal' }).then(function () { return reload('Pedido cancelado.'); }).catch(fail); }); }
     else if (act === 'paid') api('stock_orders?id=eq.' + id, { method: 'PATCH', body: { paid_at: new Date().toISOString() }, prefer: 'return=minimal' }).then(function () { return reload('Marcado como pagado.'); }).catch(fail);
     else if (act === 'sale') {
       var qty = parseFloat(document.getElementById('rsQty').value); if (!(qty > 0)) return;
       api('rpc/stock_register_sale', { method: 'POST', body: { p_recipe: document.getElementById('rsRecipe').value, p_qty: qty, p_day: document.getElementById('rsDay').value, p_extra: document.getElementById('rsExtra').value === '1', p_note: '' } }).then(function () { return reload('Venta registrada: ingredientes descontados.'); }).catch(fail);
     }
-    else if (act === 'delSale') { if (confirm('¿Anular esta venta? Los ingredientes vuelven al almacén.')) api('stock_sales?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { return reload('Venta anulada.'); }).catch(fail); }
+    else if (act === 'delSale') { ask('¿Anular esta venta? Los ingredientes vuelven al almacén.', 'Anular venta', true).then(function (ok) { if (ok) api('stock_sales?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { return reload('Venta anulada.'); }).catch(fail); }); }
   });
 
   function saveCfg() {
@@ -562,19 +656,23 @@
   function sendOrder(id, el, noAsk) {
     var o = byId(S.orders, id), s = o && byId(S.sup, o.supplier_id);
     if (!o || !s || !validMail(s.email)) { flash('Este proveedor no tiene un email válido en su ficha.', 'error'); return Promise.resolve(false); }
-    if (!noAsk && !confirm('¿Enviar este pedido a ' + s.name + ' (' + s.email.trim() + ')? Recibirás copia y sus respuestas te llegarán a ti.')) return Promise.resolve(false);
-    if (el) el.disabled = true;
-    return callFn('stock-order-email', { order_id: id }).then(function (r) {
+    return (noAsk ? Promise.resolve(true) : ask('¿Enviar este pedido a <b>' + esc(s.name) + '</b> (' + esc(s.email.trim()) + ')? Recibirás copia y sus respuestas te llegarán a ti.', 'Enviar pedido')).then(function (ok) {
+      if (!ok) return false;
+      if (el) el.disabled = true;
+      return callFn('stock-order-email', { order_id: id }).then(function (r) {
       if (r.ok) return reload('Pedido enviado a ' + r.d.to + '.').then(function () { return true; });
       if (el) el.disabled = false;
       var d = r.d || {}; flash(d.error === 'not_configured' ? 'El envío de emails aún no está activado en el servidor.' : d.error === 'no_email' ? 'El proveedor no tiene un email válido.' : d.error === 'bad_status' ? 'Este pedido ya no se puede enviar (recibido o cancelado).' : d.error === 'send_failed' ? 'El servicio de correo ha rechazado el envío. Inténtalo de nuevo o envíalo a mano.' : r.status === 404 ? 'El envío de pedidos por email aún no está instalado en el servidor.' : 'No se ha podido enviar el pedido (' + r.status + ').', 'error');
       return false;
-    }).catch(function () { if (el) el.disabled = false; flash('No se ha podido contactar con el servidor.', 'error'); return false; });
+      }).catch(function () { if (el) el.disabled = false; flash('No se ha podido contactar con el servidor.', 'error'); return false; });
+    });
   }
   function approve(gi, el, send) {
     var g = reco().groups[gi]; if (!g) return;
-    if (send && !confirm('Se aprobará el pedido y se enviará a ' + g.sup.name + ' (' + g.sup.email.trim() + '). Recibirás copia. ¿Continuar?')) return;
-    if (!g.minOk && !confirm('Este pedido no alcanza el mínimo del proveedor (' + eur(g.sup.min_order_cents) + '). ¿Aprobarlo igualmente?')) return;
+    var q1 = !g.minOk ? ask('Este pedido no alcanza el mínimo de <b>' + esc(g.sup.name) + '</b> (' + eur(g.sup.min_order_cents) + '). ¿Aprobarlo igualmente?', 'Aprobar igualmente') : Promise.resolve(true);
+    q1.then(function (ok) { return ok && send ? ask('Se aprobará el pedido y se enviará a <b>' + esc(g.sup.name) + '</b> (' + esc(g.sup.email.trim()) + '). Recibirás copia. ¿Continuar?', 'Aprobar y enviar') : ok; }).then(function (ok) { if (ok) doApprove(g, el, send); });
+  }
+  function doApprove(g, el, send) {
     el.disabled = true; var newId = null;
     var email = (A.session() || {}).email || '';
     api('stock_orders', { method: 'POST', body: { supplier_id: g.sup.id, status: 'aprobado', ordered_on: today(), expected_on: g.deliver, total_cents: g.total, due_on: g.due, approved_by: email }, prefer: 'return=representation' }).then(function (r) {
@@ -604,7 +702,7 @@
       '<div class="ad-actions" style="display:flex;gap:0.5rem;margin-top:1rem"><button type="button" class="ad-btn" id="itSave">Guardar</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button>' + (it ? '<button type="button" class="ad-btn is-ghost is-danger" id="itDel">Archivar</button>' : '') + '</div>', function (m) {
       var add = m.querySelector('#itAddOffer'); if (add) add.addEventListener('click', function () { m.querySelector('#itOffers').insertAdjacentHTML('beforeend', offRow()); });
       m.addEventListener('click', function (e) { var d = e.target.closest('[data-delrow]'); if (d) d.closest('tr').remove(); });
-      var del = m.querySelector('#itDel'); if (del) del.addEventListener('click', function () { if (confirm('¿Archivar este producto? Deja de aparecer en recomendaciones; el historial se conserva.')) api('stock_items?id=eq.' + it.id, { method: 'PATCH', body: { active: false }, prefer: 'return=minimal' }).then(function () { m.remove(); return reload('Producto archivado.'); }).catch(fail); });
+      var del = m.querySelector('#itDel'); if (del) del.addEventListener('click', function () { ask('¿Archivar este producto? Deja de aparecer en recomendaciones; el historial se conserva.', 'Archivar', true).then(function (ok) { if (ok) api('stock_items?id=eq.' + it.id, { method: 'PATCH', body: { active: false }, prefer: 'return=minimal' }).then(function () { m.remove(); return reload('Producto archivado.'); }).catch(fail); }); });
       m.querySelector('#itSave').addEventListener('click', function () {
         var q = function (s) { return m.querySelector(s); }, msg = q('#itMsg'), name = q('#itName').value.trim();
         if (!name) { msg.textContent = 'Pon un nombre.'; msg.hidden = false; return; }
@@ -675,7 +773,7 @@
       q('#rcAdd').addEventListener('click', function () { q('#rcLines').insertAdjacentHTML('beforeend', row()); });
       m.addEventListener('click', function (e) { var d = e.target.closest('[data-delrow]'); if (d) d.closest('tr').remove(); });
       m.addEventListener('change', function (e) { if (e.target.classList.contains('rl-it')) { var u = e.target.selectedOptions[0].dataset.u; e.target.closest('tr').querySelector('.rl-u').textContent = u === 'kg' ? 'g' : u === 'l' ? 'ml' : 'ud'; } });
-      var del = q('#rcDel'); if (del) del.addEventListener('click', function () { if (confirm('¿Borrar este escandallo? Las ventas registradas con él también se borran del historial.')) api('stock_recipes?id=eq.' + r.id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { m.remove(); return reload('Escandallo borrado.'); }).catch(fail); });
+      var del = q('#rcDel'); if (del) del.addEventListener('click', function () { ask('¿Borrar este escandallo? Las ventas registradas con él también se borran del historial.', 'Borrar', true).then(function (ok) { if (ok) api('stock_recipes?id=eq.' + r.id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { m.remove(); return reload('Escandallo borrado.'); }).catch(fail); }); });
       q('#rcSave').addEventListener('click', function () {
         var msg = q('#rcMsg'), name = q('#rcName').value.trim(); if (!name) { msg.textContent = 'Pon el nombre del plato.'; msg.hidden = false; return; }
         var lines = [].map.call(m.querySelectorAll('#rcLines tr'), function (tr) { var sel = tr.querySelector('.rl-it'), u = sel.selectedOptions[0].dataset.u, v = parseFloat(tr.querySelector('.rl-q').value); return { item_id: sel.value, qty: v / (u === 'ud' ? 1 : 1000) }; }).filter(function (l) { return l.qty > 0; });
