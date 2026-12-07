@@ -84,3 +84,13 @@
   #tabHr .st-card { box-shadow: none; }
 }
 .hr-br { opacity: 0.4; margin-right: 0.35rem; }
+
+/* móvil: los enlaces-botón («Cambiar», «Poner PIN»…) tienen zona táctil suficiente */
+@media (max-width: 760px) { #tabHr .ad-link, #tabStock .ad-link { display: inline-block; padding: 0.55rem 0.4rem; min-height: 2.2rem; } }
+
+/* organigrama: sangría por nivel; en móvil menos sangría y sin las columnas secundarias (se ven al abrir la ficha) */
+.hr-tbl td.hr-ind { padding-left: calc(0.6rem + var(--d, 0) * 1.4rem); }
+@media (max-width: 600px) {
+  .hr-tbl td.hr-ind { padding-left: calc(0.3rem + var(--d, 0) * 0.7rem); }
+  .hr-tbl th:nth-child(3), .hr-tbl td:nth-child(3), .hr-tbl th:nth-child(4), .hr-tbl td:nth-child(4) { display: none; }
+}

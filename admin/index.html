@@ -151,7 +151,7 @@
   .ad-chip.is-red { border-color: var(--red); color: var(--red); }
   .ad-chip.is-off { opacity: 0.55; }
   .ad-chip.is-role { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-  .ad-rolesel { padding: 0.15rem 0.4rem; border: 1px solid var(--fg); background: transparent; font-size: 0.8rem; margin-left: 0.3rem; }
+  .ad-rolesel { padding: 0.3rem 0.5rem; min-height: 2.1rem; border: 1px solid var(--fg); background: transparent; font-size: 0.8rem; margin-left: 0.3rem; }
   .ad-permtools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; margin: 0.5rem 0; }
   .ad-permtools select, #teamTpl { padding: 0.4rem 0.5rem; border: 1px solid var(--fg); background: transparent; font-size: 0.85rem; }
   .ad-sens > div { margin: 0.5rem 0; font-size: 0.85rem; }
@@ -216,9 +216,9 @@
   @media (max-width: 560px) { .ad-grid { grid-template-columns: 1fr; } .ad-table { font-size: 0.8rem; } }
 </style>
 <link rel="stylesheet" href="/admin/mesas.css?v=27">
-<link rel="stylesheet" href="/admin/stock.css?v=11">
-<link rel="stylesheet" href="/admin/hr.css?v=2">
-<link rel="stylesheet" href="/admin/pro.css?v=5">
+<link rel="stylesheet" href="/admin/stock.css?v=13">
+<link rel="stylesheet" href="/admin/hr.css?v=4">
+<link rel="stylesheet" href="/admin/pro.css?v=6">
 </head>
 <body>
 
@@ -1586,7 +1586,7 @@
     if (!ok) { box.innerHTML = '<p class="ad-meta">Para crear roles ejecuta antes supabase/hr.sql en Supabase.</p>'; return; }
     box.innerHTML = (teamRoles.length ? '<ul class="ad-list">' + teamRoles.map(function (r) {
       var members = teamRows.filter(function (p) { return p.role_id === r.id; }), sens = Object.keys(SENS).filter(function (k) { return (r.tabs || []).indexOf(k) !== -1; });
-      return '<li class="ad-person"><div><b>' + esc(r.name) + '</b> <span class="ad-meta" style="display:inline">' + (r.tabs || []).length + ' permisos · ' + members.length + ' persona(s)</span>' + (r.description ? '<div class="ad-meta">' + esc(r.description) + '</div>' : '') +
+      return '<li class="ad-person"><div><b>' + esc(r.name) + '</b> <span class="ad-meta" style="display:inline">' + (r.tabs || []).length + ' permisos · ' + members.length + (members.length === 1 ? ' persona' : ' personas') + '</span>' + (r.description ? '<div class="ad-meta">' + esc(r.description) + '</div>' : '') +
         '<div class="ad-chips">' + (sens.map(function (k) { return '<span class="ad-chip is-red">' + esc(SENS[k]) + '</span>'; }).join('')) + (members.length ? members.map(function (p) { return '<span class="ad-chip">' + esc(((p.first_name || '') + ' ' + (p.last_name || '')).trim() || p.email) + '</span>'; }).join('') : '<span class="ad-chip is-off">Sin nadie</span>') + '</div></div>' +
         '<div class="ad-actions" style="grid-column:auto"><button class="ad-btn is-small is-ghost" type="button" data-role-act="edit" data-id="' + r.id + '">Editar</button> <button class="ad-btn is-small is-danger" type="button" data-role-act="del" data-id="' + r.id + '">Borrar</button></div></li>';
     }).join('') + '</ul>' : '<p class="ad-meta">Aún no hay roles.</p>') + '<div class="ad-bar" style="justify-content:flex-start;margin-top:.6rem"><button class="ad-btn is-small" type="button" data-role-act="new">+ Crear rol</button></div>';
@@ -1615,7 +1615,7 @@
     if (a === 'new') roleModal(null); else if (a === 'edit' && r) roleModal(r);
     else if (a === 'del' && r) {
       var n = teamRows.filter(function (p) { return p.role_id === r.id; }).length;
-      if (!confirm('¿Borrar el rol «' + r.name + '»?' + (n ? ' ' + n + ' persona(s) perderán sus permisos.' : ''))) return;
+      if (!confirm('¿Borrar el rol «' + r.name + '»?' + (n ? (n === 1 ? ' 1 persona perderá sus permisos.' : ' ' + n + ' personas perderán sus permisos.') : ''))) return;
       api('panel_roles?id=eq.' + r.id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { flash('Rol borrado.', 'ok'); return loadTeam(); }).catch(function (x) { flash('No se ha podido borrar: ' + x.message, 'error'); });
     }
   });
@@ -1840,13 +1840,24 @@
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     showLogin(hp.get('error_code') === 'otp_expired' ? 'El enlace ha caducado o ya se usó. Pide otro con «He olvidado mi contraseña».' : 'No se ha podido abrir el enlace. Pide otro con «He olvidado mi contraseña».');
   } else if (session && session.access_token) start(); else showLogin('');
+  // Accesibilidad: todo campo sin etiqueta recibe una (su texto de ayuda o el encabezado de su columna), para lectores de pantalla y para saber qué es cada hueco.
+  function labelFields(scope) {
+    scope.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea').forEach(function (e) {
+      if (e.getAttribute('aria-label') || e.getAttribute('aria-labelledby') || e.closest('label') || (e.id && document.querySelector('label[for="' + e.id + '"]'))) return;
+      var t = e.getAttribute('placeholder') || e.title || '', td, hd, i;
+      if (!t && (td = e.closest('td'))) { i = Array.prototype.indexOf.call(td.parentElement.children, td); hd = td.closest('table'); hd = hd && hd.querySelector('thead tr'); if (hd && hd.children[i]) t = hd.children[i].textContent.trim(); }
+      if (t) e.setAttribute('aria-label', t);
+    });
+  }
+  var lfTimer = 0;
+  new MutationObserver(function () { if (!lfTimer) lfTimer = requestAnimationFrame(function () { lfTimer = 0; labelFields(document.body); }); }).observe(document.body, { childList: true, subtree: true });
   window.ROCE_ADMIN = { tabsLive: onLiveTabs, isAdmin: function () { return myRole === 'admin'; }, can: can, api: api, flash: flash, esc: esc, $: $, madridToISO: madridToISO, toInputValue: toInputValue, fmtDate: fmtDate, money: money, cfg: cfg, TZ: TZ, session: function () { return session; } };
 })();
 </script>
 <script src="/admin/directo.js?v=1"></script>
 <script src="/admin/mesas.js?v=61"></script>
 <script src="/admin/mesas-stats.js?v=2"></script>
-<script src="/admin/stock.js?v=13"></script>
-<script src="/admin/hr.js?v=2"></script>
+<script src="/admin/stock.js?v=15"></script>
+<script src="/admin/hr.js?v=4"></script>
 </body>
 </html>

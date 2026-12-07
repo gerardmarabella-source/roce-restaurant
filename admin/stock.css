@@ -55,6 +55,8 @@
 /* navegación */
 .sk-nav { position: sticky; top: 0; z-index: 5; margin: 0 -0.2rem 1.1rem; padding: 0.35rem 0.2rem; background: var(--pro-bg); }
 .sk-nav .ck-chip { display: inline-flex; align-items: center; gap: 0.4rem; }
+/* En escritorio el menú se reparte en varias líneas (si no, las últimas vistas quedaban ocultas sin scroll visible); en móvil se desliza. */
+@media (min-width: 761px) { .sk-nav, #tabHr .sk-nav { flex-wrap: wrap; overflow-x: visible; row-gap: 0.2rem; } }
 .sk-ic { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; opacity: 0.85; }
 .sk-n { min-width: 1.15rem; padding: 0 0.35rem; border-radius: 999px; background: var(--pro-fill); font-weight: 700; font-size: 0.7rem; line-height: 1.15rem; font-style: normal; text-align: center; }
 .sk-n.is-red { background: var(--sk-red); color: #fff; }
@@ -277,3 +279,12 @@ button.sk-cd { cursor: pointer; } button.sk-cd:hover { background: var(--pro-fil
 .pd-chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; }
 .pd-cu { display: inline-flex; flex-wrap: wrap; gap: 0.5rem; font-size: 0.85rem; } .pd-cu label { display: inline-flex; align-items: center; gap: 0.3rem; } .pd-cu input { padding: 0.3rem 0.4rem; border: 1px solid var(--pro-line); border-radius: 8px; background: transparent; font: inherit; }
 .pd-tot { margin: 0.4rem 0; }
+
+/* móvil: las tablas sueltas dentro de una tarjeta se desplazan en vez de ensanchar la página; botones de cantidad con tamaño táctil */
+@media (max-width: 760px) {
+  #tabStock .st-card > table.ad-table, #tabStock details.st-card > table.ad-table, #tabStock details.st-card > div > table.ad-table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #tabStock .sk-step button { min-height: 2.4rem; }
+  .sk-dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sk-dl dd { min-width: 0; overflow-wrap: anywhere; } .sk-wk { flex-wrap: wrap; }
+}
+
+.pd-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.15rem 0 0.9rem; } .pd-tags:empty { display: none; }

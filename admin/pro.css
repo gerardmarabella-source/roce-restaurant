@@ -172,6 +172,9 @@ input.cfg-sw:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; 
   .cfg-nav button { flex: 0 0 auto; background: var(--pro-fill); border-radius: 999px; white-space: nowrap; }
 }
 @media (max-width: 560px) {
+  /* las cinco pestañas principales caben en dos filas en vez de quedar cortadas (Personal y Equipo no se veían) */
+  .ad-tabs { display: flex; flex-wrap: wrap; width: 100%; }
+  .ad-tabs .ad-tab, .ad-tabs .ad-group { flex: 1 1 auto; padding: 0.55rem 0.8rem; text-align: center; }
   .cfg-card { padding: 0.9rem 0.8rem; }
   .cfg-row { flex-wrap: wrap; padding: 0.6rem 0.75rem; }
   .cfg-l { flex: 1 1 7rem; }

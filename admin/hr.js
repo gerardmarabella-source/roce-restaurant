@@ -212,8 +212,8 @@
     var mins2 = shifts.reduce(function (n, s) { return n + shiftMin(s); }, 0), inc = incidents(14);
     var noPin = E.filter(function (e) { return !H.pins[e.id]; });
     var al = [];
-    if (inc.length) al.push('<li>' + inc.length + ' día(s) con fichajes sin cuadrar en las últimas 2 semanas. <button class="ad-link" data-hv="fic" type="button">Revisar</button></li>');
-    if (noPin.length && can('hr_edit')) al.push('<li>' + noPin.length + ' persona(s) sin PIN para fichar: ' + esc(noPin.slice(0, 4).map(ename).join(', ')) + (noPin.length > 4 ? '…' : '') + '. <button class="ad-link" data-hv="eq" type="button">Poner PIN</button></li>');
+    if (inc.length) al.push('<li>' + inc.length + (inc.length === 1 ? ' día con fichajes sin cuadrar' : ' días con fichajes sin cuadrar') + ' en las últimas 2 semanas. <button class="ad-link" data-hv="fic" type="button">Revisar</button></li>');
+    if (noPin.length && can('hr_edit')) al.push('<li>' + noPin.length + (noPin.length === 1 ? ' persona sin PIN para fichar: ' : ' personas sin PIN para fichar: ') + esc(noPin.slice(0, 4).map(ename).join(', ')) + (noPin.length > 4 ? '…' : '') + '. <button class="ad-link" data-hv="eq" type="button">Poner PIN</button></li>');
     if (can('hr_contracts')) {
       E.forEach(function (e) {
         var c = contractAt(e.id, t);
@@ -252,7 +252,7 @@
       (all ? '' : '<p class="sk-note">Estás viendo a tu equipo' + (mine ? ' (tú y quienes te reportan)' : '') + '. ' + (mine ? '' : 'Tu cuenta aún no está vinculada a una ficha de Personal: pide a Dirección que la vincule. ') + 'El resto de la plantilla no es visible para ti.</p>') +
       (rows.length ? '<div class="ad-table-wrap"><table class="ad-table hr-tbl"><thead><tr><th>Persona</th><th>Equipo</th><th>Horas/sem</th><th>Vacaciones ' + t.slice(0, 4) + '</th><th>PIN</th>' + (cost ? '<th>Coste/hora</th>' : '') + '</tr></thead><tbody>' + rows.map(function (r) {
         var e = r.e, w = weeklyH(e.id), used = absDaysIn(e.id, 'vacaciones', t.slice(0, 4)), pin = H.pins[e.id], ch = cost ? costHour(e.id) : null, off = !e.active || (e.ended_on && e.ended_on < t), mg = e.manager_id ? byId(H.emp, e.manager_id) : null;
-        return '<tr data-hr="emp-open" data-id="' + e.id + '" class="hr-row' + (off ? ' is-off' : '') + '"><td style="padding-left:' + (0.6 + r.d * 1.4) + 'rem">' + (r.d ? '<span class="hr-br">└</span>' : '') + dot(e) + '<b>' + esc(ename(e)) + '</b>' + (off ? ' ' + tag('Baja', 'gry') : '') + (e.panel_email ? ' <span class="hr-tag gry" title="Tiene cuenta en el panel">cuenta</span>' : '') + '<br><small>' + esc(e.job_title || '') + '</small></td><td>' + esc(AREAS[e.area] || '') + (mg ? '<br><small>reporta a ' + esc(ename(mg)) + '</small>' : '') + '</td><td>' + (w ? dec(w, 1) : '<span class="ad-meta">—</span>') + '</td><td>' + used + ' / ' + vacDays(e.id) + ' días</td><td>' +
+        return '<tr data-hr="emp-open" data-id="' + e.id + '" class="hr-row' + (off ? ' is-off' : '') + '"><td class="hr-ind" style="--d:' + r.d + '">' + (r.d ? '<span class="hr-br">└</span>' : '') + dot(e) + '<b>' + esc(ename(e)) + '</b>' + (off ? ' ' + tag('Baja', 'gry') : '') + (e.panel_email ? ' <span class="hr-tag gry" title="Tiene cuenta en el panel">cuenta</span>' : '') + '<br><small>' + esc(e.job_title || '') + '</small></td><td>' + esc(AREAS[e.area] || '') + (mg ? '<br><small>reporta a ' + esc(ename(mg)) + '</small>' : '') + '</td><td>' + (w ? dec(w, 1) : '<span class="ad-meta">—</span>') + '</td><td>' + used + ' / ' + vacDays(e.id) + ' días</td><td>' +
           (pin ? (pin.locked ? tag('Bloqueado', 'red') + (can('hr_edit') ? ' <button class="ad-link" data-hr="unlock" data-id="' + e.id + '" type="button">Desbloquear</button>' : '') : tag('Sí', 'ok')) : tag('Sin PIN', 'amb')) + '</td>' +
           (cost ? '<td>' + (ch ? dec(ch.perHour / 100, 2) + ' €/h' + (ch.est ? '<br><small>festivos estimados</small>' : '') : '<span class="ad-meta">sin sueldo</span>') + '</td>' : '') + '</tr>';
       }).join('') + '</tbody></table></div>' : none('No hay nadie con ese filtro.')) +
@@ -340,7 +340,7 @@
             return '<button type="button" class="hr-shift" data-hr="shift-edit" data-id="' + s.id + '">' + mins(s.start_min) + '–' + mins(s.end_min) + (s.area ? '<small>' + esc(s.area) + '</small>' : '') + '</button>';
           }).join('') + '</td>';
         }).join('') + '<td class="nowrap"><b>' + hrs(wm) + '</b>' + (w ? '<br><small class="' + (wm / 60 > w + 0.01 ? 'hr-over' : '') + '">de ' + dec(w, 1) + ' h</small>' : '') + '</td></tr>';
-      }).join('') + '</tbody><tfoot><tr><th>Total</th>' + tot.map(function (x) { return '<td><b>' + hrs(x.m) + '</b><br><small>' + x.n + ' turno(s)</small>' + (cost && x.c ? '<br><small>' + eur0(Math.round(x.c)) + '</small>' : '') + '</td>'; }).join('') + '<td><b>' + hrs(tot.reduce(function (n, x) { return n + x.m; }, 0)) + '</b>' + (cost ? '<br><small>' + eur0(Math.round(tot.reduce(function (n, x) { return n + x.c; }, 0))) + '</small>' : '') + '</td></tr></tfoot></table></div>' +
+      }).join('') + '</tbody><tfoot><tr><th>Total</th>' + tot.map(function (x) { return '<td><b>' + hrs(x.m) + '</b><br><small>' + x.n + (x.n === 1 ? ' turno' : ' turnos') + '</small>' + (cost && x.c ? '<br><small>' + eur0(Math.round(x.c)) + '</small>' : '') + '</td>'; }).join('') + '<td><b>' + hrs(tot.reduce(function (n, x) { return n + x.m; }, 0)) + '</b>' + (cost ? '<br><small>' + eur0(Math.round(tot.reduce(function (n, x) { return n + x.c; }, 0))) + '</small>' : '') + '</td></tr></tfoot></table></div>' +
       '<p class="ad-meta hr-note">' + (edit ? 'Pulsa en un día para añadir un turno, o en un turno para cambiarlo. ' : '') + 'El aviso en rojo marca más horas de las del contrato.' + (cost ? ' Bajo los totales se ve el coste previsto de personal.' : '') + '</p>';
   }
   function shiftWarnings(emp, day, s, e, skipId) {
@@ -382,7 +382,7 @@
       });
     });
     if (!made.length) { flash('No hay nada que copiar: o la semana anterior está vacía o las personas ya tienen turnos esta semana.', 'error'); return; }
-    if (!confirm('Se copian ' + made.length + ' turno(s) de la semana anterior (solo a quien no tiene turnos esta semana y no está ausente). ¿Seguir?')) return;
+    if (!confirm('Se ' + (made.length === 1 ? 'copia 1 turno' : 'copian ' + made.length + ' turnos') + ' de la semana anterior (solo a quien no tiene turnos esta semana y no está ausente). ¿Seguir?')) return;
     api('hr_shifts', { method: 'POST', body: made, prefer: 'return=minimal' }).then(function () { return reload(made.length + ' turnos copiados.'); }).catch(fail);
   }
 
@@ -417,7 +417,7 @@
         if (!g('aFrom') || !g('aTo') || g('aTo') < g('aFrom')) { flash('Revisa las fechas.', 'error'); return; }
         var clash = H.abs.filter(function (x) { return x.employee_id === g('aEmp') && x.id !== (a && a.id) && x.status !== 'rechazada' && overlap(x.starts_on, x.ends_on, g('aFrom'), g('aTo')); });
         var sh = H.shifts.filter(function (x) { return x.employee_id === g('aEmp') && x.day >= g('aFrom') && x.day <= g('aTo'); }), w = [];
-        if (clash.length) w.push('Ya tiene otra ausencia que coincide con esas fechas.'); if (sh.length) w.push('Tiene ' + sh.length + ' turno(s) puesto(s) en esos días: habrá que cambiarlos.');
+        if (clash.length) w.push('Ya tiene otra ausencia que coincide con esas fechas.'); if (sh.length) w.push((sh.length === 1 ? 'Tiene 1 turno puesto en esos días: habrá que cambiarlo.' : 'Tiene ' + sh.length + ' turnos puestos en esos días: habrá que cambiarlos.'));
         if (w.length && !confirm('Atención:\n\n• ' + w.join('\n• ') + '\n\n¿Guardar igualmente?')) return;
         var body = { employee_id: g('aEmp'), kind: g('aKind'), starts_on: g('aFrom'), ends_on: g('aTo'), status: g('aSt'), note: g('aNote').trim() };
         (a ? api('hr_absences?id=eq.' + a.id, { method: 'PATCH', body: body, prefer: 'return=minimal' }) : api('hr_absences', { method: 'POST', body: Object.assign({ created_by: me() }, body), prefer: 'return=minimal' })).then(function () { m.remove(); return reload(); }).catch(fail);
