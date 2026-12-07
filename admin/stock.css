@@ -184,3 +184,26 @@
   .sk-rt .sk-in { width: 6rem; }
   #tabStock .ad-table-wrap { border-radius: var(--pro-r); overflow: hidden; }
 }
+
+/* ─── Calendario de cierres, extracto y recepción ─── */
+.sk-months { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+.sk-month { margin: 0 !important; padding: 0.9rem 1rem !important; }
+.sk-month h3 { text-transform: capitalize; margin-bottom: 0.5rem !important; }
+.sk-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.sk-cal > b { text-align: center; font-size: 0.7rem; color: var(--pro-soft); padding-bottom: 0.15rem; }
+.sk-cd { position: relative; display: grid; place-items: center; aspect-ratio: 1; min-height: 2rem; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 0.8rem; font-family: inherit; padding: 0; }
+button.sk-cd { cursor: pointer; } button.sk-cd:hover { background: var(--pro-fill); }
+.sk-cd.is-blank { pointer-events: none; }
+.sk-cd.is-we { color: var(--pro-soft); } .sk-cd.is-past { opacity: 0.4; }
+.sk-cd.is-today { box-shadow: inset 0 0 0 2px var(--fg); font-weight: 700; }
+.sk-cd.is-gen { background: rgba(210, 59, 47, 0.16); color: #a8261b; font-weight: 700; }
+.sk-cd.is-sup { background: rgba(217, 138, 11, 0.2); font-weight: 600; }
+.sk-cd em { position: absolute; right: 2px; bottom: 1px; font-style: normal; font-size: 0.6rem; font-weight: 700; color: #85520a; }
+.sk-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 0 0 0.9rem; font-size: 0.82rem; color: var(--pro-soft); }
+.sk-legend span { display: inline-flex; align-items: center; gap: 0.4rem; } .sk-legend .sk-cd { display: inline-block; width: 1.1rem; min-height: 1.1rem; aspect-ratio: auto; height: 1.1rem; }
+.sk-closed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.7rem 1rem; padding: 0.8rem 1.1rem; margin-bottom: 1rem; border: 1px solid rgba(217, 138, 11, 0.4); border-radius: var(--pro-r); background: rgba(217, 138, 11, 0.1); }
+.sk-closed ul { margin: 0.25rem 0 0; padding-left: 1.1rem; font-size: 0.88rem; } .sk-closed.is-hint { background: var(--pro-fill); border-color: var(--pro-line); } .sk-closed.is-hint span { display: block; font-size: 0.85rem; color: var(--pro-soft); }
+.sk-chk2 { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.3rem; font-size: 0.85rem; cursor: pointer; }
+.sk-chk2 input, .sk-rt input[type="checkbox"].stP { width: 1.05rem; height: 1.05rem; flex: none; }
+.sk-sheet h3 { margin: 1.1rem 0 0.4rem; font-size: 1rem; } .sk-sheet h4 { margin: 1rem 0 0.3rem; font-size: 0.92rem; }
+.sk-stl { align-items: flex-start; }

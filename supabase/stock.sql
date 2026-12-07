@@ -361,3 +361,41 @@ begin
   delete from public.stock_suppliers where demo;   -- arrastra sus ofertas y pedidos
   delete from public.stock_items where demo;       -- arrastra sus movimientos
 end $$;
+
+-- ═══ Versión 2: cierres de proveedores y festivos, recepción por albarán y pagos comprobados con el extracto ═══
+-- (idempotente: se puede ejecutar sola sobre una base que ya tenga lo anterior)
+
+-- Cierres: un periodo en el que un proveedor (o todos, si supplier_id es null) ni sirve ni recoge pedidos.
+-- Festivos nacionales, vacaciones, «tenemos inventario y cerramos esos días», etc.
+create table if not exists public.stock_closures (
+  id          uuid primary key default gen_random_uuid(),
+  supplier_id uuid references public.stock_suppliers(id) on delete cascade,   -- null = todos los proveedores
+  starts_on   date not null,
+  ends_on     date not null,
+  reason      text not null default '',
+  created_at  timestamptz not null default now(),
+  check (ends_on >= starts_on)
+);
+create index if not exists stock_closures_dates_idx on public.stock_closures (starts_on, ends_on);
+
+-- Cómo aparece el proveedor en el extracto del banco (ayuda a emparejar recibos).
+alter table public.stock_suppliers add column if not exists bank_alias text not null default '';
+-- Lo que dijo el albarán al recibir, y con qué línea del extracto se comprobó el pago.
+alter table public.stock_orders add column if not exists albaran_ref   text not null default '';
+alter table public.stock_orders add column if not exists albaran_cents int;
+alter table public.stock_orders add column if not exists paid_ref      text not null default '';
+
+do $$
+declare t text;
+begin
+  foreach t in array array['stock_closures'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists %I on public.%I', t || '_read', t);
+    execute format('drop policy if exists %I on public.%I', t || '_write', t);
+    execute format('create policy %I on public.%I for select to authenticated using (public.has_tab(%L))', t || '_read', t, 'stock');
+    execute format('create policy %I on public.%I for all to authenticated using (public.has_tab(%L)) with check (public.has_tab(%L))', t || '_write', t, 'stock_edit', 'stock_edit');
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;
