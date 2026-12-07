@@ -21,6 +21,12 @@
   .ad-brand img { display: block; height: 1.7rem; width: auto; }
   .ad-brand small { font-size: 0.75rem; opacity: 0.55; margin-left: 0.4rem; }
   .ad-user { font-size: 0.8rem; opacity: 0.7; text-align: right; }
+  .ad-right { display: inline-flex; align-items: center; gap: 0.9rem; min-width: 0; }
+  .ad-tab.ad-learn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.85rem; border: 1px solid var(--fg); border-radius: 999px; font-family: inherit; font-size: 0.86rem; font-weight: 700; text-transform: none; letter-spacing: 0; opacity: 1; white-space: nowrap; background: transparent; color: var(--fg); }
+  .ad-tab.ad-learn:hover { background: var(--fg); color: var(--bg); }
+  .ad-tab.ad-learn[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .ad-tab.ad-learn svg { flex: none; }
+  @media (max-width: 560px) { .ad-top { gap: 0.5rem; padding: 0.7rem 0.9rem; } .ad-right { gap: 0.6rem; } .ad-tab.ad-learn { padding: 0.5rem; } .ad-tab.ad-learn span { display: none; } .ad-user { max-width: 9.5rem; } #whoami { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; } }
   .ad-link { background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; font-size: 0.8rem; }
 
   .ad-wrap { max-width: 980px; margin: 0 auto; padding: 1.25rem; }
@@ -216,9 +222,9 @@
   @media (max-width: 560px) { .ad-grid { grid-template-columns: 1fr; } .ad-table { font-size: 0.8rem; } }
 </style>
 <link rel="stylesheet" href="/admin/mesas.css?v=27">
-<link rel="stylesheet" href="/admin/stock.css?v=13">
+<link rel="stylesheet" href="/admin/stock.css?v=14">
 <link rel="stylesheet" href="/admin/hr.css?v=4">
-<link rel="stylesheet" href="/admin/learn.css?v=1">
+<link rel="stylesheet" href="/admin/learn.css?v=2">
 <link rel="stylesheet" href="/admin/pro.css?v=6">
 </head>
 <body>
@@ -250,7 +256,10 @@
 <div id="appView" hidden>
   <header class="ad-top">
     <span class="ad-brand"><img src="/assets/logo/roce-horizontal-black.svg" alt="ROCE"><small>panel</small></span>
-    <span class="ad-user"><span id="whoami"></span><br><button class="ad-link" id="logout" type="button">Salir</button></span>
+    <span class="ad-right">
+      <button class="ad-tab ad-learn" data-tab="learn" id="learnTab" aria-pressed="false" type="button" title="Aprende: guía paso a paso del panel" aria-label="Aprende: guía paso a paso del panel"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.2 2.7 3 6 3s6-1.8 6-3v-5"/><path d="M22 10v6"/></svg><span>Aprende</span></button>
+      <span class="ad-user"><span id="whoami"></span><br><button class="ad-link" id="logout" type="button">Salir</button></span>
+    </span>
   </header>
   <main class="ad-wrap">
     <div class="ad-tabs">
@@ -259,7 +268,6 @@
       <button class="ad-group" data-group="stock" aria-pressed="false" type="button">Trastienda</button>
       <button class="ad-group" data-group="hr" aria-pressed="false" type="button">Personal</button>
       <button class="ad-tab" data-tab="team" id="teamTab" aria-pressed="false" type="button">Equipo</button>
-      <button class="ad-tab" data-tab="learn" id="learnTab" aria-pressed="false" type="button">Aprende</button>
     </div>
     <div class="ad-subtabs" id="subEvents" role="group" aria-label="Eventos">
       <button class="ad-tab is-sub" data-tab="events" aria-pressed="true" type="button">Eventos</button>
@@ -1862,9 +1870,9 @@
 <script src="/admin/directo.js?v=1"></script>
 <script src="/admin/mesas.js?v=61"></script>
 <script src="/admin/mesas-stats.js?v=2"></script>
-<script src="/admin/stock.js?v=16"></script>
+<script src="/admin/stock.js?v=17"></script>
 <script src="/admin/hr.js?v=4"></script>
-<script src="/admin/learn-content.js?v=2"></script>
+<script src="/admin/learn-content.js?v=3"></script>
 <script src="/admin/learn.js?v=1"></script>
 </body>
 </html>

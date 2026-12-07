@@ -237,7 +237,13 @@ window.ROCE_LEARN = {
         ['steps', ['Cuando llegue el repartidor, ve a **Pedidos por recibir**.', 'Compara con el **albarán** (el papel).', 'Corrige las cantidades si falta algo o ha venido de más.', 'Pulsa [[Confirmar recepción]]. El almacén sube solo.']],
         ['tip', 'Puedes **fotografiar el albarán** y el panel lee los datos. Revisa lo que ha leído antes de confirmar.'],
         ['p', '**Pospuestos para agrupar**: cosas que no urgen y se piden junto con otras para llegar al **mínimo** del proveedor.'],
-        ['warn', 'Confirmar una recepción **cambia el stock**. Cuenta bien antes de pulsar.']
+        ['warn', 'Confirmar una recepción **cambia el stock**. Cuenta bien antes de pulsar.'],
+        ['h', 'Filtrar los pedidos por familia'],
+        ['p', 'Arriba de la lista de pedidos hay botones: **Todos**, **Bebidas**, **Alimentación** y **Menaje y limpieza**. Pulsa uno para ver solo los pedidos que llevan productos de esa familia.'],
+        ['h', 'Ha llegado un albarán que no habíamos pedido'],
+        ['p', 'Si fotografías un albarán y no hay ningún pedido con el que compararlo (o pulsas [[Entrada sin pedido]]), el panel te avisa en rojo de que **no estaba pedido** y te deja registrarlo igualmente. Quedará marcado en Pedidos como **sin pedido previo**.'],
+        ['steps', ['Revisa el **proveedor**, la **fecha** y el **nº de albarán** (si el proveedor no existe, se crea).', 'En cada línea, si el producto ya tiene ficha el panel lo empareja; si no, lo puedes elegir de la lista.', 'Los **productos nuevos** salen en naranja con unos valores propuestos (nombre, categoría, dónde se guarda, formato, unidades por envase y precio). **Corrige lo que haga falta y pulsa [[Aprobar producto]] uno a uno.**', 'Cuando estén todos aprobados, pulsa [[Confirmar entrada]]. El stock sube y se crean las fichas y tarifas nuevas.']],
+        ['warn', 'Los productos de regalo o promoción (precio 0) entran al stock pero no cuentan como coste. Si el albarán ya estaba registrado, el panel avisa para no duplicarlo.']
       ]
     },
     {
