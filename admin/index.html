@@ -218,6 +218,7 @@
 <link rel="stylesheet" href="/admin/mesas.css?v=27">
 <link rel="stylesheet" href="/admin/stock.css?v=13">
 <link rel="stylesheet" href="/admin/hr.css?v=4">
+<link rel="stylesheet" href="/admin/learn.css?v=1">
 <link rel="stylesheet" href="/admin/pro.css?v=6">
 </head>
 <body>
@@ -258,6 +259,7 @@
       <button class="ad-group" data-group="stock" aria-pressed="false" type="button">Trastienda</button>
       <button class="ad-group" data-group="hr" aria-pressed="false" type="button">Personal</button>
       <button class="ad-tab" data-tab="team" id="teamTab" aria-pressed="false" type="button">Equipo</button>
+      <button class="ad-tab" data-tab="learn" id="learnTab" aria-pressed="false" type="button">Aprende</button>
     </div>
     <div class="ad-subtabs" id="subEvents" role="group" aria-label="Eventos">
       <button class="ad-tab is-sub" data-tab="events" aria-pressed="true" type="button">Eventos</button>
@@ -322,6 +324,8 @@
     <section id="tabStock" hidden></section>
 
     <section id="tabHr" hidden></section>
+
+    <section id="tabLearn" hidden></section>
 
     <section id="tabTeam" hidden>
       <div id="teamAdmin">
@@ -606,10 +610,10 @@
     { group: 'Listas', items: [['lists', 'Listas de invitados']] },
     { group: 'RoceCover', items: [['tables', 'Día: ver, crear y editar reservas de mesa'], ['tables_wait', 'Lista de espera', 'tables'], ['tables_crm', 'Clientes: fichas, notas y bloqueo de clientes', 'tables'], ['tables_accounts', 'Cuentas empresa: saldos, datos fiscales y cargos', 'tables'], ['tables_blocks', 'Bloquear mesas (retener una mesa mientras se espera una reserva; no se da por defecto)', 'tables'], ['tables_stats', 'Estadísticas y actividad (no se da por defecto)', 'tables'], ['tables_config', 'Configuración: zonas, horarios, mesas, prescriptores, cierres', 'tables'], ['tables_charge', 'Cobrar tarjetas (no vino / anulación tardía)', 'tables']] },
     { group: 'Trastienda', items: [['stock', 'Ver Trastienda: inventario, proveedores, pedidos y previsión'], ['stock_edit', 'Editar: productos, proveedores, escandallos, aprobar pedidos y recepciones', 'stock'], ['stock_count', 'Recuento y ajustes de stock: recuentos, mermas y correcciones (cada cambio se avisa por email a bill@roce.es; no se da por defecto)', 'stock']] },
-    { group: 'Personal (RRHH)', items: [['hr', 'Ver personal de SU EQUIPO: él mismo y quienes tiene debajo en el organigrama (turnos, vacaciones y fichajes; sin sueldos ni datos personales)'], ['hr_all', 'Ver a TODA la plantilla, no solo a su equipo (Dirección / RRHH)', 'hr', true], ['hr_edit', 'Editar: altas y bajas, turnos, vacaciones, PIN y corregir fichajes', 'hr'], ['hr_contracts', 'Contratos y datos personales: NIF, dirección, teléfono, IBAN, contratos y horas', 'hr', true], ['hr_pay', 'Sueldos y coste: salarios, coste por hora, nóminas y % de personal sobre ventas', 'hr', true]] }
+    { group: 'Personal (RRHH)', items: [['hr', 'Ver personal de SU EQUIPO: él mismo y quienes tiene debajo en el organigrama (turnos, vacaciones y fichajes; sin sueldos ni datos personales)'], ['hr_all', 'Ver a TODA la plantilla, no solo a su equipo (Dirección / RRHH)', 'hr', true], ['hr_edit', 'Editar: altas y bajas, turnos, vacaciones, PIN y corregir fichajes', 'hr'], ['hr_contracts', 'Contratos y datos personales (NIF, dirección, teléfono, IBAN, contratos y horas) de SU EQUIPO: él y quienes tiene debajo, nunca iguales ni superiores (salvo que también tenga «toda la plantilla»)', 'hr', true], ['hr_pay', 'Sueldos y coste de SU EQUIPO: él y quienes tiene debajo, nunca iguales ni superiores (salarios, coste por hora y nóminas). El % de personal sobre ventas exige además «toda la plantilla»', 'hr', true]] }
   ];
   // Permisos que dan acceso a información especialmente delicada (se marcan en rojo y se pide confirmación al darlos).
-  var SENS = { hr_pay: 'Sueldos, nóminas y coste de personal', hr_all: 'Toda la plantilla de Personal (no solo su equipo)', hr_contracts: 'Contratos y datos personales de la plantilla', tables_accounts: 'Cuentas de empresa y saldos', tables_charge: 'Cobro de tarjetas de clientes', tables_stats: 'Estadísticas y actividad de RoceCover' };
+  var SENS = { hr_pay: 'Sueldos y nóminas de su equipo', hr_all: 'Toda la plantilla, también iguales y superiores', hr_contracts: 'Contratos y datos personales de su equipo', tables_accounts: 'Cuentas de empresa y saldos', tables_charge: 'Cobro de tarjetas de clientes', tables_stats: 'Estadísticas y actividad de RoceCover' };
   // Plantillas para dar permisos de un golpe (se pueden retocar antes de guardar).
   var PRESETS = [
     ['Solo asistencia (puerta)', ['checkin']],
@@ -635,7 +639,7 @@
   function can(k) { return myTabs.indexOf(k) !== -1; }
   function applyTabs() {
     document.querySelectorAll('.ad-tab[data-tab]').forEach(function (b) {
-      var t = b.dataset.tab; b.hidden = t !== 'team' && myTabs.indexOf(t) === -1;
+      var t = b.dataset.tab; b.hidden = t !== 'team' && t !== 'learn' && myTabs.indexOf(t) === -1;
     });
     $('newEvent').hidden = !can('events_edit');
     var evAny = ['events', 'bookings', 'checkin', 'lists'].some(function (t) { return myTabs.indexOf(t) !== -1; });
@@ -688,12 +692,13 @@
   document.querySelectorAll('.ad-tab').forEach(function (t) {
     t.addEventListener('click', function () {
       document.querySelectorAll('.ad-tab').forEach(function (x) { x.setAttribute('aria-pressed', x === t ? 'true' : 'false'); });
-      $('tabEvents').hidden = t.dataset.tab !== 'events'; $('tabBookings').hidden = t.dataset.tab !== 'bookings'; $('tabTeam').hidden = t.dataset.tab !== 'team'; $('tabCheckin').hidden = t.dataset.tab !== 'checkin'; $('tabLists').hidden = t.dataset.tab !== 'lists'; $('tabTables').hidden = t.dataset.tab !== 'tables'; $('tabStock').hidden = t.dataset.tab !== 'stock'; $('tabHr').hidden = t.dataset.tab !== 'hr';
+      $('tabEvents').hidden = t.dataset.tab !== 'events'; $('tabBookings').hidden = t.dataset.tab !== 'bookings'; $('tabTeam').hidden = t.dataset.tab !== 'team'; $('tabCheckin').hidden = t.dataset.tab !== 'checkin'; $('tabLists').hidden = t.dataset.tab !== 'lists'; $('tabTables').hidden = t.dataset.tab !== 'tables'; $('tabStock').hidden = t.dataset.tab !== 'stock'; $('tabHr').hidden = t.dataset.tab !== 'hr'; $('tabLearn').hidden = t.dataset.tab !== 'learn';
       if (t.dataset.tab === 'lists') openLists();
       if (t.dataset.tab === 'checkin') openCheckin();
       if (t.dataset.tab === 'tables' && window.ROCE_ADMIN && window.ROCE_ADMIN.openTables) window.ROCE_ADMIN.openTables();
       if (t.dataset.tab === 'stock' && window.ROCE_ADMIN && window.ROCE_ADMIN.openStock) window.ROCE_ADMIN.openStock();
       if (t.dataset.tab === 'hr' && window.ROCE_ADMIN && window.ROCE_ADMIN.openHr) window.ROCE_ADMIN.openHr();
+      if (t.dataset.tab === 'learn' && window.ROCE_ADMIN && window.ROCE_ADMIN.openLearn) window.ROCE_ADMIN.openLearn();
       if (t.dataset.tab === 'team' && myRole === 'admin') loadTeam();
     });
   });
@@ -701,7 +706,7 @@
   // Grupos del panel: "Eventos" (eventos, reservas, asistencia, listas) y "RoceCover" (todo lo del restaurante).
   var lastSub = 'events';
   function syncGroups(tab) {
-    var grp = tab === 'tables' ? 'cover' : tab === 'stock' ? 'stock' : tab === 'hr' ? 'hr' : tab === 'team' ? 'team' : 'events';
+    var grp = tab === 'tables' ? 'cover' : tab === 'stock' ? 'stock' : tab === 'hr' ? 'hr' : tab === 'team' ? 'team' : tab === 'learn' ? 'learn' : 'events';
     document.querySelectorAll('.ad-group').forEach(function (g) { g.setAttribute('aria-pressed', g.dataset.group === grp ? 'true' : 'false'); });
     $('subEvents').hidden = grp !== 'events';
   }
@@ -1812,7 +1817,7 @@
   function onLiveTabs(ch) {
     if (!session || !session.access_token || $('appView').hidden) return;
     var on = document.querySelector('.ad-tab[aria-pressed="true"]'), tab = on ? on.dataset.tab : 'events';
-    if (tab === 'tables' || tab === 'stock' || tab === 'hr') return;   // RoceCover (mesas.js), Trastienda (stock.js) y Personal (hr.js) se gestionan solos
+    if (tab === 'tables' || tab === 'stock' || tab === 'hr' || tab === 'learn') return;   // RoceCover (mesas.js), Trastienda (stock.js) y Personal (hr.js) se gestionan solos
     if (tab === 'checkin') {         // en puerta se actualiza aunque estés buscando a alguien: la búsqueda no se repinta
       if (document.querySelector('.ad-modal:not([hidden])')) return false;
       return hitT(ch, ['bookings', 'invoices', 'guest_lists', 'guest_list_entries']) ? refreshCheckin() : undefined;
@@ -1859,5 +1864,7 @@
 <script src="/admin/mesas-stats.js?v=2"></script>
 <script src="/admin/stock.js?v=15"></script>
 <script src="/admin/hr.js?v=4"></script>
+<script src="/admin/learn-content.js?v=1"></script>
+<script src="/admin/learn.js?v=1"></script>
 </body>
 </html>
