@@ -1,8 +1,8 @@
 // «Compras y almacén»: envía un pedido aprobado al email de su proveedor (el de su ficha) con Brevo.
 // El destinatario NO viene del navegador: se lee de la ficha del proveedor, así la función no sirve para mandar correo a cualquiera.
 // Solo responde a quien tenga el permiso `stock_edit`; el pedido debe estar aprobado o enviado. Tras enviarlo queda «enviado».
-// La persona que lo envía recibe copia y las respuestas del proveedor le llegan a ella (o a ORDER_REPLY_TO si existe).
-// Secretos: BREVO_API_KEY (el mismo que booking-email); opcionales: MAIL_FROM (remitente verificado en Brevo), ORDER_REPLY_TO.
+// Se envía desde bill@roce.es; la persona que lo envía y bill@roce.es reciben copia y las respuestas del proveedor llegan a bill@roce.es (o a ORDER_REPLY_TO si existe).
+// Secretos: BREVO_API_KEY (el mismo que booking-email); opcionales: STOCK_MAIL_FROM (remitente verificado en Brevo; por defecto bill@roce.es), ORDER_REPLY_TO.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const CORS = {
@@ -62,10 +62,10 @@ Deno.serve(async (req) => {
     method: 'POST',
     headers: { 'api-key': key, 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({
-      sender: { name: 'ROCE', email: Deno.env.get('MAIL_FROM') ?? 'no-reply@roce.es' },
+      sender: { name: 'ROCE', email: Deno.env.get('STOCK_MAIL_FROM') ?? 'bill@roce.es' },
       to: [{ email: to, name: o.stock_suppliers?.name ?? undefined }],
-      ...(EMAIL.test(myEmail) ? { cc: [{ email: myEmail }] } : {}),
-      replyTo: { email: Deno.env.get('ORDER_REPLY_TO') ?? (EMAIL.test(myEmail) ? myEmail : 'reservas@roce.es') },
+      cc: [{ email: 'bill@roce.es' }, ...(EMAIL.test(myEmail) && myEmail !== 'bill@roce.es' ? [{ email: myEmail }] : [])],
+      replyTo: { email: Deno.env.get('ORDER_REPLY_TO') ?? 'bill@roce.es' },
       subject: `Pedido ROCE${o.expected_on ? ' · entrega ' + o.expected_on.split('-').reverse().join('/') : ''} · ${ref}`,
       htmlContent: html,
     }),

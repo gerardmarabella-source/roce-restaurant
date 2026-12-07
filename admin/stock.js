@@ -39,7 +39,7 @@
       api('stock_sales?select=*,stock_recipes(name)&order=created_at.desc&limit=25'),
       A.api('rpc/stock_consumption', { method: 'POST', body: { p_days: 56 } }).catch(function () { return {}; }),
       api('stock_settings?select=*').catch(function () { return []; }),
-      api('stock_movements?select=*,stock_items(name,unit,cost)&kind=in.(merma,recuento)&order=moved_at.desc&limit=60').catch(function () { return []; }),
+      api('stock_movements?select=*,stock_items(name,unit,cost)&kind=in.(merma,recuento,ajuste)&order=moved_at.desc&limit=60').catch(function () { return []; }),
       api('stock_uplifts?select=*&order=starts_on').catch(function () { return []; }),
       api('stock_agora_families?select=*&order=name').catch(function () { return []; }),
       api('stock_agora_products?select=*&order=name&limit=1000').catch(function () { return []; }),
@@ -305,6 +305,7 @@
       m.querySelector('[data-y]').focus();
     });
   }
+  function btnC(attr, label, cls) { return can('stock_count') ? '<button type="button" class="ad-btn is-small ' + (cls || '') + '" ' + attr + '>' + label + '</button>' : ''; }
   function btn(attr, label, cls) { return can('stock_edit') ? '<button type="button" class="ad-btn is-small ' + (cls || '') + '" ' + attr + '>' + label + '</button>' : ''; }
   function reload(msg) { return load().then(function () { render(); if (msg) flash(msg, 'ok'); }); }
   function fail(e) { flash('No se ha podido guardar: ' + (e && e.message || e), 'error'); }
@@ -405,15 +406,16 @@
     var nr = activeItems().filter(function (i) { return ['critico', 'reponer', 'bajo'].indexOf(status(i)) !== -1; }).length;
     b.innerHTML = demoBar() + '<div class="ad-bar sk-bar"><input type="search" id="skQ" placeholder="Buscar producto o categoría" value="' + esc(S.q) + '"><select id="skLoc"><option value="">Todas las ubicaciones</option>' + Object.keys(LOC).map(function (k) { return '<option value="' + k + '"' + (S.loc === k ? ' selected' : '') + '>' + LOC[k] + '</option>'; }).join('') + '</select>' +
       '<label class="sk-pill' + (S.risk ? ' is-on' : '') + '"><input type="checkbox" id="skRisk"' + (S.risk ? ' checked' : '') + '> En riesgo' + (nr ? ' <b>' + nr + '</b>' : '') + '</label>' +
-      '<span class="sk-sp"></span>' + (S.count ? '<button type="button" class="ad-btn is-small" data-act="saveCount">Guardar recuento</button><button type="button" class="ad-btn is-small is-ghost" data-act="cancelCount">Cancelar</button>' : btn('data-act="startCount"', 'Recuento', 'is-ghost') + btn('data-act="move"', 'Entrada / merma', 'is-ghost') + '<button type="button" class="ad-btn is-small is-ghost" data-act="csvInv">Exportar CSV</button>' + btn('data-act="newItem"', '+ Producto')) + '</div>' +
-      (S.count ? '<p class="sk-note">Escribe lo que hay <b>de verdad</b> en cada producto (deja en blanco lo que no hayas contado). La diferencia con el stock teórico se guarda como ajuste: sirve para detectar mermas y fallos de escandallo.</p>' : '') +
+      '<span class="sk-sp"></span>' + (S.count ? '<button type="button" class="ad-btn is-small" data-act="saveCount">Guardar recuento</button><button type="button" class="ad-btn is-small is-ghost" data-act="cancelCount">Cancelar</button>' : btnC('data-act="startCount"', 'Recuento', 'is-ghost') + btnC('data-act="move"', 'Entrada / merma', 'is-ghost') + '<button type="button" class="ad-btn is-small is-ghost" data-act="csvInv">Exportar CSV</button>' + btn('data-act="newItem"', '+ Producto')) + '</div>' +
+      (!can('stock_count') && can('stock_edit') ? '<p class="sk-note">Los recuentos, mermas y ajustes de stock requieren un permiso propio («Recuento y ajustes»). Pídeselo a quien administra el equipo.</p>' : '') +
+      (S.count ? '<p class="sk-note">Escribe lo que hay <b>de verdad</b> en cada producto (deja en blanco lo que no hayas contado). La diferencia con el stock teórico se guarda como ajuste y <b>se avisa por email a ' + COUNT_TO + '</b> con quién lo ha hecho y cuánto vale la diferencia.</p>' : '') +
       (list.length ? '<div class="ad-table-wrap"><table class="ad-table sk-rt sk-inv"><thead><tr><th>Producto</th><th>Stock</th><th>Cobertura</th><th>Mínimo</th><th>Valor</th><th>Estado</th><th></th></tr></thead><tbody>' +
       list.map(function (i) {
         var st = status(i);
         return '<tr class="sk-st-' + st + (i.active ? '' : ' is-cancelled') + '"><td data-l="Producto"><b>' + esc(i.name) + '</b><br><span class="ad-meta">' + esc(i.category) + (i.category ? ' · ' : '') + LOC[i.location] + '</span></td><td data-l="Stock" class="nowrap">' + (S.count ? '<input type="number" step="any" min="0" class="sk-in" data-count="' + i.id + '" placeholder="' + num(+i.stock) + '"> ' : '<b>' + num(+i.stock) + '</b> ') + unit(i) + '</td>' +
           '<td data-l="Cobertura">' + covBar(i) + '</td><td data-l="Mínimo">' + num(+i.safety) + ' ' + unit(i) + '</td><td data-l="Valor" class="nowrap">' + eurN(Math.max(0, +i.stock) * +i.cost) + (+i.cost ? '<br><span class="ad-meta">' + eurN(+i.cost) + '/' + unit(i) + '</span>' : '') + '</td><td data-l="Estado">' + tag(st) + '</td><td class="nowrap sk-end">' + btn('data-act="editItem" data-id="' + i.id + '"', 'Editar', 'is-ghost') + '</td></tr>';
       }).join('') + '</tbody></table></div><p class="ad-meta">' + list.length + ' productos · valor ' + eurN(tot) + '</p>' : '<div class="sk-none"><b>' + (S.q || S.loc || S.risk ? 'Ningún producto coincide con el filtro.' : 'Aún no hay productos.') + '</b>' + (S.q || S.loc || S.risk ? '<button type="button" class="ad-btn is-small is-ghost" data-act="clearFilters">Quitar filtros</button>' : btn('data-act="newItem"', '+ Producto')) + '</div>') +
-      (S.moves.length ? '<details class="st-card"><summary>Últimas mermas y recuentos</summary><table class="ad-table"><tbody>' + S.moves.slice(0, 20).map(function (m) { return '<tr><td class="nowrap">' + fmtD(m.moved_at.slice(0, 10)) + '</td><td>' + esc(m.stock_items ? m.stock_items.name : '') + '</td><td>' + (m.kind === 'merma' ? 'Merma' : 'Recuento') + '</td><td class="nowrap">' + (m.qty > 0 ? '+' : '') + num(+m.qty) + ' ' + esc(m.stock_items ? UN[m.stock_items.unit] : '') + '</td><td class="ad-meta">' + esc(m.note || '') + '</td></tr>'; }).join('') + '</tbody></table></details>' : '');
+      (S.moves.length ? '<details class="st-card"><summary>Últimas mermas, ajustes y recuentos</summary>' + pendingNotice() + '<table class="ad-table"><tbody>' + S.moves.slice(0, 20).map(function (m) { return '<tr><td class="nowrap">' + fmtD(m.moved_at.slice(0, 10)) + '</td><td>' + esc(m.stock_items ? m.stock_items.name : '') + '</td><td>' + (MV[m.kind] || m.kind) + '</td><td class="nowrap">' + (m.qty > 0 ? '+' : '') + num(+m.qty) + ' ' + esc(m.stock_items ? UN[m.stock_items.unit] : '') + (m.stock_items && +m.stock_items.cost ? '<br><span class="ad-meta">' + (m.qty > 0 ? '+' : '−') + eurN(Math.abs(m.qty * m.stock_items.cost)) + '</span>' : '') + '</td><td class="ad-meta">' + esc(String(m.created_by || '').split('@')[0]) + (m.note ? ' · ' + esc(m.note) : '') + '</td><td>' + ('notified_at' in m ? (m.notified_at ? '<span class="sk-tag sk-grn" title="Avisado a ' + COUNT_TO + '">avisado</span>' : '<span class="sk-tag sk-amb">sin avisar</span>') : '') + '</td></tr>'; }).join('') + '</tbody></table></details>' : '');
   }
   root.addEventListener('input', function (e) { if (e.target.id === 'skQ') { S.q = e.target.value; var pos = e.target.selectionStart; vInv(document.getElementById('skBody')); var q = document.getElementById('skQ'); q.focus(); q.setSelectionRange(pos, pos); } });
   root.addEventListener('change', function (e) {
@@ -552,6 +554,16 @@
       return fetch(A.cfg.url + '/functions/v1/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify(body || {}) });
     }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok && d.ok, status: r.status, d: d }; }); });
   }
+  // ── Aviso de recuentos y ajustes por email (bill@roce.es) ──
+  var COUNT_TO = 'bill@roce.es', MV = { merma: 'Merma', ajuste: 'Ajuste', recuento: 'Recuento', entrada: 'Entrada' };
+  function notifyMoves(ids) {
+    if (!ids || !ids.length) return Promise.resolve({ ok: true, none: true });
+    return callFn('stock-count-email', { ids: ids }).catch(function () { return { ok: false, d: {} }; });
+  }
+  // Texto para el aviso en pantalla según el resultado de notifyMoves.
+  function notifyText(n) { return n.ok ? ' Aviso enviado a ' + COUNT_TO + '.' : ' ⚠ NO se pudo avisar a ' + COUNT_TO + ' (' + (n.d && n.d.error === 'not_configured' ? 'el correo no está configurado' : 'error de envío') + '): aparece como «sin avisar» en Inventario → últimas mermas, ajustes y recuentos, con un botón para reenviarlo.'; }
+  function pendingMoves() { var me = String((A.session() || {}).email || '').toLowerCase(); return S.moves.filter(function (m) { return 'notified_at' in m && !m.notified_at && String(m.created_by || '').toLowerCase() === me; }); }
+  function pendingNotice() { var n = pendingMoves().length; return n && can('stock_count') ? '<p class="ad-msg">' + n + (n === 1 ? ' movimiento tuyo está' : ' movimientos tuyos están') + ' sin avisar a ' + COUNT_TO + '. <button type="button" class="ad-btn is-small" data-act="renotify">Reenviar aviso</button></p>' : ''; }
   // Unidades vendibles: cada producto (formato base) y cada uno de sus formatos (copa, botella, chupito…), con su familia.
   function agUnits() {
     if (S.agU) return S.agU;
@@ -740,7 +752,28 @@
       '<label class="ad-field"><span>Diferencial (puntos)</span><input type="number" id="cfSpread" step="0.1" value="' + String(spread()).replace(',', '.') + '"' + (edit ? '' : ' disabled') + '></label>' +
       '<div class="ad-field"><span>Coste anual del dinero</span><b style="font-size:1.4rem" id="cfRate">' + num(rate() * 100, 2) + ' %</b></div></div>' +
       '<p class="ad-meta">El diferencial es lo que añades al IPC si quieres tener en cuenta el coste de financiarte o lo que dejas de ganar con ese dinero (0 si solo quieres seguir la inflación).</p>' + btn('data-act="saveCfg"', 'Guardar') + '</div>' +
-      '<div class="st-card"><h3>Cómo calcula el motor</h3><ul class="sk-list"><li>Demanda: estimación manual por día de la semana, sustituida poco a poco por el consumo real (4 semanas de ventas) y ajustada por el calendario de demanda.</li><li>Pedidos: solo se proponen; nada se envía ni se aprueba sin una persona.</li><li>Fiabilidad de cada proveedor: se aprende de lo que llega frente a lo pedido en cada recepción.</li></ul></div>';
+      '<div class="st-card"><h3>Cómo calcula el motor</h3><ul class="sk-list"><li>Demanda: estimación manual por día de la semana, sustituida poco a poco por el consumo real (4 semanas de ventas) y ajustada por el calendario de demanda.</li><li>Pedidos: solo se proponen; nada se envía ni se aprueba sin una persona.</li><li>Fiabilidad de cada proveedor: se aprende de lo que llega frente a lo pedido en cada recepción.</li></ul></div>' +
+      '<div class="st-card" id="skWho"><h3>Quién puede hacer qué</h3><p class="ad-meta">Cargando…</p></div>';
+    loadWho();
+  }
+  // Permisos de Compras y almacén: quién ve, quién edita y quién puede tocar el stock (recuentos y ajustes).
+  var WHO = [['stock', 'Ver', 'Consultar inventario, proveedores, pedidos, previsión y finanzas.'],
+    ['stock_edit', 'Editar', 'Productos, proveedores, escandallos, calendario, aprobar y enviar pedidos, recibir con el escaneo del albarán, comprobar pagos con el extracto y sincronizar con Ágora.'],
+    ['stock_count', 'Recuento y ajustes', 'Hacer recuentos, mermas, entradas manuales y correcciones del stock. Es lo más delicado: cada cambio se avisa por email a ' + COUNT_TO + ' con quién lo hizo, cuándo, la diferencia y su valor.']];
+  function whoCan(p, k) { return p.role === 'admin' || (Array.isArray(p.tabs) && p.tabs.indexOf(k) !== -1); }
+  function loadWho() {
+    var box = document.getElementById('skWho'); if (!box) return;
+    var legend = '<ul class="sk-list">' + WHO.map(function (w) { return '<li><b>' + w[1] + '</b>: ' + w[2] + '</li>'; }).join('') + '</ul>';
+    A.api('rpc/admin_team', { method: 'POST', body: {} }).then(function (rows) {
+      rows = Array.isArray(rows) ? rows : [];
+      var list = rows.filter(function (p) { return whoCan(p, 'stock'); }), none = rows.length - list.length;
+      var ok = '<span class="sk-tag sk-grn">sí</span>', no = '<span class="ad-meta">—</span>';
+      box.innerHTML = '<h3>Quién puede hacer qué</h3>' + (list.length ? '<div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Persona</th>' + WHO.map(function (w) { return '<th>' + w[1] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        list.map(function (p) { var full = ((p.first_name || '') + ' ' + (p.last_name || '')).trim(); return '<tr><td><b>' + esc(full || p.email) + '</b>' + (full ? '<br><span class="ad-meta">' + esc(p.email) + '</span>' : '') + (p.role === 'admin' ? ' <span class="ad-tag is-green">Administrador · todo</span>' : '') + '</td>' + WHO.map(function (w) { return '<td>' + (whoCan(p, w[0]) ? ok : no) + '</td>'; }).join('') + '</tr>'; }).join('') +
+        '</tbody></table></div>' : '<p class="ad-meta">Nadie más tiene acceso.</p>') + (none > 0 ? '<p class="ad-meta">' + none + (none === 1 ? ' persona del equipo no tiene' : ' personas del equipo no tienen') + ' acceso a Compras y almacén.</p>' : '') + legend + '<p class="ad-meta">Los permisos se dan o se quitan en la pestaña <b>Equipo</b> (solo administradores).</p>';
+    }).catch(function () {
+      box.innerHTML = '<h3>Tus permisos</h3><div class="ad-table-wrap"><table class="ad-table"><tbody>' + WHO.map(function (w) { return '<tr><td><b>' + w[1] + '</b></td><td>' + (can(w[0]) ? '<span class="sk-tag sk-grn">sí</span>' : '<span class="ad-meta">—</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>' + legend + '<p class="ad-meta">La lista completa del equipo la ven los administradores.</p>';
+    });
   }
   root.addEventListener('input', function (e) { if (e.target.id === 'cfIpc' || e.target.id === 'cfSpread') { var r = document.getElementById('cfRate'); if (r) r.textContent = num(((parseFloat(document.getElementById('cfIpc').value) || 0) + (parseFloat(document.getElementById('cfSpread').value) || 0)), 2) + ' %'; } });
 
@@ -890,6 +923,7 @@
     else if (act === 'move') openMove();
     else if (act === 'startCount') { S.count = true; render(); }
     else if (act === 'cancelCount') { S.count = false; render(); }
+    else if (act === 'renotify') { notifyMoves(pendingMoves().map(function (m) { return m.id; })).then(function (n) { return reload(n.ok ? 'Aviso enviado a ' + COUNT_TO + '.' : null).then(function () { if (!n.ok) flash(notifyText(n).trim(), 'error'); }); }); }
     else if (act === 'saveCount') saveCount();
     else if (act === 'step') { var k2 = el.dataset.key, n2 = Math.max(1, (+el.dataset.n || 1) + (+el.dataset.d || 0)); S.edit[k2] = n2; render(); }
     else if (act === 'clearFilters') { S.q = ''; S.loc = ''; S.risk = false; render(); }
@@ -967,7 +1001,7 @@
       '<label class="ad-field"><span>Unidad</span><select id="itUnit">' + Object.keys(UN).map(function (k) { return '<option value="' + k + '"' + (it && it.unit === k ? ' selected' : '') + '>' + UN[k] + '</option>'; }).join('') + '</select></label>' +
       '<label class="ad-field"><span>Ubicación</span><select id="itLoc">' + Object.keys(LOC).map(function (k) { return '<option value="' + k + '"' + (it && it.location === k ? ' selected' : '') + '>' + LOC[k] + '</option>'; }).join('') + '</select></label>' +
       '<label class="ad-field"><span>Stock de seguridad</span><input id="itSafe" type="number" step="any" min="0" value="' + (it ? it.safety : 0) + '"></label><label class="ad-field"><span>Vida útil al recibirlo (días)</span><input id="itShelf" type="number" min="1" value="' + (it && it.shelf_life_days || '') + '" placeholder="no caduca pronto"></label>' +
-      '<label class="ad-field"><span>Consumo diario estimado</span><input id="itUse" type="number" step="any" min="0" value="' + (it ? it.daily_use : 0) + '"></label>' + (it ? '' : '<label class="ad-field"><span>Stock actual</span><input id="itStock" type="number" step="any" min="0" value="0"></label>') + '</div>' +
+      '<label class="ad-field"><span>Consumo diario estimado</span><input id="itUse" type="number" step="any" min="0" value="' + (it ? it.daily_use : 0) + '"></label>' + (it || !can('stock_count') ? '' : '<label class="ad-field"><span>Stock actual</span><input id="itStock" type="number" step="any" min="0" value="0"></label>') + '</div>' +
       '<p class="ad-meta">Vida útil: cuántos días dura desde que llega (tomate 1–3, pescado fresco 2, leche 5). Si pides más de lo que se gasta en ese tiempo, Compras te avisa de que caducaría.' + (it && it.shelf_ai ? ' <b>La vida útil actual la estimó la IA</b>: corrígela si no es la tuya.' : '') + '</p>' +
       '<p class="ad-meta">Factor por día de la semana sobre el consumo diario (1 = normal; 1,6 = un 60 % más). Si lo dejas todo en 1, se usa el perfil de la IA' + (it && Array.isArray(it.ai_dow) ? ' (' + DN.map(function (d, i) { return d + ' ' + num(+it.ai_dow[i], 1); }).join(' · ') + ')' : '') + '; cuando haya ventas, se usa el consumo real.</p><div class="sk-dow">' + DN.map(function (d, i) { return '<label>' + d + '<input class="sk-in dw" type="number" step="0.1" min="0" value="' + f[i] + '"></label>'; }).join('') + '</div>' +
       '<details class="sk-ses"><summary>Estacionalidad anual' + (it && Array.isArray(it.season) ? ' (propuesta por IA, editable)' : '') + '</summary><p class="ad-meta">Factor por mes sobre el consumo medio del año (1 = normal; 2 = el doble; 0,5 = la mitad). ' + (it && it.ai_note ? '<b>IA:</b> ' + esc(it.ai_note) : 'Déjalo en blanco o todo en 1 si no hay estación.') + '</p><div class="sk-dow sk-mes">' + MES.map(function (d, i) { return '<label>' + d + '<input class="sk-in sea" type="number" step="0.1" min="0" value="' + (it && Array.isArray(it.season) ? num(+it.season[i], 2).replace(',', '.') : 1) + '"></label>'; }).join('') + '</div></details>' +
@@ -990,7 +1024,7 @@
           var iid = r[0].id, keep = rows.filter(function (x) { return x.id; }).map(function (x) { return x.id; }), jobs = [];
           offs.forEach(function (o) { if (keep.indexOf(o.id) === -1) jobs.push(api('stock_offers?id=eq.' + o.id, { method: 'DELETE', prefer: 'return=minimal' })); });
           rows.forEach(function (x) { var b2 = { item_id: iid, supplier_id: x.supplier_id, format: x.format, pack_qty: x.pack_qty, price_cents: x.price_cents, min_packs: x.min_packs }; jobs.push(x.id ? api('stock_offers?id=eq.' + x.id, { method: 'PATCH', body: b2, prefer: 'return=minimal' }) : api('stock_offers', { method: 'POST', body: b2, prefer: 'return=minimal' })); });
-          var st = !it && parseFloat(q('#itStock').value) > 0 ? api('stock_movements', { method: 'POST', body: { item_id: iid, kind: 'ajuste', qty: parseFloat(q('#itStock').value), note: 'stock inicial', ref: 'alta' }, prefer: 'return=minimal' }) : null;
+          var st = !it && q('#itStock') && parseFloat(q('#itStock').value) > 0 ? api('stock_movements?select=id', { method: 'POST', body: { item_id: iid, kind: 'ajuste', qty: parseFloat(q('#itStock').value), note: 'stock inicial', ref: 'alta', created_by: (A.session() || {}).email || '' }, prefer: 'return=representation' }).then(function (res) { return notifyMoves((res || []).map(function (x) { return x.id; })); }) : null;
           return Promise.all(jobs.concat(st ? [st] : []));
         }).then(function () { m.remove(); return reload('Producto guardado.'); }).catch(function (x) { self.disabled = false; msg.textContent = 'No se ha podido guardar: ' + (/duplicate|unique/.test(x.message) ? 'ese proveedor ya tiene ese formato.' : x.message); msg.hidden = false; });
       });
@@ -1069,7 +1103,7 @@
         var kind = m.querySelector('#mvKind').value, v = parseFloat(m.querySelector('#mvQty').value), msg = m.querySelector('#mvMsg');
         if (!v || isNaN(v)) { msg.textContent = 'Indica la cantidad.'; msg.hidden = false; return; }
         var qty = kind === 'entrada' ? Math.abs(v) : kind === 'merma' ? -Math.abs(v) : v; this.disabled = true; var self = this;
-        api('stock_movements', { method: 'POST', body: { item_id: m.querySelector('#mvItem').value, kind: kind, qty: qty, note: m.querySelector('#mvNote').value.trim(), created_by: (A.session() || {}).email || '' }, prefer: 'return=minimal' }).then(function () { m.remove(); return reload('Movimiento guardado.'); }).catch(function (x) { self.disabled = false; msg.textContent = x.message; msg.hidden = false; });
+        api('stock_movements?select=id', { method: 'POST', body: { item_id: m.querySelector('#mvItem').value, kind: kind, qty: qty, note: m.querySelector('#mvNote').value.trim(), created_by: (A.session() || {}).email || '' }, prefer: 'return=representation' }).then(function (res) { m.remove(); return notifyMoves((res || []).map(function (x) { return x.id; })).then(function (n) { return reload(n.ok ? 'Movimiento guardado.' + notifyText(n) : null).then(function () { if (!n.ok) flash('Movimiento guardado.' + notifyText(n), 'error'); }); }); }).catch(function (x) { self.disabled = false; msg.textContent = x.message; msg.hidden = false; });
       });
     });
   }
@@ -1077,7 +1111,11 @@
     var inputs = [].filter.call(root.querySelectorAll('[data-count]'), function (i) { return i.value !== ''; }), rows = [], diffV = 0;
     inputs.forEach(function (i) { var it = byId(S.items, i.dataset.count), real = parseFloat(i.value); if (!it || isNaN(real)) return; var d = real - +it.stock; if (Math.abs(d) > 1e-9) { rows.push({ item_id: it.id, kind: 'recuento', qty: Math.round(d * 10000) / 10000, ref: 'recuento', note: 'teórico ' + num(+it.stock) + ' → real ' + num(real), created_by: (A.session() || {}).email || '' }); diffV += Math.abs(d) * +it.cost; } });
     if (!rows.length) { S.count = false; render(); flash('Sin diferencias: el stock teórico coincide con lo contado.', 'ok'); return; }
-    api('stock_movements', { method: 'POST', body: rows, prefer: 'return=minimal' }).then(function () { S.count = false; return reload(rows.length + ' productos ajustados · diferencia valorada en ' + eurN(diffV) + '.'); }).catch(fail);
+    var msg = rows.length + (rows.length === 1 ? ' producto ajustado' : ' productos ajustados') + ' · diferencia valorada en ' + eurN(diffV) + '.';
+    api('stock_movements?select=id', { method: 'POST', body: rows, prefer: 'return=representation' }).then(function (res) {
+      S.count = false;
+      return notifyMoves((res || []).map(function (x) { return x.id; })).then(function (n) { return reload(n.ok ? msg + notifyText(n) : null).then(function () { if (!n.ok) flash(msg + notifyText(n), 'error'); }); });
+    }).catch(fail);
   }
   // ── Albaranes: foto → lectura → recepción precargada ──
   var SCAN_URL = A.cfg.url + '/functions/v1/stock-albaran';

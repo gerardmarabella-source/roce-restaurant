@@ -583,7 +583,7 @@
     { group: 'Asistencia', items: [['checkin', 'Marcar llegadas en la puerta']] },
     { group: 'Listas', items: [['lists', 'Listas de invitados']] },
     { group: 'RoceCover', items: [['tables', 'Día: ver, crear y editar reservas de mesa'], ['tables_wait', 'Lista de espera', 'tables'], ['tables_crm', 'Clientes: fichas, notas y bloqueo de clientes', 'tables'], ['tables_accounts', 'Cuentas empresa: saldos, datos fiscales y cargos', 'tables'], ['tables_blocks', 'Bloquear mesas (retener una mesa mientras se espera una reserva; no se da por defecto)', 'tables'], ['tables_stats', 'Estadísticas y actividad (no se da por defecto)', 'tables'], ['tables_config', 'Configuración: zonas, horarios, mesas, prescriptores, cierres', 'tables'], ['tables_charge', 'Cobrar tarjetas (no vino / anulación tardía)', 'tables']] },
-    { group: 'Compras y almacén', items: [['stock', 'Ver compras y almacén: inventario, proveedores, pedidos y previsión'], ['stock_edit', 'Editar: productos, proveedores, escandallos, aprobar pedidos y recepciones', 'stock']] }
+    { group: 'Compras y almacén', items: [['stock', 'Ver compras y almacén: inventario, proveedores, pedidos y previsión'], ['stock_edit', 'Editar: productos, proveedores, escandallos, aprobar pedidos y recepciones', 'stock'], ['stock_count', 'Recuento y ajustes de stock: recuentos, mermas y correcciones (cada cambio se avisa por email a bill@roce.es; no se da por defecto)', 'stock']] }
   ];
   var ALL_PERMS = [].concat.apply([], PERMS.map(function (g) { return g.items.map(function (i) { return i[0]; }); }));
   var ALL_TABS = ['events', 'bookings', 'checkin', 'lists', 'tables', 'stock'];
@@ -1677,6 +1677,6 @@
 <script src="/admin/directo.js?v=1"></script>
 <script src="/admin/mesas.js?v=61"></script>
 <script src="/admin/mesas-stats.js?v=2"></script>
-<script src="/admin/stock.js?v=6"></script>
+<script src="/admin/stock.js?v=7"></script>
 </body>
 </html>

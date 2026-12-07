@@ -409,3 +409,27 @@ alter table public.stock_items add column if not exists ai_at     timestamptz;
 alter table public.stock_items add column if not exists shelf_ai  boolean not null default false;  -- la vida útil la estimó la IA (editable)
 alter table public.stock_uplifts add column if not exists source  text not null default '';        -- 'ia' = propuesto por IA y aprobado por una persona
 alter table public.stock_uplifts add column if not exists note    text not null default '';
+
+-- ═══ Versión 4: permiso «Recuento y ajustes» (stock_count) y aviso por email de cada cambio de stock ═══
+-- (idempotente) El stock solo puede cambiarlo quien tenga stock_count: recuentos, mermas, ajustes y entradas manuales.
+-- Las entradas por recepción de un pedido y los consumos por venta siguen siendo de stock_edit.
+alter table public.stock_movements add column if not exists notified_at timestamptz;   -- cuándo se avisó por email (función stock-count-email)
+
+drop policy if exists stock_movements_write on public.stock_movements;
+create policy stock_movements_write on public.stock_movements for all to authenticated
+  using (case when kind in ('merma', 'ajuste', 'recuento') or (kind = 'entrada' and order_id is null) then public.has_tab('stock_count') else public.has_tab('stock_edit') end)
+  with check (case when kind in ('merma', 'ajuste', 'recuento') or (kind = 'entrada' and order_id is null) then public.has_tab('stock_count') else public.has_tab('stock_edit') end);
+
+-- Nadie con sesión de usuario puede escribir el stock a mano (PATCH directo): solo cambia por movimientos (disparador) o con stock_count.
+create or replace function public.stock_items_guard() returns trigger language plpgsql as $$
+begin
+  if new.stock is distinct from old.stock and pg_trigger_depth() < 2 and coalesce(auth.role(), '') = 'authenticated' and not public.has_tab('stock_count') then
+    raise exception 'stock_count_required' using hint = 'Cambiar el stock requiere el permiso de recuento y ajustes';
+  end if;
+  return new;
+end $$;
+drop trigger if exists stock_items_guard on public.stock_items;
+create trigger stock_items_guard before update on public.stock_items for each row execute function public.stock_items_guard();
+
+-- El disparador que aplica cada movimiento al stock corre con permisos del dueño: así quien solo tiene stock_count (sin editar productos) también ve cambiar el stock.
+alter function public.stock_movements_apply() security definer set search_path = public;
