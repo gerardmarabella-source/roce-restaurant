@@ -1230,32 +1230,55 @@
   }
   // Bebidas y productos que se venden tal cual: propone el escandallo emparejando el nombre de Ágora con el producto de compra.
   function fuzzy(a, b) { if (a === b) return true; var n = Math.min(a.length, b.length); if (n < 4) return false; var i = 0; while (i < n && a.charAt(i) === b.charAt(i)) i++; return i >= Math.max(4, Math.ceil(n * 0.78)); }
-  function nameScore(a, it) {
-    var A = toks(a), B = toks(it.name); if (!A.length || !B.length) return 0;
-    var hits = B.filter(function (w) { return A.some(function (x) { return fuzzy(x, w); }); }).length;
-    return 2 * hits / (A.length + B.length);
+  // Emparejado Ágora ↔ producto de compra. Se quitan palabras genéricas (gin, vodka, whisky…), medidas y pesos de caja, y se traducen
+  // las variantes de nombre («sin azúcar» = Zero, «sandía» = Watermelon, «JW Red Label» = Johnnie Walker Red…). Deben aparecer TODAS las palabras
+  // de Ágora en el producto de compra; cada palabra de más en el producto resta un poco.
+  var RS_SYN = [[/\bsin azucar\b/g, ' zero '], [/\bmax\b/g, ' zero '], [/\bsandia\b/g, ' watermelon '], [/\bcoco\b/g, ' coconut '],
+    [/\bnarj\b/g, ' naranja '], [/\bpineaple\b/g, ' pineapple '], [/\b7up\b/g, ' seven up '], [/\bjw\b/g, ' johnnie walker '], [/\b(red|black) label\b/g, ' $1 '], [/\bsin gluten\b/g, ' singluten ']];
+  var RS_GEN = /^(gin|ginebra|vodka|whisky|whiskey|licor|tequila|brandy|ret|retornable|botella|copa|chupito|extra|the|con|los|las|del|para|por|caja|pack|ud|uds|anos|ano|yo)$/;
+  function ptoks(t) {
+    var s = String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    s = s.replace(/\b0[.,]0\b/g, ' cerocero ').replace(/\b0[.,]\d+\s*(l|lt|cl)?\b/g, ' ');   // «0,0» sí distingue (Tanqueray 0,0); «0,70 L» es solo el tamaño
+    s = norm(s);
+    RS_SYN.forEach(function (r) { s = s.replace(r[0], r[1]); });
+    return dedupe(s.split(/\s+/).filter(function (w) { return w && (w.length > 1 || /\d/.test(w)) && !RS_GEN.test(w); }));
   }
+  function sizeLike(w) { return /^\d{3,}$/.test(w) || /^0\d+$/.test(w) || /^\d+(ud|u|ml|cl|l|g|kg|x\d+)$/.test(w); }
+  function tokEq(w, x) { return w === x || (Math.min(w.length, x.length) >= 6 && (fuzzy(w, x) || x.indexOf(w) === 0 || w.indexOf(x) === 0)); }   // «negro» ≠ «negrita», «limón» ≠ «limoncello»
+  function nameScore(a, it) {
+    var A = ptoks(a).filter(function (w) { return !sizeLike(w); }), B = ptoks(it.name).filter(function (w) { return !sizeLike(w); });
+    if (!A.length || !B.length) return 0;
+    var found = A.filter(function (w) { return B.some(function (x) { return tokEq(w, x); }); }).length;
+    if (found < A.length) return 0.5 * found / A.length;                        // faltan palabras: como mucho «revisar»
+    var extra = B.filter(function (x) { return !A.some(function (w) { return tokEq(w, x); }); }).length;
+    return Math.max(0.55, 1 - 0.15 * extra);
+  }
+  // Lo que se vende por copa, chupito, combinado o aperitivo no gasta una botella entera: la cantidad por venta no se puede suponer.
+  function perServe(u) { return /copa|chupito|ginebra|vodka|licor|whisky|ron\b|tequila|vermut|cocktail|combinad|aperit/i.test(u.fam + ' ' + u.name) && !/cerveza|refresco|agua|zumo|cafe|te\b/i.test(u.fam); }
   function resaleProposals() {
-    var items = activeItems().filter(function (i) { return i.unit === 'ud'; }), out = [];
+    var items = activeItems().filter(function (i) { return i.unit === 'ud' && !/envase/i.test(i.category || '') && !/^(caja|envase)\b/i.test(i.name); }), out = [];   // sin cajas vacías de envase retornable
     agUnits().list.forEach(function (u) {
       if (!(u.price > 0) || recipesOf(u).length) return;
+      if (/\+| y /.test(u.name.toLowerCase()) || /cocktail|menu|consumo|salsa/i.test(u.fam)) return;   // mezclas (Jäger + Red Bull…), cócteles, menús: llevan varios ingredientes
       var sc = items.map(function (i) { return { it: i, s: nameScore(u.name, i) }; }).sort(function (a, b) { return b.s - a.s; });
-      if (!sc.length || sc[0].s < 0.7) return;
-      if (sc[1] && sc[1].s >= sc[0].s - 0.05 && sc[1].s >= 0.7) return;   // empate: que lo decida una persona
-      out.push({ u: u, it: sc[0].it, s: sc[0].s, qty: u.fmt ? (+u.ratio > 0 ? +u.ratio : 1) : 1 });
+      if (!sc.length || sc[0].s < 0.5) return;
+      var tie = sc[1] && sc[1].s >= sc[0].s - 0.1 && sc[1].s >= 0.5;                      // empate: que lo decida una persona
+      var qty = u.fmt ? (+u.ratio > 0 ? +u.ratio : 1) : (perServe(u) ? 0 : 1);
+      out.push({ u: u, it: sc[0].it, s: sc[0].s, qty: qty, sure: sc[0].s >= 0.7 && !tie && qty > 0 });
     });
+    out.sort(function (a, b) { return (b.sure ? 1 : 0) - (a.sure ? 1 : 0) || String(a.u.fam).localeCompare(String(b.u.fam)); });
     return out;
   }
   function openResale() {
-    var P = resaleProposals(), all = activeItems().filter(function (i) { return i.unit === 'ud'; });
+    var P = resaleProposals(), all = activeItems().filter(function (i) { return i.unit === 'ud' && !/envase/i.test(i.category || '') && !/^(caja|envase)\b/i.test(i.name); });
     if (!P.length) { flash('No he encontrado emparejamientos claros: crea los escandallos desde «Carta Ágora».', 'error'); return; }
     function mgOf(u, it, qty) { var c = curCost(it) * qty, n = u.price / 100 / vatOf(u); return n > 0 && c > 0 ? (n - c) / n : null; }
-    modal('<h2>Escandallos de bebidas propuestos</h2><p class="ad-msg is-error" id="rsMsg" hidden></p><p class="ad-meta">He emparejado ' + P.length + ' productos de Ágora con productos de compra por el nombre. Revisa cada fila: si el producto no es el correcto, cámbialo; si no quieres crearlo, desmárcalo. «Cantidad» son botellas/unidades que gasta cada venta (una copa = 0,1 si de la botella salen 10).</p>' +
+    modal('<h2>Escandallos de bebidas propuestos</h2><p class="ad-msg is-error" id="rsMsg" hidden></p><p class="ad-meta">He emparejado ' + P.length + ' productos de Ágora con productos de compra por el nombre. Vienen <b>marcados</b> los que están claros (nombre igual y cantidad conocida). Los demás vienen <b>sin marcar</b>: o hay dudas con el producto (lo ves en gris) o falta decir <b>cuánto gasta cada venta</b> (una copa de una botella de 0,70 L con 7 copas = 0,14; un refresco = 1). «Cantidad» son botellas/unidades que gasta cada venta.</p>' +
       '<div class="ad-table-wrap"><table class="ad-table"><thead><tr><th></th><th>En Ágora</th><th>Producto de compra</th><th>Cantidad</th><th>Margen</th></tr></thead><tbody id="rsRows">' + P.map(function (p, i) {
-        return '<tr data-i="' + i + '"><td><input type="checkbox" class="rs-on" checked></td><td><b>' + esc(p.u.label) + '</b><br><span class="ad-meta">' + eur(p.u.price) + ' · ' + esc(p.u.fam) + '</span></td><td><select class="rs-it">' + all.map(function (it) { return '<option value="' + it.id + '"' + (it.id === p.it.id ? ' selected' : '') + '>' + esc(it.name) + '</option>'; }).join('') + '</select></td><td><input class="rs-q sk-in" type="number" step="any" min="0" value="' + String(+p.qty.toFixed(4)).replace(',', '.') + '"></td><td class="rs-m nowrap">' + (function () { var m = mgOf(p.u, p.it, p.qty); return m == null ? '—' : pct1(m); })() + '</td></tr>';
+        return '<tr data-i="' + i + '"><td><input type="checkbox" class="rs-on"' + (p.sure ? ' checked' : '') + '></td><td><b>' + esc(p.u.label) + '</b><br><span class="ad-meta">' + eur(p.u.price) + ' · ' + esc(p.u.fam) + (p.sure ? '' : ' · <b>' + (p.qty > 0 ? 'revisa el producto' : 'indica la cantidad') + '</b>') + '</span></td><td><select class="rs-it">' + all.map(function (it) { return '<option value="' + it.id + '"' + (it.id === p.it.id ? ' selected' : '') + '>' + esc(it.name) + '</option>'; }).join('') + '</select></td><td><input class="rs-q sk-in" type="number" step="any" min="0" placeholder="¿cuánto?" value="' + (p.qty > 0 ? String(+p.qty.toFixed(4)).replace(',', '.') : '') + '"></td><td class="rs-m nowrap">' + (function () { var m = mgOf(p.u, p.it, p.qty); return m == null ? '—' : pct1(m); })() + '</td></tr>';
       }).join('') + '</tbody></table></div><div class="ad-actions" style="display:flex;gap:0.5rem;margin-top:1rem"><button type="button" class="ad-btn" id="rsSave">Crear escandallos</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button></div>', function (m) {
       function upd(tr) { var p = P[+tr.dataset.i], it = byId(S.items, tr.querySelector('.rs-it').value), q = parseFloat(tr.querySelector('.rs-q').value) || 0, g = it && q > 0 ? mgOf(p.u, it, q) : null; tr.querySelector('.rs-m').textContent = g == null ? '—' : pct1(g); }
-      m.addEventListener('input', function (e) { var tr = e.target.closest('tr[data-i]'); if (tr) upd(tr); }); m.addEventListener('change', function (e) { var tr = e.target.closest('tr[data-i]'); if (tr) upd(tr); });
+      m.addEventListener('input', function (e) { var tr = e.target.closest('tr[data-i]'); if (tr) { if (e.target.classList.contains('rs-q') && parseFloat(e.target.value) > 0) tr.querySelector('.rs-on').checked = true; upd(tr); } }); m.addEventListener('change', function (e) { var tr = e.target.closest('tr[data-i]'); if (tr) upd(tr); });
       m.querySelector('#rsSave').addEventListener('click', function () {
         var pick = [].map.call(m.querySelectorAll('#rsRows tr'), function (tr) { return tr.querySelector('.rs-on').checked ? { p: P[+tr.dataset.i], item: tr.querySelector('.rs-it').value, qty: parseFloat(tr.querySelector('.rs-q').value) } : null; }).filter(function (x) { return x && x.qty > 0; });
         if (!pick.length) { var mm = m.querySelector('#rsMsg'); mm.textContent = 'No hay ninguna fila marcada con cantidad.'; mm.hidden = false; return; }

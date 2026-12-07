@@ -10,7 +10,7 @@
    Cada tema: id, g (grupo), t (título), s (frase corta de la tarjeta), at (dónde está), perm (permiso que lo hace visible;
    'admin' = solo administradores; vacío = todos), lead (para qué sirve), parts. */
 window.ROCE_LEARN = {
-  updated: '2026-12-07',
+  updated: '2026-12-08',
   groups: [
     ['inicio', 'Para empezar'],
     ['eventos', 'Eventos'],
@@ -317,7 +317,11 @@ window.ROCE_LEARN = {
       lead: 'Es la carta tal y como está en la caja (Ágora). Sirve para conectar cada plato con su escandallo.',
       parts: [
         ['img', 'st-ag', 'La carta de Ágora.'],
-        ['list', ['Se actualiza al pulsar [[Sincronizar con Ágora]]. Arriba pone cuándo fue la última vez.', 'Los platos van por familias (Desayunos, Tostadas, Bebidas…) y cada uno dice si **ya tiene escandallo**.', '**Productos de Ágora sin coste**: platos que aún no tienen escandallo. Pulsa [[Crear escandallos]] para empezarlos.', 'Si cambias un precio en la caja, vuelve a sincronizar.']]
+        ['list', ['Se actualiza al pulsar [[Sincronizar con Ágora]]. Arriba pone cuándo fue la última vez.', 'Los platos van por familias (Desayunos, Tostadas, Bebidas…) y cada uno dice si **ya tiene escandallo**.', '**Productos de Ágora sin coste**: platos que aún no tienen escandallo.', 'Si cambias un precio en la caja, vuelve a sincronizar.']],
+        ['h', 'Bebidas: proponer escandallos'],
+        ['p', 'Para lo que se vende tal cual (botellas, latas, copas), pulsa [[Proponer escandallos de bebidas]]. El panel empareja cada producto de Ágora con el producto que compras. Salen **marcadas** las filas claras y **sin marcar** las dudosas.'],
+        ['steps', ['Mira la columna **Producto de compra**. Si no es el correcto, cámbialo en la lista.', 'En **Cantidad** pon cuánto gasta cada venta. Un refresco o una cerveza = **1**. Una copa de una botella con 7 copas = **0,14**. Si no lo pones, esa fila no se crea.', 'Pulsa [[Crear escandallos]]. Los que no salgan en la lista se crean a mano desde [[+ Escandallo]].']],
+        ['warn', 'Las copas, chupitos y combinados **no gastan una botella entera**. Por eso su cantidad sale vacía hasta que la pongas tú. Con una cantidad mal puesta, el margen sale mal.']
       ]
     },
     {
