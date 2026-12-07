@@ -1,0 +1,85 @@
+/* Panel · Personal (admin/hr.js) */
+#tabHr { --sk-red: #d23b2f; --sk-amb: #d98a0b; --sk-grn: #1f8f4e; }
+#tabHr .sk-nav { position: sticky; top: 0; z-index: 5; margin: 0 -0.2rem 1.1rem; padding: 0.35rem 0.2rem; background: var(--pro-bg); }
+#tabHr .sk-n { min-width: 1.15rem; padding: 0 0.35rem; margin-left: 0.3rem; border-radius: 999px; background: var(--pro-fill); font-weight: 700; font-size: 0.7rem; line-height: 1.15rem; font-style: normal; text-align: center; }
+#tabHr .sk-n.is-red { background: var(--sk-red); color: #fff; }
+#tabHr .sk-sp { flex: 1; }
+#tabHr .st-kpis, #tabHr .sk-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.8rem; margin-bottom: 1rem; }
+#tabHr .st-kpi { position: relative; padding: 0.9rem 1rem 0.9rem 1.15rem; box-shadow: var(--pro-shadow); overflow: hidden; text-align: left; font: inherit; color: inherit; }
+#tabHr .st-kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--pro-line); }
+#tabHr .st-kpi.sk-k-red::before { background: var(--sk-red); } #tabHr .st-kpi.sk-k-amb::before { background: var(--sk-amb); } #tabHr .st-kpi.sk-k-grn::before { background: var(--sk-grn); }
+#tabHr .st-kpi span { display: block; font-size: 0.8rem; color: var(--pro-soft); }
+#tabHr .st-kpi b { display: block; font-size: 1.55rem; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+#tabHr .st-kpi small { display: block; font-size: 0.78rem; color: var(--pro-soft); }
+#tabHr button.st-kpi.is-link { width: 100%; cursor: pointer; }
+#tabHr button.st-kpi.is-link:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08); }
+#tabHr .st-card { margin-bottom: 1rem; padding: 1.1rem 1.2rem; box-shadow: var(--pro-shadow); }
+#tabHr .st-card h3 { margin: 0 0 0.7rem; font-size: 1rem; }
+#tabHr .sk-note { padding: 0.65rem 0.9rem; margin: 0 0 0.9rem; border-radius: 10px; background: var(--pro-fill); font-size: 0.88rem; }
+#tabHr .sk-none { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 2.2rem 1rem; border: 1px dashed var(--pro-line); border-radius: var(--pro-r); text-align: center; }
+#tabHr .sk-list { margin: 0; padding-left: 1.1rem; font-size: 0.9rem; }
+#tabHr .sk-list li { margin-bottom: 0.35rem; }
+#tabHr .sk-skel i { display: block; height: 4.5rem; margin-bottom: 0.7rem; border-radius: var(--pro-r); background: var(--pro-fill); }
+#tabHr .ad-btn.is-small { min-height: 2.15rem; padding: 0.35rem 0.8rem; font-size: 0.84rem; }
+#tabHr .ad-table td, #tabHr .ad-table th { vertical-align: top; }
+#tabHr .ad-table small { opacity: 0.65; }
+.sk-act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.9rem; }
+
+.hr-bar { gap: 0.5rem; justify-content: flex-start; }
+.hr-bar input[type="search"] { min-width: 14rem; }
+.hr-chk { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.88rem; }
+.hr-chk input { width: 1rem; height: 1rem; }
+.hr-f { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.88rem; }
+.hr-wk { min-width: 11rem; text-align: center; font-variant-numeric: tabular-nums; }
+.hr-note { margin-top: 0.8rem; }
+.hr-h3 { margin: 1.3rem 0 0.5rem; font-size: 0.95rem; }
+.hr-dot { display: inline-block; width: 0.7rem; height: 0.7rem; margin-right: 0.45rem; border-radius: 50%; vertical-align: -0.05rem; }
+.hr-tag { display: inline-block; padding: 0.12rem 0.55rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap; background: rgba(0, 0, 0, 0.06); }
+.hr-tag.ok { background: rgba(31, 143, 78, 0.13); color: #146c3a; }
+.hr-tag.red { background: rgba(229, 69, 58, 0.13); color: #c4281c; }
+.hr-tag.amb { background: rgba(245, 160, 30, 0.18); color: #8a5400; }
+.hr-tag.gry { opacity: 0.7; }
+.hr-row { cursor: pointer; }
+.hr-row:hover td { background: var(--pro-fill); }
+.hr-row.is-off td { opacity: 0.55; }
+.hr-over { color: var(--sk-red); font-weight: 700; }
+.hr-pin { font-size: 3rem; letter-spacing: 0.3em; text-align: center; font-variant-numeric: tabular-nums; margin: 1rem 0; font-family: var(--display); }
+.hr-url { width: 100%; max-width: 38rem; padding: 0.55rem 0.7rem; border: 1px solid var(--pro-line); border-radius: 8px; background: transparent; font: inherit; font-size: 0.88rem; }
+.hr-sheet { max-width: 46rem; }
+.hr-sheet input:not([type="checkbox"]), .hr-sheet select { max-width: 100%; }
+
+/* turnos */
+.hr-grid th, .hr-grid td { text-align: center; min-width: 6.2rem; }
+.hr-grid th.hr-who, .hr-cal th.hr-who { text-align: left; white-space: nowrap; position: sticky; left: 0; background: var(--bg); z-index: 1; min-width: 8rem; }
+.hr-grid th.is-today { box-shadow: inset 0 -3px 0 var(--fg); }
+.hr-cell { cursor: pointer; padding: 0.35rem !important; }
+.hr-cell:hover { background: var(--pro-fill); }
+.hr-cell.is-abs { background: rgba(0, 0, 0, 0.03); }
+.hr-shift { display: block; width: 100%; margin: 0.15rem 0; padding: 0.3rem 0.4rem; border: 1px solid var(--fg); border-radius: 8px; background: var(--bg); font: inherit; font-size: 0.8rem; font-variant-numeric: tabular-nums; cursor: pointer; }
+.hr-shift small { display: block; opacity: 0.6; font-size: 0.7rem; }
+.hr-shift:hover { background: var(--fg); color: var(--bg); }
+.hr-abs { display: block; margin: 0.15rem 0; padding: 0.15rem 0.3rem; border-radius: 6px; color: #fff; font-size: 0.7rem; font-weight: 700; }
+.hr-grid tfoot td, .hr-grid tfoot th { border-top: 2px solid var(--fg); font-size: 0.8rem; }
+
+/* calendario de ausencias */
+.hr-cal th, .hr-cal td { padding: 0.25rem 0.1rem !important; text-align: center; font-size: 0.72rem; min-width: 1.3rem; }
+.hr-cal .hr-d { border: 1px solid var(--line); height: 1.5rem; }
+.hr-cal .is-we { background: rgba(0, 0, 0, 0.05); }
+.hr-cal th.is-hol { color: var(--sk-red); }
+.hr-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.5rem 0 1rem; font-size: 0.8rem; }
+.hr-legend i { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.35rem; border-radius: 3px; vertical-align: -0.1rem; }
+
+/* fichajes y costes */
+.hr-sess { display: inline-block; font-variant-numeric: tabular-nums; }
+.hr-sess.is-live { color: var(--sk-grn); font-weight: 700; }
+.hr-tot td { border-top: 2px solid var(--fg); font-weight: 700; }
+.hr-trend { display: flex; align-items: flex-end; gap: 0.8rem; min-height: 8rem; }
+.hr-tr { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; font-size: 0.8rem; opacity: 0.7; }
+.hr-tr.is-on { opacity: 1; }
+.hr-bar-c { display: block; width: 100%; max-width: 3.2rem; min-height: 3px; background: var(--fg); border-radius: 6px 6px 0 0; }
+
+@media (max-width: 560px) { .hr-wk { min-width: 0; flex: 1; } .hr-grid th, .hr-grid td { min-width: 5rem; } }
+@media print {
+  .ad-top, .ad-tabs, .ad-subtabs, .sk-nav, .hr-bar, .hr-note, #appMsg { display: none !important; }
+  #tabHr .st-card { box-shadow: none; }
+}
