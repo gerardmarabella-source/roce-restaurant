@@ -1,4 +1,4 @@
-// Lectura de extractos bancarios para «Compras y almacén».
+// Lectura de extractos bancarios para «Trastienda».
 // El panel envía el extracto (PDF, CSV/TXT o captura) y esta función lo lee con Claude y devuelve SOLO los cargos
 // que parecen pagos a los proveedores indicados (recibos, transferencias, tarjeta). El panel los empareja con los
 // pedidos recibidos y propone qué pagos dar por comprobados; una persona revisa y confirma.

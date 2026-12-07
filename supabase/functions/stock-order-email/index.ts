@@ -1,4 +1,4 @@
-// «Compras y almacén»: envía un pedido aprobado al email de su proveedor (el de su ficha) con Brevo, como un documento de pedido completo:
+// «Trastienda»: envía un pedido aprobado al email de su proveedor (el de su ficha) con Brevo, como un documento de pedido completo:
 // número de pedido, fecha de pedido y de entrega, datos de ROCE, condiciones de pago, líneas numeradas con la referencia del proveedor,
 // formato, cantidad, precio e importe. Se envía desde no-reply@roce.es y cualquier duda se aclara escribiendo a bill@roce.es.
 // El destinatario NO viene del navegador: se lee de la ficha del proveedor, así la función no sirve para mandar correo a cualquiera.

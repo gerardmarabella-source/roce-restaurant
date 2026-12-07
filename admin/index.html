@@ -216,7 +216,7 @@
   @media (max-width: 560px) { .ad-grid { grid-template-columns: 1fr; } .ad-table { font-size: 0.8rem; } }
 </style>
 <link rel="stylesheet" href="/admin/mesas.css?v=27">
-<link rel="stylesheet" href="/admin/stock.css?v=10">
+<link rel="stylesheet" href="/admin/stock.css?v=11">
 <link rel="stylesheet" href="/admin/hr.css?v=2">
 <link rel="stylesheet" href="/admin/pro.css?v=5">
 </head>
@@ -255,7 +255,7 @@
     <div class="ad-tabs">
       <button class="ad-group" data-group="events" aria-pressed="true" type="button">Eventos</button>
       <button class="ad-group" data-group="cover" aria-pressed="false" type="button">RoceCover</button>
-      <button class="ad-group" data-group="stock" aria-pressed="false" type="button">Compras y almacén</button>
+      <button class="ad-group" data-group="stock" aria-pressed="false" type="button">Trastienda</button>
       <button class="ad-group" data-group="hr" aria-pressed="false" type="button">Personal</button>
       <button class="ad-tab" data-tab="team" id="teamTab" aria-pressed="false" type="button">Equipo</button>
     </div>
@@ -266,7 +266,7 @@
       <button class="ad-tab is-sub" data-tab="lists" aria-pressed="false" type="button">Listas</button>
     </div>
     <button class="ad-tab" data-tab="tables" id="coverTab" aria-pressed="false" type="button" style="display:none !important">RoceCover</button>
-    <button class="ad-tab" data-tab="stock" id="stockTab" aria-pressed="false" type="button" style="display:none !important">Compras y almacén</button>
+    <button class="ad-tab" data-tab="stock" id="stockTab" aria-pressed="false" type="button" style="display:none !important">Trastienda</button>
     <button class="ad-tab" data-tab="hr" id="hrTab" aria-pressed="false" type="button" style="display:none !important">Personal</button>
     <p class="ad-msg" id="appMsg" hidden></p>
 
@@ -605,7 +605,7 @@
     { group: 'Asistencia', items: [['checkin', 'Marcar llegadas en la puerta']] },
     { group: 'Listas', items: [['lists', 'Listas de invitados']] },
     { group: 'RoceCover', items: [['tables', 'Día: ver, crear y editar reservas de mesa'], ['tables_wait', 'Lista de espera', 'tables'], ['tables_crm', 'Clientes: fichas, notas y bloqueo de clientes', 'tables'], ['tables_accounts', 'Cuentas empresa: saldos, datos fiscales y cargos', 'tables'], ['tables_blocks', 'Bloquear mesas (retener una mesa mientras se espera una reserva; no se da por defecto)', 'tables'], ['tables_stats', 'Estadísticas y actividad (no se da por defecto)', 'tables'], ['tables_config', 'Configuración: zonas, horarios, mesas, prescriptores, cierres', 'tables'], ['tables_charge', 'Cobrar tarjetas (no vino / anulación tardía)', 'tables']] },
-    { group: 'Compras y almacén', items: [['stock', 'Ver compras y almacén: inventario, proveedores, pedidos y previsión'], ['stock_edit', 'Editar: productos, proveedores, escandallos, aprobar pedidos y recepciones', 'stock'], ['stock_count', 'Recuento y ajustes de stock: recuentos, mermas y correcciones (cada cambio se avisa por email a bill@roce.es; no se da por defecto)', 'stock']] },
+    { group: 'Trastienda', items: [['stock', 'Ver Trastienda: inventario, proveedores, pedidos y previsión'], ['stock_edit', 'Editar: productos, proveedores, escandallos, aprobar pedidos y recepciones', 'stock'], ['stock_count', 'Recuento y ajustes de stock: recuentos, mermas y correcciones (cada cambio se avisa por email a bill@roce.es; no se da por defecto)', 'stock']] },
     { group: 'Personal (RRHH)', items: [['hr', 'Ver personal de SU EQUIPO: él mismo y quienes tiene debajo en el organigrama (turnos, vacaciones y fichajes; sin sueldos ni datos personales)'], ['hr_all', 'Ver a TODA la plantilla, no solo a su equipo (Dirección / RRHH)', 'hr', true], ['hr_edit', 'Editar: altas y bajas, turnos, vacaciones, PIN y corregir fichajes', 'hr'], ['hr_contracts', 'Contratos y datos personales: NIF, dirección, teléfono, IBAN, contratos y horas', 'hr', true], ['hr_pay', 'Sueldos y coste: salarios, coste por hora, nóminas y % de personal sobre ventas', 'hr', true]] }
   ];
   // Permisos que dan acceso a información especialmente delicada (se marcan en rojo y se pide confirmación al darlos).
@@ -616,7 +616,7 @@
     ['Sala', ['checkin', 'tables', 'tables_wait', 'tables_crm']],
     ['Manager de equipo (solo su equipo)', ['hr', 'hr_edit']],
     ['Encargado/a de sala', ['events', 'bookings', 'checkin', 'lists', 'tables', 'tables_wait', 'tables_crm', 'tables_blocks', 'hr', 'hr_edit']],
-    ['Compras y almacén', ['stock', 'stock_edit', 'stock_count']],
+    ['Trastienda', ['stock', 'stock_edit', 'stock_count']],
     ['Gestión de personal (sin sueldos)', ['hr', 'hr_all', 'hr_edit', 'hr_contracts']],
     ['Finanzas (sueldos y compras, solo ver)', ['hr', 'hr_all', 'hr_pay', 'stock']],
     ['Sin acceso a nada', []]
@@ -1812,7 +1812,7 @@
   function onLiveTabs(ch) {
     if (!session || !session.access_token || $('appView').hidden) return;
     var on = document.querySelector('.ad-tab[aria-pressed="true"]'), tab = on ? on.dataset.tab : 'events';
-    if (tab === 'tables' || tab === 'stock' || tab === 'hr') return;   // RoceCover (mesas.js), Compras y almacén (stock.js) y Personal (hr.js) se gestionan solos
+    if (tab === 'tables' || tab === 'stock' || tab === 'hr') return;   // RoceCover (mesas.js), Trastienda (stock.js) y Personal (hr.js) se gestionan solos
     if (tab === 'checkin') {         // en puerta se actualiza aunque estés buscando a alguien: la búsqueda no se repinta
       if (document.querySelector('.ad-modal:not([hidden])')) return false;
       return hitT(ch, ['bookings', 'invoices', 'guest_lists', 'guest_list_entries']) ? refreshCheckin() : undefined;
@@ -1846,7 +1846,7 @@
 <script src="/admin/directo.js?v=1"></script>
 <script src="/admin/mesas.js?v=61"></script>
 <script src="/admin/mesas-stats.js?v=2"></script>
-<script src="/admin/stock.js?v=11"></script>
+<script src="/admin/stock.js?v=13"></script>
 <script src="/admin/hr.js?v=2"></script>
 </body>
 </html>

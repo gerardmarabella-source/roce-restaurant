@@ -1,4 +1,4 @@
-// «Compras y almacén» ← Ágora: copia las FAMILIAS y los PRODUCTOS que ya existen en el TPV a las tablas
+// «Trastienda» ← Ágora: copia las FAMILIAS y los PRODUCTOS que ya existen en el TPV a las tablas
 // stock_agora_families y stock_agora_products, para saber qué se vende y poder colgarle un escandallo a cada producto.
 // Solo LEE de Ágora (export-master); nunca escribe en él. Ágora manda: cada sincronización deja el catálogo como está en el TPV
 // y marca como inactivos los productos que ya no existen.

@@ -1,4 +1,4 @@
-// Panel · pestaña «Compras y almacén» (ROCE STOCK): inventario, proveedores, pedidos recomendados, escandallos, previsión y finanzas.
+// Panel · pestaña «Trastienda» (ROCE STOCK): inventario, proveedores, pedidos recomendados, escandallos, previsión y finanzas.
 // Todo el cálculo (cobertura día a día, calendario de reparto de cada proveedor, optimización de la cesta y coste financiero) se hace aquí
 // con los datos de las tablas stock_* de Supabase (supabase/stock.sql). El motor PROPONE; la persona responsable aprueba cada pedido.
 (function () {
@@ -80,10 +80,9 @@
       S.cons = r[7] || {}; S.set = {}; (r[8] || []).forEach(function (x) { S.set[x.key] = x.value; }); S.moves = r[9] || []; S.upl = r[10] || []; S.agF = r[11] || []; S.agP = r[12] || []; S.clos = r[13] || []; S.lots = r[14] || []; S.sheets = r[15] || []; S.sheetLines = r[16] || []; S.plog = r[17] || []; S.pl = null; S.mg = null; S.exp = null; S.agU = null; S.loaded = true; S.dm = {}; S.pr = {};
     });
   }
-  // Coste del dinero = IPC + diferencial (Configuración). Sirve para valorar cuánto «vale» pagar más tarde.
-  function ipc() { var v = S.set.ipc; return v != null && !isNaN(+v) ? +v : 3; }
-  function spread() { var v = S.set.capital_spread; return v != null && !isNaN(+v) ? +v : 0; }
-  function rate() { return (ipc() + spread()) / 100; }
+  // Coste del dinero: fijo en un 10 % anual. Sirve para valorar cuánto «vale» pagar más tarde a un proveedor (un pago a 30 o 60 días se descuenta con este porcentaje).
+  var COST_OF_MONEY = 0.10;
+  function rate() { return COST_OF_MONEY; }
   // Calendario de demanda: factor que multiplica el consumo de un producto en una fecha (varios periodos a la vez se multiplican).
   function upliftFor(it, date) {
     var f = 1, cat = String(it.category || '').trim().toLowerCase();
@@ -289,12 +288,11 @@
     inv: 'M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10', sup: 'M3 17h2m0 0a2 2 0 104 0m-4 0a2 2 0 114 0m0 0h6m0 0a2 2 0 104 0m-4 0a2 2 0 114 0m0 0h2V9l-3-4h-4v12M3 6h10v11',
     rec: 'M6 3h9l4 4v14H6V3zM14 3v5h5M9 13h7M9 17h7', ag: 'M4 5h16M4 12h16M4 19h10', fc: 'M3 20h18M6 16v-5m4 5V6m4 10v-8m4 8v-3', fin: 'M12 3v18M16 7.5c0-1.7-1.8-3-4-3s-4 1.1-4 2.8 1.6 2.4 4 3 4 1.2 4 3-1.8 2.8-4 2.8-4-1.3-4-3',
     cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 14l2 2 4-4', mar: 'M19 5L5 19M7.5 9a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM16.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',
-    cfg: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12a7 7 0 00-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 00-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 00-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 002 1.2l.4 2.7h4l.4-2.7a7 7 0 002-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z'
   };
   function ico(k) { return '<svg class="sk-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + IC[k] + '"/></svg>'; }
-  var VIEWS = [['panel', 'Hoy'], ['buy', 'Compras'], ['inv', 'Inventario'], ['mar', 'Márgenes'], ['fin', 'Caja'], ['sup', 'Proveedores'], ['cal', 'Calendario'], ['rec', 'Escandallos'], ['ag', 'Carta Ágora'], ['fc', 'Previsión'], ['cfg', 'Configuración']], SEP = { inv: 1, fin: 1, cal: 1, fc: 1 };
+  var VIEWS = [['panel', 'Hoy'], ['buy', 'Compras'], ['inv', 'Inventario'], ['mar', 'Márgenes'], ['fin', 'Caja'], ['sup', 'Proveedores'], ['cal', 'Calendario'], ['rec', 'Escandallos'], ['ag', 'Carta Ágora'], ['fc', 'Previsión']], SEP = { inv: 1, fin: 1, cal: 1, fc: 1 };
   function shell() {
-    root.innerHTML = '<div class="mt-nav sk-nav" role="group" aria-label="Compras y almacén">' + VIEWS.map(function (v) { return '<button type="button" class="ck-chip" data-sk="' + v[0] + '" aria-pressed="' + (S.view === v[0]) + '">' + ico(v[0]) + '<span>' + v[1] + '</span><em class="sk-n" data-n="' + v[0] + '" hidden></em></button>' + (SEP[v[0]] ? '<i class="sk-sep" aria-hidden="true"></i>' : ''); }).join('') + '</div><div id="skBody"></div>';
+    root.innerHTML = '<div class="mt-nav sk-nav" role="group" aria-label="Trastienda">' + VIEWS.map(function (v) { return '<button type="button" class="ck-chip" data-sk="' + v[0] + '" aria-pressed="' + (S.view === v[0]) + '">' + ico(v[0]) + '<span>' + v[1] + '</span><em class="sk-n" data-n="' + v[0] + '" hidden></em></button>' + (SEP[v[0]] ? '<i class="sk-sep" aria-hidden="true"></i>' : ''); }).join('') + '</div><div id="skBody"></div>';
   }
   // Contadores en las pestañas: pedidos por hacer (Compras) y productos en riesgo (Inventario).
   function badges() {
@@ -306,13 +304,13 @@
     var b = document.getElementById('skBody'); if (!b) return;
     S.dm = {}; S.pr = {}; S.rec = null; S.exp = null; S.mg = null;
     root.querySelectorAll('[data-sk]').forEach(function (c) { c.setAttribute('aria-pressed', String(c.dataset.sk === S.view)); });
-    ({ panel: vPanel, inv: vInv, buy: vBuy, mar: vMar, sup: vSup, cal: vCal, ag: vAg, rec: vRec, fc: vFc, fin: vFin, cfg: vCfg })[S.view](b);
+    ({ panel: vPanel, inv: vInv, buy: vBuy, mar: vMar, sup: vSup, cal: vCal, ag: vAg, rec: vRec, fc: vFc, fin: vFin })[S.view](b);
     badges();
   }
   function enter() {
     if (!document.getElementById('skBody')) shell();
     var b = document.getElementById('skBody'); if (b && !S.loaded) b.innerHTML = '<div class="sk-skel" aria-busy="true"><i></i><i></i><i></i><i></i></div>';
-    return load().then(render).catch(function (e) { flash('No se ha podido cargar Compras y almacén: ' + (/relation|stock_/.test(e.message) ? 'falta ejecutar supabase/stock.sql.' : e.message), 'error'); if (b) b.innerHTML = '<p class="ad-empty">Compras y almacén aún no está activado en la base de datos.</p>'; });
+    return load().then(render).catch(function (e) { flash('No se ha podido cargar Trastienda: ' + (/relation|stock_/.test(e.message) ? 'falta ejecutar supabase/stock.sql.' : e.message), 'error'); if (b) b.innerHTML = '<p class="ad-empty">Trastienda aún no está activado en la base de datos.</p>'; });
   }
   A.openStock = function () { shell(); enter(); };
   root.addEventListener('click', function (e) { var c = e.target.closest('[data-sk]'); if (c) { S.view = c.dataset.sk; S.count = false; render(); } });
@@ -815,40 +813,6 @@
     });
   }
 
-  // ── Configuración ──
-  function vCfg(b) {
-    var edit = can('stock_edit'), noIpc = S.set.ipc == null;
-    b.innerHTML = '<div class="st-card"><h3>Coste del dinero (IPC)</h3><p class="ad-meta">Se usa para valorar cuánto «vale» pagar más tarde a un proveedor: un pago a 30 o 60 días se descuenta con este porcentaje anual. Se calcula como <b>IPC + diferencial</b>. Pon el último IPC interanual publicado por el INE y actualízalo cuando cambie.</p>' +
-      (noIpc ? '<p class="ad-msg">Aún no has guardado el IPC: se está usando un 3 % de partida.</p>' : '') +
-      '<div class="ad-grid"><label class="ad-field"><span>IPC anual (%)</span><input type="number" id="cfIpc" step="0.1" value="' + String(ipc()).replace(',', '.') + '"' + (edit ? '' : ' disabled') + '></label>' +
-      '<label class="ad-field"><span>Diferencial (puntos)</span><input type="number" id="cfSpread" step="0.1" value="' + String(spread()).replace(',', '.') + '"' + (edit ? '' : ' disabled') + '></label>' +
-      '<div class="ad-field"><span>Coste anual del dinero</span><b style="font-size:1.4rem" id="cfRate">' + num(rate() * 100, 2) + ' %</b></div></div>' +
-      '<p class="ad-meta">El diferencial es lo que añades al IPC si quieres tener en cuenta el coste de financiarte o lo que dejas de ganar con ese dinero (0 si solo quieres seguir la inflación).</p>' + btn('data-act="saveCfg"', 'Guardar') + '</div>' +
-      '<div class="st-card"><h3>Cómo calcula el motor</h3><ul class="sk-list"><li>Demanda: estimación manual por día de la semana, sustituida poco a poco por el consumo real (4 semanas de ventas) y ajustada por el calendario de demanda.</li><li>Pedidos: solo se proponen; nada se envía ni se aprueba sin una persona.</li><li>Fiabilidad de cada proveedor: se aprende de lo que llega frente a lo pedido en cada recepción.</li></ul></div>' +
-      '<div class="st-card" id="skWho"><h3>Quién puede hacer qué</h3><p class="ad-meta">Cargando…</p></div>';
-    loadWho();
-  }
-  // Permisos de Compras y almacén: quién ve, quién edita y quién puede tocar el stock (recuentos y ajustes).
-  var WHO = [['stock', 'Ver', 'Consultar inventario, proveedores, pedidos, previsión y finanzas.'],
-    ['stock_edit', 'Editar', 'Productos, proveedores, escandallos, calendario, aprobar y enviar pedidos, recibir con el escaneo del albarán, comprobar pagos con el extracto y sincronizar con Ágora.'],
-    ['stock_count', 'Recuento y ajustes', 'Hacer recuentos, mermas, entradas manuales y correcciones del stock. Es lo más delicado: cada cambio se avisa por email a ' + COUNT_TO + ' con quién lo hizo, cuándo, la diferencia y su valor.']];
-  function whoCan(p, k) { return p.role === 'admin' || (Array.isArray(p.tabs) && p.tabs.indexOf(k) !== -1); }
-  function loadWho() {
-    var box = document.getElementById('skWho'); if (!box) return;
-    var legend = '<ul class="sk-list">' + WHO.map(function (w) { return '<li><b>' + w[1] + '</b>: ' + w[2] + '</li>'; }).join('') + '</ul>';
-    A.api('rpc/admin_team', { method: 'POST', body: {} }).then(function (rows) {
-      rows = Array.isArray(rows) ? rows : [];
-      var list = rows.filter(function (p) { return whoCan(p, 'stock'); }), none = rows.length - list.length;
-      var ok = '<span class="sk-tag sk-grn">sí</span>', no = '<span class="ad-meta">—</span>';
-      box.innerHTML = '<h3>Quién puede hacer qué</h3>' + (list.length ? '<div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Persona</th>' + WHO.map(function (w) { return '<th>' + w[1] + '</th>'; }).join('') + '</tr></thead><tbody>' +
-        list.map(function (p) { var full = ((p.first_name || '') + ' ' + (p.last_name || '')).trim(); return '<tr><td><b>' + esc(full || p.email) + '</b>' + (full ? '<br><span class="ad-meta">' + esc(p.email) + '</span>' : '') + (p.role === 'admin' ? ' <span class="ad-tag is-green">Administrador · todo</span>' : '') + '</td>' + WHO.map(function (w) { return '<td>' + (whoCan(p, w[0]) ? ok : no) + '</td>'; }).join('') + '</tr>'; }).join('') +
-        '</tbody></table></div>' : '<p class="ad-meta">Nadie más tiene acceso.</p>') + (none > 0 ? '<p class="ad-meta">' + none + (none === 1 ? ' persona del equipo no tiene' : ' personas del equipo no tienen') + ' acceso a Compras y almacén.</p>' : '') + legend + '<p class="ad-meta">Los permisos se dan o se quitan en la pestaña <b>Equipo</b> (solo administradores).</p>';
-    }).catch(function () {
-      box.innerHTML = '<h3>Tus permisos</h3><div class="ad-table-wrap"><table class="ad-table"><tbody>' + WHO.map(function (w) { return '<tr><td><b>' + w[1] + '</b></td><td>' + (can(w[0]) ? '<span class="sk-tag sk-grn">sí</span>' : '<span class="ad-meta">—</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>' + legend + '<p class="ad-meta">La lista completa del equipo la ven los administradores.</p>';
-    });
-  }
-  root.addEventListener('input', function (e) { if (e.target.id === 'cfIpc' || e.target.id === 'cfSpread') { var r = document.getElementById('cfRate'); if (r) r.textContent = num(((parseFloat(document.getElementById('cfIpc').value) || 0) + (parseFloat(document.getElementById('cfSpread').value) || 0)), 2) + ' %'; } });
-
   // ── Finanzas ──
   function vFin(b) {
     var R = reco(), t = today(), r = rate();
@@ -859,10 +823,10 @@
     var weeks = {}; pay.forEach(function (p) { var d = p.on < t ? t : p.on, off = (dow(d) - 1), mon = addDays(d, -off); weeks[mon] = (weeks[mon] || 0) + p.cents; });
     var open = pay.filter(function (p) { return !p.rec; }).reduce(function (n, p) { return n + p.cents; }, 0), recT = R.groups.reduce(function (n, g) { return n + g.total; }, 0);
     var val = activeItems().reduce(function (n, i) { return n + Math.max(0, +i.stock) * +i.cost; }, 0), sales30 = 0;
-    b.innerHTML = demoBar() + cashCard() + '<div class="st-kpis">' + kpi('Pagos comprometidos', eur(open), 'pedidos sin pagar') + kpi('Compra recomendada', eur(recT), 'si apruebas hoy todo') + kpi('Capital en inventario', eurN(val), 'a coste medio') + kpi('Coste del dinero', num(r * 100, 1) + ' %', 'anual · IPC + diferencial') + '</div>' +
+    b.innerHTML = demoBar() + cashCard() + '<div class="st-kpis">' + kpi('Pagos comprometidos', eur(open), 'pedidos sin pagar') + kpi('Compra recomendada', eur(recT), 'si apruebas hoy todo') + kpi('Capital en inventario', eurN(val), 'a coste medio') + kpi('Coste del dinero', num(r * 100, 1) + ' %', 'anual · fijo') + '</div>' +
       '<div class="st-grid"><div class="st-card"><h3>Calendario de pagos</h3>' + (pay.length ? '<table class="ad-table"><tbody>' + pay.slice(0, 14).map(function (p) { return '<tr><td class="nowrap">' + (p.on < t ? '<span class="sk-tag sk-red">vencido</span> ' : '') + fmtD(p.on) + '</td><td>' + esc(p.name) + (p.rec ? ' <span class="ad-tag">recomendado</span>' : '') + '</td><td class="nowrap">' + eur(p.cents) + '</td><td>' + (p.id && p.on < t && p.st === 'recibido' ? '<span class="sk-tag sk-amb">falta comprobar</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="ad-meta">No hay pagos pendientes.</p>') + '</div>' +
       '<div class="st-card"><h3>Salida de caja por semana</h3>' + (Object.keys(weeks).length ? '<table class="ad-table"><tbody>' + Object.keys(weeks).sort().map(function (w) { return '<tr><td>Semana del ' + fmtD(w) + '</td><td class="nowrap"><b>' + eur(weeks[w]) + '</b></td></tr>'; }).join('') + '</tbody></table>' : '<p class="ad-meta">Sin salidas previstas.</p>') + '</div></div>' +
-      stmtCard() + '<p class="ad-meta">El coste del dinero (' + num(r * 100, 2) + ' % anual = IPC ' + num(ipc(), 1) + ' % + diferencial ' + num(spread(), 1) + ') se cambia en <button type="button" class="ad-btn is-small is-ghost" data-sk="cfg">Configuración</button>.</p>' + simulator(r);
+      stmtCard() + '<p class="ad-meta">El coste del dinero está fijado en un ' + num(r * 100, 0) + ' % anual.</p>' + simulator(r);
     simCalc();
   }
   function simulator(r) {
@@ -1390,7 +1354,6 @@
     else if (act === 'recipeFor') { var uu = agUnits().map[el.dataset.key]; if (uu) openRecipe(null, uu); }
     else if (act === 'newUpl') openUplift(null);
     else if (act === 'editUpl') openUplift(byId(S.upl, id));
-    else if (act === 'saveCfg') saveCfg();
     else if (act === 'mgDetail') { var mx = byId(mgn().rows, id); if (mx) openMargin(mx); }
     else if (act === 'mgAll') { S.mgAll = !S.mgAll; render(); }
     else if (act === 'saveMg') saveMg();
@@ -1438,11 +1401,6 @@
     else if (act === 'delSale') { ask('¿Anular esta venta? Los ingredientes vuelven al almacén.', 'Anular venta', true).then(function (ok) { if (ok) api('stock_sales?id=eq.' + id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { return reload('Venta anulada.'); }).catch(fail); }); }
   });
 
-  function saveCfg() {
-    var a = parseFloat(document.getElementById('cfIpc').value), d = parseFloat(document.getElementById('cfSpread').value) || 0;
-    if (isNaN(a)) { flash('Indica el IPC anual (por ejemplo 3).', 'error'); return; }
-    api('stock_settings?on_conflict=key', { method: 'POST', body: [{ key: 'ipc', value: a }, { key: 'capital_spread', value: d }], prefer: 'resolution=merge-duplicates,return=minimal' }).then(function () { return reload('Coste del dinero guardado.'); }).catch(fail);
-  }
   // Envía el pedido al email de la ficha del proveedor (función stock-order-email, que pone el pedido en «enviado»).
   function sendOrder(id, el, noAsk) {
     var o = byId(S.orders, id), s = o && byId(S.sup, o.supplier_id);

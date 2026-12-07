@@ -1,4 +1,4 @@
-// Estacionalidad y calendario de eventos con IA para «Compras y almacén».
+// Estacionalidad y calendario de eventos con IA para «Trastienda».
 // Mientras no hay ventas suficientes, la previsión de cada producto arranca de un perfil que propone Claude a partir de su
 // nombre y familia: cuánto sube o baja el consumo a lo largo del año (helados en verano, caldos en invierno…), qué días de la
 // semana se consume más y cuánto suele durar el producto. También propone los eventos de Valencia (Fallas, Navidad, puentes…)

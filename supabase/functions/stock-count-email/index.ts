@@ -1,4 +1,4 @@
-// «Compras y almacén»: avisa por email de cada cambio de stock hecho a mano (recuentos, mermas, ajustes y entradas manuales).
+// «Trastienda»: avisa por email de cada cambio de stock hecho a mano (recuentos, mermas, ajustes y entradas manuales).
 // El destinatario NO viene del navegador: es siempre COUNT_EMAIL_TO (por defecto bill@roce.es).
 // Solo responde a quien tenga el permiso `stock_count`, y solo avisa de movimientos creados por esa misma persona en los últimos
 // 7 días que aún no se hayan avisado; los movimientos se leen de la base de datos, no del navegador. Tras enviar se marcan como avisados.
@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
 <p style="margin:0 0 10px"><b>Motivo:</b> ${esc(REASON[sh.reason] ?? sh.reason)}${sh.note ? '<br><b>Observaciones:</b> ' + esc(sh.note) : ''}</p>
 <table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr><th align="left" style="padding:6px 10px;border-bottom:2px solid #111">Nº</th><th align="left" style="padding:6px 10px;border-bottom:2px solid #111">Producto</th><th align="left" style="padding:6px 10px;border-bottom:2px solid #111">Cantidad</th><th align="right" style="padding:6px 10px;border-bottom:2px solid #111">Valor</th></tr></thead><tbody>${body_rows}</tbody>
 <tfoot><tr><td colspan="3" style="padding:8px 10px;text-align:right"><b>Valor total de la merma</b></td><td style="padding:8px 10px;text-align:right;white-space:nowrap"><b>−${num(total)} €</b></td></tr></tfoot></table>
-<p style="color:#666;font-size:12px">En rojo, líneas de ${BIG} € o más. Valorado al coste medio actual de cada producto. Aviso automático del panel de Compras y almacén.</p></div>`;
+<p style="color:#666;font-size:12px">En rojo, líneas de ${BIG} € o más. Valorado al coste medio actual de cada producto. Aviso automático del panel de Trastienda.</p></div>`;
     const r = await send(`Ficha de merma ${ref} · ${ms.length} ${ms.length === 1 ? 'producto' : 'productos'} · −${num(total)} € · ${REASON[sh.reason] ?? sh.reason}`, html);
     if (!r.ok) { console.error('brevo', r.status, (await r.text()).slice(0, 300)); return json({ error: 'send_failed', status: r.status }, 502); }
     const now = new Date().toISOString();
@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
 <p><b>${esc(title)}</b> en el almacén de ROCE, hecho por <b>${esc(who)}</b> (${esc(myEmail)}) el ${esc(when)}.</p>
 <p style="margin:0 0 10px">${lines.length} ${lines.length === 1 ? 'producto' : 'productos'} · sobra ${esc(eur(up))} · falta ${esc(eur(down))} · <b>balance ${esc(eur(net))}</b></p>
 <table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr><th align="left" style="padding:6px 10px;border-bottom:2px solid #111">Producto</th><th align="left" style="padding:6px 10px;border-bottom:2px solid #111">Diferencia</th><th align="left" style="padding:6px 10px;border-bottom:2px solid #111">Valor</th></tr></thead><tbody>${tr}</tbody></table>
-<p style="color:#666;font-size:12px">En rojo, diferencias de ${BIG} € o más. Valorado al coste medio actual de cada producto. Aviso automático del panel de Compras y almacén.</p></div>`;
+<p style="color:#666;font-size:12px">En rojo, diferencias de ${BIG} € o más. Valorado al coste medio actual de cada producto. Aviso automático del panel de Trastienda.</p></div>`;
 
   const r = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',

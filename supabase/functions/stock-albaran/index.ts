@@ -1,4 +1,4 @@
-// Lectura de albaranes de entrega (foto o captura) para «Compras y almacén».
+// Lectura de albaranes de entrega (foto o captura) para «Trastienda».
 // El panel envía la imagen del albarán y esta función la lee con Claude (visión) y devuelve las líneas
 // estructuradas: proveedor, número, fecha y, por línea, descripción, cantidad, unidad y precio.
 // El panel las empareja con el pedido y deja la recepción PRECARGADA; una persona la revisa y confirma.

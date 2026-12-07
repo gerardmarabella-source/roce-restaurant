@@ -1,4 +1,4 @@
--- ROCE STOCK · Compras y almacén (panel de administración). Se puede ejecutar más de una vez.
+-- ROCE STOCK · Trastienda (panel de administración). Se puede ejecutar más de una vez.
 -- Crea las tablas del motor de aprovisionamiento: proveedores (con calendario de pedidos y reparto, plazos de pago y mínimos),
 -- productos/ingredientes con su stock, ofertas por proveedor (formato y precio), escandallos, ventas registradas, movimientos
 -- de almacén (entradas, consumos, mermas, ajustes y recuentos) y pedidos con sus recepciones.
