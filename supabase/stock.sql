@@ -486,3 +486,48 @@ begin
     alter publication supabase_realtime add table public.stock_waste_sheets;
   end if;
 end $$;
+
+-- ═══ Versión 6: histórico de tarifas de proveedores, PVP recomendado y datos para márgenes y caja ═══
+-- (idempotente)
+-- PVP recomendado por el proveedor (céntimos, IVA incl., por unidad base: p. ej. por botella).
+alter table public.stock_offers add column if not exists rrp_cents int check (rrp_cents is null or rrp_cents >= 0);
+
+-- Cada vez que cambia el precio de una oferta se guarda el coste por unidad base: así se ve qué proveedores han subido y cómo afecta al margen.
+create table if not exists public.stock_price_log (
+  id          uuid primary key default gen_random_uuid(),
+  item_id     uuid not null references public.stock_items(id) on delete cascade,
+  offer_id    uuid references public.stock_offers(id) on delete set null,
+  supplier_id uuid references public.stock_suppliers(id) on delete set null,
+  unit_cost   numeric not null,                                   -- € por unidad base
+  pack_cents  int not null,                                       -- precio del envase, sin IVA
+  source      text not null default 'tarifa',
+  noted_at    timestamptz not null default now()
+);
+create index if not exists stock_price_log_item_idx on public.stock_price_log (item_id, noted_at);
+create index if not exists stock_price_log_offer_idx on public.stock_price_log (offer_id, noted_at);
+
+create or replace function public.stock_offers_log() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.price_cents > 0 and new.pack_qty > 0 and (tg_op = 'INSERT' or new.price_cents is distinct from old.price_cents or new.pack_qty is distinct from old.pack_qty) then
+    insert into public.stock_price_log (item_id, offer_id, supplier_id, unit_cost, pack_cents, source)
+    values (new.item_id, new.id, new.supplier_id, round(new.price_cents / 100.0 / new.pack_qty, 4), new.price_cents, case when tg_op = 'INSERT' then 'alta' else 'cambio' end);
+  end if;
+  return new;
+end $$;
+drop trigger if exists stock_offers_log on public.stock_offers;
+create trigger stock_offers_log after insert or update of price_cents, pack_qty on public.stock_offers for each row execute function public.stock_offers_log();
+
+do $$
+begin
+  alter table public.stock_price_log enable row level security;
+  drop policy if exists stock_price_log_read on public.stock_price_log;
+  create policy stock_price_log_read on public.stock_price_log for select to authenticated using (public.has_tab('stock'));
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'stock_price_log') then
+    alter publication supabase_realtime add table public.stock_price_log;
+  end if;
+end $$;
+
+-- Punto de partida: las tarifas que hay hoy.
+insert into public.stock_price_log (item_id, offer_id, supplier_id, unit_cost, pack_cents, source)
+select o.item_id, o.id, o.supplier_id, round(o.price_cents / 100.0 / o.pack_qty, 4), o.price_cents, 'inicial'
+from public.stock_offers o where o.price_cents > 0 and o.pack_qty > 0 and not exists (select 1 from public.stock_price_log l where l.offer_id = o.id);
