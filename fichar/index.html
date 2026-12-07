@@ -18,8 +18,11 @@
   body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; font-family: var(--body); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   [hidden] { display: none !important; }
   button { font: inherit; color: inherit; cursor: pointer; }
-  .fx-top { display: flex; align-items: baseline; justify-content: space-between; padding: 1rem 1.25rem; }
-  .fx-brand { font-family: var(--display); font-size: 1.15rem; letter-spacing: 0.04em; text-transform: uppercase; }
+  .fx-top { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; }
+  .fx-id { display: inline-flex; align-items: center; gap: 0.9rem; }
+  .fx-logo { display: block; height: 2.2rem; width: auto; }
+  .fx-brand { padding-left: 0.9rem; border-left: 1px solid var(--line); font-family: var(--display); font-size: 1.05rem; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.75; }
+  @media (min-width: 700px) { .fx-logo { height: 2.8rem; } .fx-top { padding: 1.4rem 2rem; } }
   .fx-clock { font-family: var(--display); font-size: 1.6rem; font-variant-numeric: tabular-nums; }
   .fx-main { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: 0.5rem 1.25rem 2rem; display: flex; flex-direction: column; }
   .fx-h { font-family: var(--display); font-weight: 400; font-size: clamp(1.8rem, 8vw, 2.6rem); line-height: 1; text-transform: uppercase; margin: 0.5rem 0 1.2rem; }
@@ -29,6 +32,8 @@
   .fx-p i { width: 0.8rem; height: 0.8rem; border-radius: 50%; flex: none; }
   .fx-p b { font-weight: 600; font-size: 1.05rem; }
   .fx-p small { display: block; opacity: 0.6; font-size: 0.72rem; }
+  /* tablet del local: nombres grandes, fáciles de pulsar con los dedos */
+  @media (min-width: 700px) { .fx-main { max-width: 860px; } .fx-people { grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1rem; } .fx-p { min-height: 5.2rem; padding: 1.1rem 1.3rem; border-radius: 18px; gap: 0.9rem; } .fx-p i { width: 1.05rem; height: 1.05rem; } .fx-p b { font-size: 1.45rem; } .fx-p small { font-size: 0.85rem; } }
   .fx-who { font-size: 1.1rem; opacity: 0.8; margin-bottom: 0.4rem; }
   .fx-dots { display: flex; justify-content: center; gap: 0.9rem; margin: 1rem 0 1.4rem; min-height: 1rem; }
   .fx-dots i { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid var(--fg); }
@@ -53,7 +58,7 @@
 </style>
 </head>
 <body>
-<header class="fx-top"><span class="fx-brand">ROCE · Fichar</span><span class="fx-clock" id="clock" aria-live="off"></span></header>
+<header class="fx-top"><span class="fx-id"><img class="fx-logo" src="/assets/logo/roce-horizontal-white.svg" alt="ROCE"><span class="fx-brand">Fichar</span></span><span class="fx-clock" id="clock" aria-live="off"></span></header>
 <main class="fx-main" id="app" aria-live="polite"></main>
 <script src="/eventos/config.js?v=3"></script>
 <script>
