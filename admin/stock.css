@@ -307,3 +307,8 @@ button.sk-cd { cursor: pointer; } button.sk-cd:hover { background: var(--pro-fil
 .sk-sub { margin: 1.1rem 0 0.5rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pro-soft, #777); }
 .sk-ses { margin-top: 0.9rem; }
 .sk-ses[open] summary { margin-bottom: 0.6rem; }
+
+/* Cabeceras de la tabla de inventario que ordenan al pincharlas */
+.sk-th { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; text-align: left; }
+.sk-th:hover, .sk-th.is-on { text-decoration: underline; }
+.sk-th:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }

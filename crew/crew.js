@@ -87,7 +87,7 @@
     });
   }
   // Enlace de invitación o de «contraseña olvidada»: ?t=<código de un solo uso>
-  function showSetPassword(token) {
+  function showSetPassword(token, invite) {
     nav.hidden = true; outBtn.hidden = true;
     app.innerHTML = '<div class="cw-login"><h1 class="cw-h">Elige tu<br>contraseña</h1><p class="cw-muted">Mínimo 10 caracteres. Con ella (y tu email) entrarás siempre a Crew.</p><p class="cw-msg" id="spMsg" hidden role="alert"></p>' +
       '<form id="fSet"><label class="cw-field"><span>Contraseña nueva</span><input id="sp1" type="password" autocomplete="new-password" minlength="10" required></label>' +
@@ -103,7 +103,7 @@
       ready.then(function () {
         if (!tmp) return;
         return fetch(cfg.url + '/auth/v1/user', { method: 'PUT', headers: { apikey: cfg.anonKey, Authorization: 'Bearer ' + tmp.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: a }) })
-          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (u) { if (!r.ok) throw new Error(u.msg || u.message || 'No se ha podido guardar la contraseña.'); save(toSession(tmp)); history.replaceState(null, '', location.pathname); start(); }); });
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (u) { if (!r.ok) throw new Error(u.msg || u.message || 'No se ha podido guardar la contraseña.'); save(toSession(tmp)); history.replaceState(null, '', location.pathname); if (invite) rpc('crew_setup_done').catch(function () { /* no es grave */ }); start(); }); });
       }).catch(function (x) { $('spGo').disabled = false; m.hidden = false; m.textContent = /weak|short|strength/i.test(x.message) ? 'Esa contraseña es demasiado fácil de adivinar. Prueba con otra más larga.' : x.message; });
     });
   }
@@ -283,7 +283,17 @@
 
   // ─── Inicio de la página ────────────────────────────────────────────
   if (!cfg.url || !cfg.anonKey) { app.innerHTML = '<p class="cw-msg">Falta conectar la base de datos.</p>'; return; }
-  var q = new URLSearchParams(location.search), tok = q.get('t');
-  if (tok) { history.replaceState(null, '', location.pathname); showSetPassword(tok); }
+  var q = new URLSearchParams(location.search), tok = q.get('t'), inv = q.get('i');
+  if (inv) {   // enlace de invitación: no caduca; se canjea ahora por un código de un solo uso nuevo
+    history.replaceState(null, '', location.pathname);
+    app.innerHTML = '<p class="cw-muted">Preparando tu acceso…</p>';
+    fetch(cfg.url + '/functions/v1/crew-invite', { method: 'POST', headers: { apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'redeem', code: inv }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (d) {
+        if (d && d.t) showSetPassword(d.t, true);
+        else showLogin(d && d.error === 'done' ? 'Ya elegiste tu contraseña. Entra con ella o pulsa «He olvidado mi contraseña».' : 'Este enlace no es válido. Pide a tu responsable que te reenvíe la invitación.');
+      }).catch(function () { showLogin('No se ha podido abrir el enlace ahora. Inténtalo de nuevo en un rato.'); });
+  }
+  else if (tok) { history.replaceState(null, '', location.pathname); showSetPassword(tok); }
   else if (session && session.access_token) start(); else showLogin('');
 })();

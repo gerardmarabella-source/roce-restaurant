@@ -1427,6 +1427,38 @@
   }
 
 
+  // Estado de la reserva en vivo (al pinchar la mesa): Ha llegado · Sentado · Postre · Cuenta pedida · Liberar mesa. Se aplica al elegirlo.
+  function stateOpts(b) {
+    var o = [];
+    if (b.status === 'confirmed' && !b.arrived_at) o.push(['arrived', 'Ha llegado']);
+    if (b.status === 'confirmed' || b.status === 'pending') o.push(['seated', 'Sentado']);
+    if (b.status === 'seated' && !b.dessert_at) o.push(['dessert', 'Postre']);
+    if (b.status === 'seated' && !b.bill_at) o.push(['bill', 'Cuenta pedida']);
+    if (b.status === 'seated' || (b.status === 'confirmed' && b.arrived_at)) o.push(['release', 'Liberar mesa (se van o ya se han ido)']);
+    return o;
+  }
+  function stateField(b) {
+    var o = stateOpts(b); if (!o.length) return '';
+    var cur = ST[b.status] || b.status, fl = b.status === 'seated' ? (b.bill_at ? ' · cuenta pedida' : b.dessert_at ? ' · postre' : '') : (b.status === 'confirmed' && b.arrived_at ? ' · ha llegado' : '');
+    return '<label class="ad-field full mt-state"><span>Estado de la reserva</span><select id="edState"><option value="">' + esc(cur + fl) + ' (actual)</option>' +
+      o.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label>';
+  }
+  function applyState(b, v, m) {
+    var now = new Date().toISOString(), body = null, msg = '';
+    if (v === 'arrived') { body = { arrived_at: now }; msg = 'Llegada anotada.'; }
+    else if (v === 'seated') {
+      if (b.status === 'pending' && b.deposit_cents > 0 && !confirm('La fianza de ' + eur(b.deposit_cents) + ' no está pagada. ¿Sentarlos igualmente? Se confirma la reserva sin fianza.')) return Promise.resolve(false);
+      body = { status: 'seated', arrived_at: b.arrived_at || now, hold_until: new Date(Date.now() + 864e5).toISOString() }; msg = 'Sentados.';
+    }
+    else if (v === 'dessert') { body = { dessert_at: now }; msg = 'Anotado: van por el postre.'; }
+    else if (v === 'bill') { body = { bill_at: now }; msg = 'Anotado: han pedido la cuenta.'; }
+    else if (v === 'release') {
+      if (!confirm('¿Liberar la mesa? La reserva se marca como terminada y la mesa queda libre al momento.')) return Promise.resolve(false);
+      body = { status: 'completed', cleaned_at: now }; msg = 'Mesa liberada.';
+    }
+    if (!body) return Promise.resolve(false);
+    return patch(b.id, body).then(function () { m.remove(); return done(msg); }).then(function () { return true; });
+  }
   function openEdit(b) {
     var cur = (b.table_booking_tables || []).map(function (x) { return x.table_id; });
     var busyFor = function (starts, ends) {
@@ -1435,7 +1467,7 @@
     var dur = new Date(b.ends_at).getTime() - new Date(b.starts_at).getTime();
     var dateV = S.date, timeV = hm(b.starts_at);
     var canSeat = b.status !== 'seated';
-    modal('<h2>Editar reserva</h2><p class="ad-meta">' + esc(b.ref) + ' · ' + esc(zoneName(b.zone_id)) + ' · ' + esc(ST[b.status] || b.status) + '</p><p class="ad-msg is-error" id="edMsg" hidden></p>' +
+    modal('<h2>Editar reserva</h2><p class="ad-meta">' + esc(b.ref) + ' · ' + esc(zoneName(b.zone_id)) + ' · ' + esc(ST[b.status] || b.status) + '</p><p class="ad-msg is-error" id="edMsg" hidden></p>' + stateField(b) +
       '<div class="ad-grid">' +
       '<label class="ad-field"><span>Día</span><input type="date" id="edDate" value="' + dateV + '"></label>' +
       '<label class="ad-field"><span>Hora</span><input type="time" id="edTime" step="300" value="' + timeV + '"></label>' +
@@ -1547,6 +1579,10 @@
             .catch(function (x) { [q('edSave'), q('edSeat')].forEach(function (y) { if (y) y.disabled = false; }); msg.textContent = errText(x); msg.hidden = false; });
         }
         trWire(m, b);
+        if (q('edState')) q('edState').addEventListener('change', function () {
+          var sel = q('edState'), v = sel.value; if (!v) return; sel.disabled = true;
+          applyState(b, v, m).then(function (ok) { if (!ok) { sel.disabled = false; sel.value = ''; } }).catch(function (x) { sel.disabled = false; sel.value = ''; var em = q('edMsg'); em.textContent = errText(x); em.hidden = false; });
+        });
         if (q('edUnseat')) q('edUnseat').addEventListener('click', function () {
           q('edUnseat').disabled = true;
           patch(b.id, unseatBody(b)).then(function () { m.remove(); return enter().then(function () { flash('Vuelve a Confirmada: ya no está sentada.', 'ok'); }); })
