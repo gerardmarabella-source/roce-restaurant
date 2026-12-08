@@ -2038,7 +2038,7 @@
     function lineH(l, i) {
       var it = l.item ? byId(S.items, l.item) : null, fn = firstNew(i), isNew = !it;
       var top = '<div class="sk-ul-h"><b>' + esc(l.manual ? 'Producto ' + (i + 1) : l.desc) + '</b>' + (l.manual ? '' : '<span class="ad-meta"> · albarán: ' + num(l.qty) + ' ' + esc(l.unit) + (l.up != null ? ' × ' + eurN(l.up) : '') + (l.total != null ? ' = ' + eurN(l.total) : '') + '</span>') + (l.gift && !l.manual ? ' <span class="sk-tag sk-amb">sin cargo / promoción</span>' : '') + '</div>';
-      var selH = '<label class="ad-field"><span>Producto del almacén</span><select class="ul-it"><option value="">➕ Producto nuevo (sin ficha)</option>' + allItems.map(function (x) { return '<option value="' + x.id + '"' + (x.id === l.item ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>';
+      var selH = '<label class="ad-field"><span>Producto del almacén</span><input type="search" class="ul-find sk-in" placeholder="Buscar por nombre o categoría…" autocomplete="off" aria-label="Buscar producto del almacén"><small class="ad-meta ul-hint" hidden></small><select class="ul-it"><option value="">➕ Producto nuevo (sin ficha)</option>' + allItems.map(function (x) { return '<option value="' + x.id + '"' + (x.id === l.item ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>';
       var agH = l.ag ? '<p class="ad-meta">En la carta de Ágora: <b>' + esc(l.ag.name) + '</b> (' + eur(l.ag.price_cents) + '). Cuando esté en el almacén podrás hacerle su escandallo.</p>' : '';
       var nums = '<div class="ad-grid"><label class="ad-field"><span>Envases recibidos</span><input class="ul-packs sk-in" type="number" step="any" min="0" value="' + (l.packs || '') + '"></label>' +
         '<label class="ad-field"><span>Unidades por envase</span><input class="ul-pack sk-in" type="number" step="any" min="0" value="' + (l.pack || '') + '"></label>' +
@@ -2072,6 +2072,22 @@
       }
       m.querySelector('#unSup').addEventListener('change', function () { m.querySelector('#unSupNewW').hidden = !!this.value; });
       box.addEventListener('input', function (e) { var c = e.target.closest('.sk-ul'); if (!c) return; readCard(c); if (e.target.classList.contains('ul-name') || e.target.classList.contains('ul-cat') || e.target.classList.contains('ul-unit') || e.target.classList.contains('ul-loc') || e.target.classList.contains('ul-fmt')) { if (L[+c.dataset.i].p.approved) { L[+c.dataset.i].p.approved = false; draw(); } } });
+      // Buscador del producto del almacén: filtra la lista mientras escribes (sin volver a pintar la tarjeta). Enter elige la primera coincidencia.
+      function findItems(c) {
+        var inp = c.querySelector('.ul-find'), sel = c.querySelector('.ul-it'), hint = c.querySelector('.ul-hint'), w = norm(inp.value).trim().split(/\s+/).filter(Boolean), cur = sel.value;
+        var hit = allItems.filter(function (x) { var n = norm(x.name + ' ' + (x.category || '')); return w.every(function (t) { return n.indexOf(t) !== -1; }); });
+        var show = hit.slice(); if (cur && !show.some(function (x) { return x.id === cur; })) { var it0 = byId(S.items, cur); if (it0) show.unshift(it0); }
+        sel.innerHTML = '<option value="">➕ Producto nuevo (sin ficha)</option>' + show.map(function (x) { return '<option value="' + x.id + '"' + (x.id === cur ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
+        sel.size = w.length ? Math.min(7, show.length + 1) : 1;
+        hint.hidden = !w.length; hint.textContent = hit.length ? hit.length + (hit.length === 1 ? ' coincidencia' : ' coincidencias') + ' · pincha el producto' : 'Ningún producto coincide: deja «Producto nuevo» para crearlo.';
+        return hit;
+      }
+      box.addEventListener('input', function (e) { if (e.target.classList.contains('ul-find')) findItems(e.target.closest('.sk-ul')); });
+      box.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || !e.target.classList.contains('ul-find')) return; e.preventDefault();
+        var c = e.target.closest('.sk-ul'), hit = findItems(c); if (!hit.length) return;
+        var sel = c.querySelector('.ul-it'); sel.value = hit[0].id; sel.dispatchEvent(new Event('change', { bubbles: true }));
+      });
       box.addEventListener('change', function (e) {
         var c = e.target.closest('.sk-ul'); if (!c) return; readCard(c); var l = L[+c.dataset.i];
         if (e.target.classList.contains('ul-it')) { l.item = e.target.value; if (l.item) { var it2 = byId(S.items, l.item), of2 = S.offers.filter(function (o) { return o.item_id === l.item && o.active !== false; })[0]; l.pack = of2 ? +of2.pack_qty : 1; if (l.net > 0) l.price = l.net * l.pack; } draw(); }
