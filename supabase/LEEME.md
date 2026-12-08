@@ -160,6 +160,10 @@ Cada compra tiene un **código secreto** (`bookings.ticket_token`, 32 caracteres
 - Limitación: quien solo tiene Asistencia ve los datos de las reservas que necesita la puerta (nombre, DNI, referencia).
 - Ejecuta `schema.sql` y, una vez, `cron_listas.sql`; vuelve a desplegar `booking-email`.
 
+## Personal · solicitud de ausencias con aviso al responsable
+- Ejecuta `hr_ausencias_solicitud.sql` (una vez; se puede repetir) y despliega la función `hr-absence-email` (usa el mismo `BREVO_API_KEY`; con «Verify JWT» activado).
+- Quien tenga la pestaña «Personal» y no pueda editar ve **Solicitar ausencia**; la petición queda «pendiente» y se avisa por email a su responsable del organigrama (si no tiene, a `gerard@roce.es`). El responsable la aprueba o rechaza en Personal → Vacaciones y ausencias. Nadie resuelve su propia solicitud (salvo `hr_all`).
+
 ## Dónde se guardan los datos
 - Reservas: tabla `bookings` de Supabase (nombre, email, teléfono, comentarios, entradas, estado).
 - Contactos de marketing: Brevo (solo email y, si se configura, nombre).

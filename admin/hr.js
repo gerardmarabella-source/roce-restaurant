@@ -213,6 +213,8 @@
     var noPin = E.filter(function (e) { return !H.pins[e.id]; });
     var al = [];
     if (inc.length) al.push('<li>' + inc.length + (inc.length === 1 ? ' día con fichajes sin cuadrar' : ' días con fichajes sin cuadrar') + ' en las últimas 2 semanas. <button class="ad-link" data-hv="fic" type="button">Revisar</button></li>');
+    var pendAbs = can('hr_edit') ? H.abs.filter(function (x) { return x.status === 'pendiente' && canResolve(x); }) : [];
+    if (pendAbs.length) al.push('<li>' + pendAbs.length + (pendAbs.length === 1 ? ' solicitud de ausencia pendiente de aprobar' : ' solicitudes de ausencia pendientes de aprobar') + '. <button class="ad-link" data-hv="aus" type="button">Revisar</button></li>');
     if (noPin.length && can('hr_edit')) al.push('<li>' + noPin.length + (noPin.length === 1 ? ' persona sin PIN para fichar: ' : ' personas sin PIN para fichar: ') + esc(noPin.slice(0, 4).map(ename).join(', ')) + (noPin.length > 4 ? '…' : '') + '. <button class="ad-link" data-hv="eq" type="button">Poner PIN</button></li>');
     if (can('hr_contracts')) {
       E.forEach(function (e) {
@@ -391,7 +393,7 @@
     var m = H.month || (H.month = monthOf(today())), E = activeEmps(m + '-15'), y = today().slice(0, 4), n = monthDays(m), days = [], i;
     for (i = 1; i <= n; i++) days.push(m + '-' + ('0' + i).slice(-2));
     var list = H.abs.filter(function (a) { return a.ends_on >= today() || a.starts_on.slice(0, 4) === y; }).sort(function (a, c) { return a.starts_on < c.starts_on ? -1 : 1; });
-    b.innerHTML = '<div class="ad-bar hr-bar"><button class="ad-btn is-small is-ghost" data-hr="mo" data-n="-1" type="button">←</button><b class="hr-wk">' + esc(monthLabel(m)) + '</b><button class="ad-btn is-small is-ghost" data-hr="mo" data-n="1" type="button">→</button><span class="sk-sp"></span>' + addBtn('abs-add', '+ Añadir ausencia') + '</div>' +
+    b.innerHTML = '<div class="ad-bar hr-bar"><button class="ad-btn is-small is-ghost" data-hr="mo" data-n="-1" type="button">←</button><b class="hr-wk">' + esc(monthLabel(m)) + '</b><button class="ad-btn is-small is-ghost" data-hr="mo" data-n="1" type="button">→</button><span class="sk-sp"></span>' + addBtn('abs-add', '+ Añadir ausencia') + (!can('hr_edit') && mineEmp() ? '<button type="button" class="ad-btn is-small" data-hr="abs-req">Solicitar ausencia</button>' : '') + '</div>' +
       '<div class="ad-table-wrap"><table class="ad-table hr-cal"><thead><tr><th></th>' + days.map(function (d) { var w = dow(d); return '<th class="' + (w > 5 ? 'is-we' : '') + (H.hol.some(function (h) { return h.day === d; }) ? ' is-hol' : '') + '">' + (+d.slice(8)) + '<br><small>' + DN[w - 1].charAt(0) + '</small></th>'; }).join('') + '</tr></thead><tbody>' +
       E.map(function (e) { return '<tr><th class="hr-who">' + dot(e) + esc(e.first_name) + '</th>' + days.map(function (d) { var a = absOn(e.id, d); return '<td class="hr-d' + (dow(d) > 5 ? ' is-we' : '') + '"' + (a ? ' style="background:' + AUC[a.kind] + (a.status === 'pendiente' ? ';opacity:.5' : '') + '" title="' + esc(AUS[a.kind]) + '"' : '') + '></td>'; }).join('') + '</tr>'; }).join('') +
       '</tbody></table></div><div class="hr-legend">' + Object.keys(AUS).map(function (k) { return '<span><i style="background:' + AUC[k] + '"></i>' + AUS[k] + '</span>'; }).join('') + '</div>' +
@@ -400,9 +402,45 @@
         return '<tr><td>' + dot(e) + esc(ename(e)) + '</td><td>' + u + ' días</td><td>' + d + ' días</td><td class="' + (d - u < 0 ? 'hr-over' : '') + '"><b>' + (d - u) + '</b>' + (pend ? ' <small>(+' + pend + ' pendiente)</small>' : '') + '</td><td>' + absDaysIn(e.id, 'baja', y) + ' días</td></tr>';
       }).join('') + '</tbody></table></div></div>' +
       '<div class="st-card"><h3>Ausencias y vacaciones</h3>' + (list.length ? '<div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Persona</th><th>Tipo</th><th>Del</th><th>Al</th><th>Días</th><th>Estado</th><th></th></tr></thead><tbody>' + list.map(function (a) {
-        var e = byId(H.emp, a.employee_id); return '<tr><td>' + dot(e) + esc(ename(e)) + '</td><td>' + esc(AUS[a.kind]) + (a.note ? '<br><small>' + esc(a.note) + '</small>' : '') + '</td><td class="nowrap">' + fmtDY(a.starts_on) + '</td><td class="nowrap">' + fmtDY(a.ends_on) + '</td><td>' + inclusiveDays(a.starts_on, a.ends_on) + '</td><td>' + tag(a.status === 'aprobada' ? 'Aprobada' : a.status === 'pendiente' ? 'Pendiente' : 'Rechazada', a.status === 'aprobada' ? 'ok' : a.status === 'pendiente' ? 'amb' : 'gry') + '</td><td>' + (can('hr_edit') ? '<button class="ad-btn is-small is-ghost" data-hr="abs-edit" data-id="' + a.id + '" type="button">Editar</button>' : '') + '</td></tr>';
+        var e = byId(H.emp, a.employee_id); return '<tr><td>' + dot(e) + esc(ename(e)) + '</td><td>' + esc(AUS[a.kind]) + (a.note ? '<br><small>' + esc(a.note) + '</small>' : '') + '</td><td class="nowrap">' + fmtDY(a.starts_on) + '</td><td class="nowrap">' + fmtDY(a.ends_on) + '</td><td>' + inclusiveDays(a.starts_on, a.ends_on) + '</td><td>' + tag(a.status === 'aprobada' ? 'Aprobada' : a.status === 'pendiente' ? 'Pendiente' : 'Rechazada', a.status === 'aprobada' ? 'ok' : a.status === 'pendiente' ? 'amb' : 'gry') + '</td><td class="nowrap">' + (can('hr_edit') && a.status === 'pendiente' && canResolve(a) ? '<button class="ad-btn is-small" data-hr="abs-ok" data-id="' + a.id + '" type="button">Aprobar</button> <button class="ad-btn is-small is-ghost" data-hr="abs-no" data-id="' + a.id + '" type="button">Rechazar</button> ' : '') + (can('hr_edit') ? '<button class="ad-btn is-small is-ghost" data-hr="abs-edit" data-id="' + a.id + '" type="button">Editar</button>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<p class="ad-meta">No hay ausencias registradas.</p>') + '</div>' +
       '<div class="st-card"><h3>Festivos</h3><p class="ad-meta">Se usan para calcular las horas reales del año y el coste por hora (si no hay ninguno se estiman 14).</p>' + (H.hol.length ? '<p>' + H.hol.filter(function (h) { return h.day.slice(0, 4) === y; }).map(function (h) { return '<span class="hr-tag gry">' + fmtDY(h.day).slice(0, 5) + ' ' + esc(h.name) + (can('hr_edit') ? ' <button class="ad-link" data-hr="hol-del" data-id="' + h.day + '" type="button" aria-label="Quitar festivo">×</button>' : '') + '</span> '; }).join('') + '</p>' : '') + addBtn('hol-add', '+ Añadir festivo', 'is-ghost') + '</div>';
+  }
+  // Nadie resuelve su propia solicitud (salvo quien ve a toda la plantilla): lo hace su responsable.
+  function canResolve(a) { var m = mineEmp(); return can('hr_all') || !m || m.id !== a.employee_id; }
+  // Avisa por email al responsable de la persona (función hr-absence-email; el destinatario lo decide el servidor).
+  function sendAbs(id) {
+    return api('hr_settings?select=key&limit=1').catch(function () { /* solo refresca la sesión */ }).then(function () {
+      var ses = A.session() || {};
+      return fetch(A.cfg.url + '/functions/v1/hr-absence-email', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify({ absence_id: id }) });
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return r.ok && d.ok ? d : null; }); }).catch(function () { return null; })
+      .then(function (d) {
+        if (d && d.sent) flash('Guardada. Se ha avisado por email a quien tiene que aprobarla.', 'ok');
+        else if (d && d.reason === 'no_approver') flash('Guardada. No hay nadie por encima a quien avisar.', 'ok');
+        else flash('Guardada, pero no se ha podido avisar por email: díselo a tu responsable.', 'error');
+      });
+  }
+  function resolveAbs(id, status) {
+    api('hr_absences?id=eq.' + id, { method: 'PATCH', body: { status: status }, prefer: 'return=minimal' }).then(function () { return reload(status === 'aprobada' ? 'Aprobada.' : 'Rechazada.'); }).catch(fail);
+  }
+  function openRequest() {
+    var mine = mineEmp(); if (!mine) { flash('Tu cuenta no está enlazada a una ficha de Personal.', 'error'); return; }
+    modal('<h2 class="ad-sub">Solicitar ausencia</h2><p class="ad-meta">Se avisa por email a tu responsable para que la apruebe o la rechace.</p><div class="ad-grid">' +
+      '<label class="ad-field"><span>Tipo</span><select id="aKind">' + Object.keys(AUS).map(function (k) { return '<option value="' + k + '">' + AUS[k] + '</option>'; }).join('') + '</select></label>' +
+      '<label class="ad-field"><span>Del</span><input id="aFrom" type="date" value="' + today() + '"></label><label class="ad-field"><span>Al</span><input id="aTo" type="date" value="' + today() + '"></label>' +
+      '<label class="ad-field"><span>Nota (opcional)</span><input id="aNote"></label></div>' +
+      '<div class="sk-act"><button type="button" class="ad-btn" data-save>Enviar solicitud</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button></div>', function (m) {
+      var g = function (k) { return m.querySelector('#' + k).value; };
+      m.querySelector('[data-save]').addEventListener('click', function () {
+        if (!g('aFrom') || !g('aTo') || g('aTo') < g('aFrom')) { flash('Revisa las fechas.', 'error'); return; }
+        var clash = H.abs.filter(function (x) { return x.employee_id === mine.id && x.status !== 'rechazada' && overlap(x.starts_on, x.ends_on, g('aFrom'), g('aTo')); });
+        if (clash.length && !confirm('Ya tienes otra ausencia que coincide con esas fechas. ¿Pedirla igualmente?')) return;
+        api('hr_absences', { method: 'POST', body: { employee_id: mine.id, kind: g('aKind'), starts_on: g('aFrom'), ends_on: g('aTo'), status: 'pendiente', note: g('aNote').trim(), created_by: me() }, prefer: 'return=representation' }).then(function (r) {
+          m.remove(); var nid = r && r[0] && r[0].id;
+          return reload().then(function () { return nid ? sendAbs(nid) : null; });
+        }).catch(fail);
+      });
+    });
   }
   function openAbs(id) {
     var a = id ? byId(H.abs, id) : null, E = activeEmps();
@@ -420,7 +458,10 @@
         if (clash.length) w.push('Ya tiene otra ausencia que coincide con esas fechas.'); if (sh.length) w.push((sh.length === 1 ? 'Tiene 1 turno puesto en esos días: habrá que cambiarlo.' : 'Tiene ' + sh.length + ' turnos puestos en esos días: habrá que cambiarlos.'));
         if (w.length && !confirm('Atención:\n\n• ' + w.join('\n• ') + '\n\n¿Guardar igualmente?')) return;
         var body = { employee_id: g('aEmp'), kind: g('aKind'), starts_on: g('aFrom'), ends_on: g('aTo'), status: g('aSt'), note: g('aNote').trim() };
-        (a ? api('hr_absences?id=eq.' + a.id, { method: 'PATCH', body: body, prefer: 'return=minimal' }) : api('hr_absences', { method: 'POST', body: Object.assign({ created_by: me() }, body), prefer: 'return=minimal' })).then(function () { m.remove(); return reload(); }).catch(fail);
+        (a ? api('hr_absences?id=eq.' + a.id, { method: 'PATCH', body: body, prefer: 'return=minimal' }) : api('hr_absences', { method: 'POST', body: Object.assign({ created_by: me() }, body), prefer: 'return=representation' })).then(function (r) {
+          m.remove(); var nid = !a && body.status === 'pendiente' && r && r[0] && r[0].id;
+          return reload().then(function () { return nid ? sendAbs(nid) : null; });
+        }).catch(fail);
       });
     });
   }
@@ -588,6 +629,9 @@
     else if (a === 'mo') { H.month = monthAdd(H.month, +x.dataset.n); render(); }
     else if (a === 'abs-add') openAbs(null);
     else if (a === 'abs-edit') openAbs(x.dataset.id);
+    else if (a === 'abs-req') openRequest();
+    else if (a === 'abs-ok') resolveAbs(x.dataset.id, 'aprobada');
+    else if (a === 'abs-no') { if (confirm('¿Rechazar esta solicitud?')) resolveAbs(x.dataset.id, 'rechazada'); }
     else if (a === 'hol-add') { var d = prompt('Día del festivo (AAAA-MM-DD):', today()); if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return; var n = prompt('Nombre del festivo:', '') || ''; api('hr_holidays?on_conflict=day', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { day: d, name: n } }).then(function () { return reload(); }).catch(fail); }
     else if (a === 'hol-del') api('hr_holidays?day=eq.' + x.dataset.id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { return reload(); }).catch(fail);
     else if (a === 'punch-add') openPunch();
