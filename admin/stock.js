@@ -12,7 +12,7 @@
   var UN = { kg: 'kg', l: 'L', ud: 'ud' }, LOC = { almacen: 'Almacén', camara: 'Cámara', cocina: 'Cocina', barra: 'Barra' };
   var ST = { borrador: 'Borrador', aprobado: 'Aprobado', enviado: 'Enviado', recibido: 'Recibido', cancelado: 'Cancelado' };
   var HORIZON = 45;   // días que se proyectan hacia delante
-  var S = { view: 'panel', loaded: false, clos: [], sup: [], items: [], offers: [], recipes: [], lines: [], orders: [], sales: [], upl: [], agF: [], agP: [], agOpen: {}, agQ: '', agNo: false, moves: [], cons: {}, set: {}, q: '', loc: '', risk: false, count: false, drop: {}, edit: {}, fsel: '', fcSel: '', ordG: '' };
+  var S = { view: 'panel', loaded: false, clos: [], sup: [], items: [], offers: [], recipes: [], lines: [], orders: [], sales: [], upl: [], agF: [], agP: [], agOpen: {}, agQ: '', agNo: false, moves: [], cons: {}, set: {}, q: '', loc: '', risk: false, cat: '', stf: '', sst: '', fsup: '', sort: '', count: false, drop: {}, edit: {}, fsel: '', fcSel: '', ordG: '' };
 
   // ─── Utilidades ─────────────────────────────────────────────────────
   function today() { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()); }
@@ -507,27 +507,47 @@
   }
   function vInv(b) {
     if (noData()) { b.innerHTML = emptyState(); return; }
-    var q = S.q.toLowerCase(), list = S.items.filter(function (i) { return (!q || (i.name + ' ' + i.category).toLowerCase().indexOf(q) !== -1) && (!S.loc || i.location === S.loc) && (!S.risk || ['critico', 'reponer', 'bajo'].indexOf(status(i)) !== -1); });
-    if (S.risk) list.sort(function (a, b2) { return coverage(a) - coverage(b2); });
+    var q = S.q.toLowerCase(), inSup = {}; if (S.fsup) S.offers.forEach(function (o) { if (o.supplier_id === S.fsup && o.active) inSup[o.item_id] = true; });
+    var list = S.items.filter(function (i) {
+      return (!q || (i.name + ' ' + i.category).toLowerCase().indexOf(q) !== -1) && (!S.loc || i.location === S.loc) && (!S.risk || ['critico', 'reponer', 'bajo'].indexOf(status(i)) !== -1) &&
+        (!S.cat || i.category === S.cat) && (!S.stf || (S.stf === 'con' ? +i.stock > 0 : !(+i.stock > 0))) && (!S.sst || status(i) === S.sst) && (!S.fsup || inSup[i.id]);
+    });
+    // Orden: el elegido (también pinchando las cabeceras Producto, Stock, Cobertura y Valor); si no, por riesgo cuando «En riesgo» está activo, y si no, como vienen.
+    var sk = S.sort || (S.risk ? 'cover' : ''), sd = /_desc$/.test(sk) ? -1 : 1, base = sk.replace(/_desc$/, ''), cmpN = function (x, y) { return x === y ? 0 : x - y; };
+    var key = { name: function (i) { return i.name.toLowerCase(); }, cat: function (i) { return (i.category || '').toLowerCase() + '|' + i.name.toLowerCase(); }, stock: function (i) { return +i.stock; }, value: function (i) { return Math.max(0, +i.stock) * +i.cost; }, cover: function (i) { return coverage(i); } }[base];
+    if (key) list.sort(function (a, b2) { var x = key(a), y = key(b2); return sd * (typeof x === 'string' ? (x < y ? -1 : x > y ? 1 : 0) : cmpN(x, y)); });
+    var cats = []; S.items.forEach(function (i) { if (i.category && cats.indexOf(i.category) < 0) cats.push(i.category); }); cats.sort(function (x, y) { return x.localeCompare(y, 'es'); });
+    var hasF = !!(S.q || S.loc || S.risk || S.cat || S.stf || S.sst || S.fsup);
+    var th = function (k, label) { var on = base === k, arrow = on ? (sd === 1 ? ' ▲' : ' ▼') : ''; return '<th><button type="button" class="sk-th' + (on ? ' is-on' : '') + '" data-act="sortBy" data-k="' + k + '" title="Ordenar por ' + label.toLowerCase() + '">' + label + arrow + '</button></th>'; };
     var tot = list.reduce(function (n, i) { return n + Math.max(0, +i.stock) * +i.cost; }, 0);
     var nr = activeItems().filter(function (i) { return ['critico', 'reponer', 'bajo'].indexOf(status(i)) !== -1; }).length;
     b.innerHTML = demoBar() + '<div class="ad-bar sk-bar"><input type="search" id="skQ" placeholder="Buscar producto o categoría" value="' + esc(S.q) + '"><select id="skLoc"><option value="">Todas las ubicaciones</option>' + Object.keys(LOC).map(function (k) { return '<option value="' + k + '"' + (S.loc === k ? ' selected' : '') + '>' + LOC[k] + '</option>'; }).join('') + '</select>' +
       '<label class="sk-pill' + (S.risk ? ' is-on' : '') + '"><input type="checkbox" id="skRisk"' + (S.risk ? ' checked' : '') + '> En riesgo' + (nr ? ' <b>' + nr + '</b>' : '') + '</label>' +
+      '<select id="skCat" aria-label="Categoría"><option value="">Todas las categorías</option>' + cats.map(function (c) { return '<option value="' + esc(c) + '"' + (S.cat === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
+      '<select id="skStf" aria-label="Stock"><option value="">Con y sin stock</option><option value="con"' + (S.stf === 'con' ? ' selected' : '') + '>Solo con stock</option><option value="sin"' + (S.stf === 'sin' ? ' selected' : '') + '>Solo sin stock</option></select>' +
+      '<select id="skSst" aria-label="Estado"><option value="">Todos los estados</option>' + Object.keys(STL).map(function (k) { return '<option value="' + k + '"' + (S.sst === k ? ' selected' : '') + '>' + STL[k][0] + '</option>'; }).join('') + '</select>' +
+      '<select id="skSup" aria-label="Proveedor"><option value="">Todos los proveedores</option>' + S.sup.filter(function (x) { return x.active; }).sort(function (x, y) { return x.name.localeCompare(y.name, 'es'); }).map(function (x) { return '<option value="' + x.id + '"' + (S.fsup === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' +
+      '<select id="skSort" aria-label="Ordenar por"><option value="">Ordenar: como vienen</option><option value="stock_desc"' + (sk === 'stock_desc' ? ' selected' : '') + '>Más stock primero</option><option value="stock"' + (sk === 'stock' ? ' selected' : '') + '>Menos stock primero</option><option value="value_desc"' + (sk === 'value_desc' ? ' selected' : '') + '>Más valor primero</option><option value="cover"' + (sk === 'cover' ? ' selected' : '') + '>Menos cobertura primero</option><option value="name"' + (sk === 'name' ? ' selected' : '') + '>Nombre A–Z</option><option value="cat"' + (sk === 'cat' ? ' selected' : '') + '>Categoría</option></select>' +
       '<span class="sk-sp"></span>' + (S.count ? '<button type="button" class="ad-btn is-small" data-act="saveCount">Guardar recuento</button><button type="button" class="ad-btn is-small is-ghost" data-act="cancelCount">Cancelar</button>' : btnC('data-act="startCount"', 'Recuento', 'is-ghost') + btnC('data-act="waste"', 'Ficha de merma', 'is-ghost') + btnC('data-act="move"', 'Entrada / ajuste', 'is-ghost') + '<button type="button" class="ad-btn is-small is-ghost" data-act="csvInv">Exportar CSV</button>' + btn('data-act="newItem"', '+ Producto')) + '</div>' +
       (!can('stock_count') && can('stock_edit') ? '<p class="sk-note">Los recuentos, mermas y ajustes de stock requieren un permiso propio («Recuento y ajustes»). Pídeselo a quien administra el equipo.</p>' : '') +
       (S.count ? '<p class="sk-note">Escribe lo que hay <b>de verdad</b> en cada producto (deja en blanco lo que no hayas contado). La diferencia con el stock teórico se guarda como ajuste y <b>se avisa por email a ' + COUNT_TO + '</b> con quién lo ha hecho y cuánto vale la diferencia.</p>' : '') +
-      (list.length ? '<div class="ad-table-wrap"><table class="ad-table sk-rt sk-inv"><thead><tr><th>Producto</th><th>Stock</th><th>Cobertura</th><th>Mínimo</th><th>Valor</th><th>Estado</th><th></th></tr></thead><tbody>' +
+      (list.length ? '<div class="ad-table-wrap"><table class="ad-table sk-rt sk-inv"><thead><tr>' + th('name', 'Producto') + th('stock', 'Stock') + th('cover', 'Cobertura') + '<th>Mínimo</th>' + th('value', 'Valor') + '<th>Estado</th><th></th></tr></thead><tbody>' +
       list.map(function (i) {
         var st = status(i);
         return '<tr class="sk-st-' + st + (i.active ? '' : ' is-cancelled') + '"><td data-l="Producto"><button type="button" class="sk-plink" data-act="prod" data-id="' + i.id + '" title="Ver ficha: previsión, consumo y artículos"><b>' + esc(i.name) + '</b></button><br><span class="ad-meta">' + esc(i.category) + (i.category ? ' · ' : '') + LOC[i.location] + '</span></td><td data-l="Stock" class="nowrap">' + (S.count ? '<input type="number" step="any" min="0" class="sk-in" data-count="' + i.id + '" placeholder="' + num(+i.stock) + '"> ' + (altU(i) ? '<select class="sk-cu" data-cu="' + i.id + '">' + unitOpts(i) + '</select>' : unit(i)) : '<b>' + num(+i.stock) + '</b> ' + unit(i)) + '</td>' +
           '<td data-l="Cobertura">' + covBar(i) + '</td><td data-l="Mínimo">' + num(+i.safety) + ' ' + unit(i) + '</td><td data-l="Valor" class="nowrap">' + eurN(Math.max(0, +i.stock) * +i.cost) + (+i.cost ? '<br><span class="ad-meta">' + eurN(+i.cost) + '/' + unit(i) + '</span>' : '') + '</td><td data-l="Estado">' + tag(st) + (expiry().byItem[i.id] === 'expired' ? ' <span class="sk-tag sk-red">caducado</span>' : expiry().byItem[i.id] === 'soon' ? ' <span class="sk-tag sk-amb">caduca pronto</span>' : '') + '</td><td class="nowrap sk-end">' + btn('data-act="editItem" data-id="' + i.id + '"', 'Editar', 'is-ghost') + '</td></tr>';
-      }).join('') + '</tbody></table></div><p class="ad-meta">' + list.length + ' productos · valor ' + eurN(tot) + '</p>' : '<div class="sk-none"><b>' + (S.q || S.loc || S.risk ? 'Ningún producto coincide con el filtro.' : 'Aún no hay productos.') + '</b>' + (S.q || S.loc || S.risk ? '<button type="button" class="ad-btn is-small is-ghost" data-act="clearFilters">Quitar filtros</button>' : btn('data-act="newItem"', '+ Producto')) + '</div>') +
+      }).join('') + '</tbody></table></div><p class="ad-meta">' + list.length + ' productos · valor ' + eurN(tot) + '</p>' : '<div class="sk-none"><b>' + (hasF ? 'Ningún producto coincide con el filtro.' : 'Aún no hay productos.') + '</b>' + (hasF ? '<button type="button" class="ad-btn is-small is-ghost" data-act="clearFilters">Quitar filtros</button>' : btn('data-act="newItem"', '+ Producto')) + '</div>') +
       wasteSheets() + (S.moves.length ? '<details class="st-card"><summary>Últimos ajustes y recuentos</summary>' + (S.sheets && S.sheets.length ? '' : pendingNotice()) + '<table class="ad-table"><tbody>' + S.moves.filter(function (m) { return !m.sheet_id; }).slice(0, 20).map(function (m) { return '<tr><td class="nowrap">' + fmtD(m.moved_at.slice(0, 10)) + '</td><td>' + esc(m.stock_items ? m.stock_items.name : '') + '</td><td>' + (MV[m.kind] || m.kind) + '</td><td class="nowrap">' + (m.qty > 0 ? '+' : '') + num(+m.qty) + ' ' + esc(m.stock_items ? UN[m.stock_items.unit] : '') + (m.stock_items && +m.stock_items.cost ? '<br><span class="ad-meta">' + (m.qty > 0 ? '+' : '−') + eurN(Math.abs(m.qty * m.stock_items.cost)) + '</span>' : '') + '</td><td class="ad-meta">' + esc(String(m.created_by || '').split('@')[0]) + (m.note ? ' · ' + esc(m.note) : '') + '</td><td>' + ('notified_at' in m ? (m.notified_at ? '<span class="sk-tag sk-grn" title="Avisado a ' + COUNT_TO + '">avisado</span>' : '<span class="sk-tag sk-amb">sin avisar</span>') : '') + '</td></tr>'; }).join('') + '</tbody></table></details>' : '');
   }
   root.addEventListener('input', function (e) { if (e.target.id === 'skQ') { S.q = e.target.value; var pos = e.target.selectionStart; vInv(document.getElementById('skBody')); var q = document.getElementById('skQ'); q.focus(); q.setSelectionRange(pos, pos); } });
   root.addEventListener('change', function (e) {
     if (e.target.id === 'skLoc') { S.loc = e.target.value; render(); }
     if (e.target.id === 'skRisk') { S.risk = e.target.checked; render(); }
+    if (e.target.id === 'skCat') { S.cat = e.target.value; render(); }
+    if (e.target.id === 'skStf') { S.stf = e.target.value; render(); }
+    if (e.target.id === 'skSst') { S.sst = e.target.value; render(); }
+    if (e.target.id === 'skSup') { S.fsup = e.target.value; render(); }
+    if (e.target.id === 'skSort') { S.sort = e.target.value; render(); }
     if (e.target.id === 'fcSel') { S.fcSel = e.target.value; render(); }
     if (e.target.dataset && e.target.dataset.pk) { var k = e.target.dataset.pk, v = parseFloat(e.target.value); if (v > 0) S.edit[k] = v; render(); }
   });
@@ -1464,7 +1484,11 @@
     else if (act === 'renotify') { Promise.all(pendingSheets().map(function (h) { return notifySheet(h.id); }).concat([notifyMoves(pendingMoves().map(function (m) { return m.id; }))])).then(function (rs) { var n = { ok: rs.every(function (x) { return x.ok; }), d: (rs.filter(function (x) { return !x.ok; })[0] || {}).d }; return n; }).then(function (n) { return reload(n.ok ? 'Aviso enviado a ' + COUNT_TO + '.' : null).then(function () { if (!n.ok) flash(notifyText(n).trim(), 'error'); }); }); }
     else if (act === 'saveCount') saveCount();
     else if (act === 'step') { var k2 = el.dataset.key, n2 = Math.max(1, (+el.dataset.n || 1) + (+el.dataset.d || 0)); S.edit[k2] = n2; render(); }
-    else if (act === 'clearFilters') { S.q = ''; S.loc = ''; S.risk = false; render(); }
+    else if (act === 'clearFilters') { S.q = ''; S.loc = ''; S.risk = false; S.cat = ''; S.stf = ''; S.sst = ''; S.fsup = ''; S.sort = ''; render(); }
+    else if (act === 'sortBy') {   // 1.er clic: el orden natural de esa columna (stock y valor: de más a menos); 2.º clic: al revés
+      var k = el.dataset.k, cur = S.sort || (S.risk ? 'cover' : ''), first = (k === 'stock' || k === 'value') ? k + '_desc' : k, second = first === k ? k + '_desc' : k;
+      S.sort = cur === first ? second : first; render();
+    }
     else if (act === 'csvInv') csv('inventario', [['Producto', 'Categoría', 'Ubicación', 'Unidad', 'Stock', 'Mínimo', 'Coste unitario (€)', 'Valor (€)', 'Cobertura (días)', 'Estado']].concat(S.items.filter(function (i) { return i.active; }).map(function (i) { var c = coverage(i); return [i.name, i.category, LOC[i.location], unit(i), num(+i.stock, 2), num(+i.safety, 2), num(+i.cost, 2), num(Math.max(0, +i.stock) * +i.cost, 2), hasDemand(i) ? (c === Infinity ? '+' + HORIZON : num(c, 1)) : '', STL[status(i)][0]]; })));
     else if (act === 'csvOrd') csv('pedidos', [['Proveedor', 'Pedido', 'Entrega', 'Estado', 'Importe (€)', 'Vence', 'Pagado', 'Líneas']].concat(S.orders.map(function (o) { var sp = byId(S.sup, o.supplier_id); return [sp ? sp.name : '', o.ordered_on, o.expected_on || '', ST[o.status], num(o.total_cents / 100, 2), o.due_on || '', o.paid_at ? 'sí' : '', (o.stock_order_lines || []).map(function (l) { var it = byId(S.items, l.item_id); return (it ? it.name : '?') + ' x' + num(+l.packs); }).join(' | ')]; })));
     else if (act === 'newClo') openClosure(null, el.dataset.day);
