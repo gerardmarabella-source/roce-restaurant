@@ -134,6 +134,7 @@
   // ─── Datos ──────────────────────────────────────────────────────────
   function getAbs() { return S.abs ? Promise.resolve(S.abs) : rpc('crew_absences').then(function (r) { S.abs = r || []; return S.abs; }); }
   function getShifts(from, to) { var k = from + '|' + to; return S.shifts[k] ? Promise.resolve(S.shifts[k]) : rpc('crew_shifts', { p_from: from, p_to: to }).then(function (r) { S.shifts[k] = r || []; return S.shifts[k]; }); }
+  function n1(x) { return String(Math.round(x * 10) / 10).replace('.', ','); }
   function vacation() {
     var y = today().slice(0, 4), used = 0, pend = 0;
     (S.abs || []).forEach(function (a) {
@@ -141,10 +142,11 @@
       var s = a.starts_on < y + '-01-01' ? y + '-01-01' : a.starts_on, e = a.ends_on > y + '-12-31' ? y + '-12-31' : a.ends_on;
       if (e < s) return; var n = days(s, e); if (a.status === 'aprobada') used += n; else pend += n;
     });
-    // Los 30 días son anuales: quien entró a mitad de año tiene la parte proporcional (según su contrato).
-    var tot = +P.vacation_days || 30, y0 = y + '-01-01', y1 = y + '-12-31', st = P.started_on || '';
-    if (st > y0 && st <= y1) tot = Math.round(tot * days(st, y1) / days(y0, y1));
-    return { tot: tot, used: used, pend: pend, left: Math.max(0, tot - used - pend) };
+    // Los 30 días son de un año entero y se van generando con el tiempo trabajado: quien entró este año lleva generados solo los de sus días.
+    // Se puede pedir más de lo generado (lo decide su responsable): entonces «left» sale negativo y se avisa.
+    var ann = +P.vacation_days || 30, y0 = y + '-01-01', y1 = y + '-12-31', st = P.started_on || '', tt = today(), tot = ann;
+    if (st > y0 && st <= y1) tot = Math.round(ann * days(st, tt > y1 ? y1 : tt) / days(y0, y1) * 10) / 10;
+    return { ann: ann, tot: tot, used: used, pend: pend, left: Math.round((tot - used - pend) * 10) / 10 };
   }
   function shiftRow(s, withDay) {
     var t = today(), mins = s.end_min - s.start_min;
@@ -159,7 +161,7 @@
       var sh = r[0], v = vacation(), nextAbs = (S.abs || []).filter(function (a) { return a.status === 'aprobada' && a.ends_on >= t; }).sort(function (a, b) { return a.starts_on < b.starts_on ? -1 : 1; })[0];
       var pend = (S.abs || []).filter(function (a) { return a.status === 'pendiente'; });
       var h = '<h2 class="cw-h2">Próximos turnos</h2>' + (sh.length ? '<div class="cw-card">' + sh.slice(0, 4).map(function (s) { return shiftRow(s, true); }).join('') + '</div>' + '<p><button type="button" class="cw-link" data-go="turnos">Ver todos mis turnos</button></p>' : '<div class="cw-card is-soft"><p class="cw-muted" style="margin:0">No tienes turnos asignados en los próximos días.</p></div>');
-      h += '<h2 class="cw-h2">Vacaciones ' + t.slice(0, 4) + '</h2><div class="cw-card"><div class="cw-big">' + v.left + ' <span style="font-size:1rem">días libres</span></div><div class="cw-bar"><i style="width:' + Math.min(100, Math.round((v.used + v.pend) / v.tot * 100)) + '%"></i></div><p class="cw-muted" style="margin:0">' + v.used + ' disfrutados o aprobados' + (v.pend ? ' · ' + v.pend + ' pendientes de aprobar' : '') + ' · ' + v.tot + ' al año (días naturales)</p>' + (nextAbs ? '<p class="cw-muted" style="margin:0.5rem 0 0">Próxima: ' + esc(KIND[nextAbs.kind]) + ' del ' + fmtDY(nextAbs.starts_on) + ' al ' + fmtDY(nextAbs.ends_on) + '</p>' : '') + '</div>' +
+      h += '<h2 class="cw-h2">Vacaciones ' + t.slice(0, 4) + '</h2><div class="cw-card"><div class="cw-big">' + n1(v.left) + ' <span style="font-size:1rem">' + (v.left < 0 ? 'días en negativo' : 'días libres') + '</span></div><div class="cw-bar"><i style="width:' + Math.min(100, v.tot ? Math.round((v.used + v.pend) / v.tot * 100) : 100) + '%"></i></div><p class="cw-muted" style="margin:0">' + v.used + ' disfrutados o aprobados' + (v.pend ? ' · ' + v.pend + ' pendientes de aprobar' : '') + ' · ' + n1(v.tot) + ' generados hasta hoy' + (v.tot < v.ann ? ' (' + v.ann + ' al año: los vas generando con los días que trabajas)' : ' (' + v.ann + ' al año, días naturales)') + '</p>' + (nextAbs ? '<p class="cw-muted" style="margin:0.5rem 0 0">Próxima: ' + esc(KIND[nextAbs.kind]) + ' del ' + fmtDY(nextAbs.starts_on) + ' al ' + fmtDY(nextAbs.ends_on) + '</p>' : '') + '</div>' +
         '<p><button type="button" class="cw-btn" data-go="ausencias">Pedir ausencia</button></p>';
       if (pend.length) h += '<p class="cw-muted">Tienes ' + pend.length + (pend.length === 1 ? ' solicitud' : ' solicitudes') + ' pendiente' + (pend.length === 1 ? '' : 's') + ' de aprobar.</p>';
       var last = (S.pays || [])[0];
@@ -200,7 +202,7 @@
     app.innerHTML = '<h1 class="cw-h">Ausencias</h1><div id="auBody"><p class="cw-muted">Cargando…</p></div>';
     getAbs().then(function (list) {
       var v = vacation(), t = today();
-      var h = '<div class="cw-card"><div class="cw-big">' + v.left + ' <span style="font-size:1rem">días de vacaciones libres</span></div><div class="cw-bar"><i style="width:' + Math.min(100, Math.round((v.used + v.pend) / v.tot * 100)) + '%"></i></div><p class="cw-muted" style="margin:0">' + v.used + ' aprobados · ' + v.pend + ' pendientes · ' + v.tot + ' al año (días naturales, ' + t.slice(0, 4) + ')</p></div>' +
+      var h = '<div class="cw-card"><div class="cw-big">' + n1(v.left) + ' <span style="font-size:1rem">' + (v.left < 0 ? 'días de vacaciones en negativo' : 'días de vacaciones libres') + '</span></div><div class="cw-bar"><i style="width:' + Math.min(100, v.tot ? Math.round((v.used + v.pend) / v.tot * 100) : 100) + '%"></i></div><p class="cw-muted" style="margin:0">' + v.used + ' aprobados · ' + v.pend + ' pendientes · ' + n1(v.tot) + ' generados hasta hoy (' + v.ann + ' al año, días naturales)</p></div>' +
         '<p><button type="button" class="cw-btn" id="auNew">Pedir ausencia</button></p><h2 class="cw-h2">Mis solicitudes</h2>';
       h += list.length ? '<div class="cw-card">' + list.map(function (a) {
         var st = ST[a.status] || [a.status, ''], n = days(a.starts_on, a.ends_on);
@@ -220,13 +222,15 @@
     sh.innerHTML = '<div role="dialog" aria-modal="true" aria-label="Pedir ausencia"><h2 class="cw-h" style="font-size:1.6rem">Pedir ausencia</h2><p class="cw-msg" id="rqMsg" hidden role="alert"></p>' +
       '<label class="cw-field"><span>Qué necesitas</span><select id="rqKind">' + Object.keys(KIND).map(function (k) { return '<option value="' + k + '">' + KIND[k] + '</option>'; }).join('') + '</select></label>' +
       '<label class="cw-field"><span>Desde</span><input id="rqFrom" type="date" value="' + t + '"></label><label class="cw-field"><span>Hasta (incluido)</span><input id="rqTo" type="date" value="' + t + '"></label>' +
-      '<p class="cw-muted" id="rqN"></p><label class="cw-field"><span id="rqNoteL">Nota para tu responsable (opcional)</span><textarea id="rqNote" rows="2" maxlength="300"></textarea></label>' +
+      '<p class="cw-muted" id="rqN"></p><p class="cw-msg" id="rqNeg" hidden></p><label class="cw-field"><span id="rqNoteL">Nota para tu responsable (opcional)</span><textarea id="rqNote" rows="2" maxlength="300"></textarea></label>' +
       '<p class="cw-muted">Tu responsable recibirá un aviso por email y la aprobará o la rechazará. Hasta entonces queda «pendiente» y puedes retirarla.</p>' +
       '<button type="button" class="cw-btn is-block" id="rqGo">Enviar solicitud</button><p style="text-align:center"><button type="button" class="cw-link" id="rqX">Cancelar</button></p></div>';
     document.body.appendChild(sh);
     function upd() {
       var a = $('rqFrom').value, b = $('rqTo').value; if (a && (!b || b < a)) { $('rqTo').value = b = a; }
       $('rqN').textContent = a && b ? days(a, b) + (days(a, b) === 1 ? ' día' : ' días') + ' (naturales)' : '';
+      var neg = $('rqNeg'), vv = vacation(), y = t.slice(0, 4), s0 = a < y + '-01-01' ? y + '-01-01' : a, e0 = b > y + '-12-31' ? y + '-12-31' : b, nn = a && b && e0 >= s0 ? days(s0, e0) : 0;
+      if ($('rqKind').value === 'vacaciones' && nn > vv.left) { var gen = Math.max(0, vv.left); neg.textContent = 'Ojo: ahora mismo te quedan ' + n1(gen) + (gen === 1 ? ' día generado' : ' días generados') + (vv.left < 0 ? ' (ya estás en negativo)' : '') + ' y pides ' + nn + '. Entrarías en negativo (' + n1(vv.left - nn) + ' días). Puedes pedirlo igualmente: tu responsable decidirá si lo aprueba.'; neg.hidden = false; } else neg.hidden = true;
       var baja = $('rqKind').value === 'baja'; $('rqNoteL').textContent = baja ? 'Nota (no hace falta explicar el motivo médico)' : 'Nota para tu responsable (opcional)';
     }
     ['rqKind', 'rqFrom', 'rqTo'].forEach(function (i) { $(i).addEventListener('change', upd); }); upd();

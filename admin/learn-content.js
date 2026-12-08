@@ -402,7 +402,7 @@ window.ROCE_LEARN = {
         ['h', 'Pedir una ausencia y aprobarla'],
         ['steps', ['Quien no puede editar Personal pulsa [[Solicitar ausencia]], elige el tipo y las fechas y la envía.', 'A su **responsable** (la persona de la que cuelga en el organigrama) le llega un **email** con la petición. Si no tiene responsable, le llega a Gerard.', 'El responsable entra en el panel, en esta misma pantalla, y pulsa [[Aprobar]] o [[Rechazar]]. También le sale un aviso en **Hoy**.', 'Nadie puede aprobar su propia solicitud.']],
         ['tip', 'Si tú añades una ausencia a otra persona con el estado **Pendiente**, también se avisa por email a su responsable. Las bajas médicas no llevan el motivo en el email.'],
-        ['list', ['Cada tipo tiene su **color**.', 'Los fines de semana salen en gris y los **festivos** en rojo.', 'Abajo, **Vacaciones de 2026** dice cuántos días ha cogido cada persona, cuántos le corresponden y **cuántos le quedan**. Los 30 días del contrato son de un año entero: quien ha entrado a mitad de año tiene la **parte proporcional** (por ejemplo, entrando el 7 de diciembre le tocan 2 días este año).']]
+        ['list', ['Cada tipo tiene su **color**.', 'Los fines de semana salen en gris y los **festivos** en rojo.', 'Abajo, **Vacaciones de 2026** dice cuántos días ha cogido cada persona, cuántos lleva **generados** y **cuántos le quedan**. Los 30 días del contrato son de un año entero y se van generando con el tiempo trabajado: quien ha entrado este año lleva solo los de sus días (unos 2,5 por mes). Se puede pedir más de lo generado: la petición sale con la marca **En negativo** y, al aprobarla, el panel te avisa; decides tú.']]
       ]
     },
     {
