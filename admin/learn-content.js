@@ -389,7 +389,7 @@ window.ROCE_LEARN = {
       parts: [
         ['img', 'hr-tur', 'Turnos de la semana.'],
         ['steps', ['Usa las flechas para cambiar de **semana**.', 'Pulsa en un día de una persona para **añadir un turno** (hora de entrada y de salida).', 'Pulsa un turno para **editarlo** o [[Quitar turno]].', 'Con [[Copiar semana anterior]] repites el cuadrante sin escribir todo otra vez.']],
-        ['list', ['A la derecha ves el **total de horas** de cada persona y abajo el de cada día, con el coste previsto si tienes permiso de sueldos.', 'Si alguien pasa de las horas de su contrato, sale un **aviso en rojo**.', 'Las **ausencias** (vacaciones, baja) salen en color.', 'Con [[Imprimir]] lo sacas para colgarlo.']],
+        ['list', ['A la derecha ves el **total de horas** de cada persona y abajo el de cada día, con el coste previsto si tienes permiso de sueldos.', 'Si alguien pasa de las horas de su contrato, sale un **aviso en rojo** con las **horas extra** que son y, si tienes permiso de sueldos, **cuánto cuestan** (a lo que vale su hora normal; con [[Cambiar recargo]] puedes poner un recargo, por ejemplo 1,25).', 'Al **crear o cambiar un turno** el aviso sale en el propio formulario, en directo: ves cuántas horas lleva esa semana y el coste de las extra antes de guardar. También avisa si pasa de **9 horas en un día**, si descansa menos de 12 horas entre turnos o si se solapa con otro.', 'Las **ausencias** (vacaciones, baja) salen en color.', 'Con [[Imprimir]] lo sacas para colgarlo.']],
         ['warn', 'Si no avisas del cambio de turno a la persona, no se entera. El panel **no** manda aviso por sí solo.']
       ]
     },
@@ -399,6 +399,9 @@ window.ROCE_LEARN = {
       parts: [
         ['img', 'hr-aus', 'Calendario de ausencias.'],
         ['steps', ['Pulsa [[+ Añadir ausencia]].', 'Elige a la persona, el **tipo** (vacaciones, baja médica, permiso, asuntos propios) y las fechas.', 'Guarda. En Turnos esa persona saldrá marcada esos días.']],
+        ['h', 'Pedir una ausencia y aprobarla'],
+        ['steps', ['Quien no puede editar Personal pulsa [[Solicitar ausencia]], elige el tipo y las fechas y la envía.', 'A su **responsable** (la persona de la que cuelga en el organigrama) le llega un **email** con la petición. Si no tiene responsable, le llega a Gerard.', 'El responsable entra en el panel, en esta misma pantalla, y pulsa [[Aprobar]] o [[Rechazar]]. También le sale un aviso en **Hoy**.', 'Nadie puede aprobar su propia solicitud.']],
+        ['tip', 'Si tú añades una ausencia a otra persona con el estado **Pendiente**, también se avisa por email a su responsable. Las bajas médicas no llevan el motivo en el email.'],
         ['list', ['Cada tipo tiene su **color**.', 'Los fines de semana salen en gris y los **festivos** en rojo.', 'Abajo, **Vacaciones de 2026** dice cuántos días ha cogido cada persona, cuántos le corresponden y **cuántos le quedan**.']]
       ]
     },
