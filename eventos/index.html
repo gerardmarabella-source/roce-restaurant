@@ -92,7 +92,7 @@
   .ev-card[data-env="day"].no-img { background: #ffffff; color: #0a0a0a; border-color: #0a0a0a; }
   .ev-card-media { display: block; }
   .ev-card-img { display: block; width: 100%; height: auto; }
-  /* El cartel reserva su sitio (proporción 1080×1355 en el propio <img>) y, mientras carga, detrás se lee el título y el día: así no hay dos «Comprar entradas» iguales sin nombre ni saltan los botones al llegar la foto. */
+  /* El cartel reserva su sitio (proporción 1080×1920 en el propio <img>) y, mientras carga, detrás se lee el título y el día: así no hay dos «Comprar entradas» iguales sin nombre ni saltan los botones al llegar la foto. */
   .ev-card-media { position: relative; }
   .ev-card.has-img .ev-card-media { background: rgba(128, 128, 128, 0.14); }
   .ev-card-ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; padding: 1rem; text-align: center; font-family: var(--display); text-transform: uppercase; }
@@ -227,7 +227,7 @@
         var head = '';
         if (monthLabel !== lastMonth) { lastMonth = monthLabel; head = '<li class="ev-month" role="presentation">' + esc(monthLabel) + '</li>'; }
         return head + '<li><a class="ev-card ' + (e.image ? 'has-img' : 'no-img') + (right ? ' has-badge' : '') + '" aria-label="' + esc(e.title[l] + ', ' + wd + ' ' + day + ' ' + mon) + '" data-env="' + e.env + '" href="/eventos/evento/?e=' + encodeURIComponent(e.id) + '">' +
-          '<span class="ev-card-media">' + (e.image ? '<span class="ev-card-ph" aria-hidden="true"><b>' + esc(e.title[l]) + '</b><span>' + esc(wd + ' ' + day + ' ' + mon) + '</span></span><img class="ev-card-img" src="' + esc(e.image) + '" width="1080" height="1355" alt="">' : '<span class="ev-card-date"><b>' + esc(day) + '</b><span>' + esc(mon) + '</span></span>') + '</span>' +
+          '<span class="ev-card-media">' + (e.image ? '<span class="ev-card-ph" aria-hidden="true"><b>' + esc(e.title[l]) + '</b><span>' + esc(wd + ' ' + day + ' ' + mon) + '</span></span><img class="ev-card-img" src="' + esc(e.image) + '" width="1080" height="1920" alt="">' : '<span class="ev-card-date"><b>' + esc(day) + '</b><span>' + esc(mon) + '</span></span>') + '</span>' +
           '<span class="ev-card-body">' +
             '<span class="ev-card-top">' + right + '</span>' +
             '<span class="ev-card-info">' +

@@ -134,6 +134,9 @@
   @media (min-width: 900px) {
     .evd-wrap { grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); padding-top: 1.5rem; }
     .evd-media { position: sticky; top: 1.5rem; align-self: start; }
+    /* El cartel es vertical 9:16: en pantalla ancha se ajusta al alto de la ventana para verlo entero. */
+    .evd-poster { width: fit-content; max-width: 100%; margin: 0 auto; }
+    .evd-poster img { width: auto; max-width: 100%; max-height: calc(100vh - 3rem); }
   }
 </style>
 <script src="/brand.js?v=1" defer></script>
