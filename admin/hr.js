@@ -651,13 +651,19 @@
         return '<tr><td>' + esc(r.worker_name) + '</td><td>' + eur(r.gross_cents) + '</td><td>' + eur(r.net_cents) + '</td><td><b>' + eur(r.employer_cost_cents) + '</b></td><td>' + (r.emp ? tag(ename(r.emp), 'ok') : tag('Sin ficha', 'amb')) + '</td></tr>';
       }).join('') + '<tr class="hr-tot"><td>Total</td><td>' + eur(sumP(rows, 'gross_cents')) + '</td><td>' + eur(sumP(rows, 'net_cents')) + '</td><td><b>' + eur(sumP(rows, 'employer_cost_cents')) + '</b></td><td></td></tr></tbody></table></div>' +
       (rows.some(function (r) { return !r.emp; }) && can('hr_edit') ? '<label class="hr-chk"><input type="checkbox" id="impNew" checked> Crear la ficha de quien aún no la tiene</label>' : '') +
+      (A.hrExt && A.hrExt.payslipsFrom ? '<div class="st-card"><label class="ad-field"><span>PDF con las nóminas de ' + esc(monthLabel(monthOf(P.start))) + ' (opcional)</span><input type="file" id="impPdf" accept="application/pdf"></label><p class="ad-meta">Si lo subes aquí, se reparte una nómina a cada persona (lo compruebas antes de publicar), la ve en su portal de ROCE Crew y recibe un email: «Ya tienes disponible tu nómina de ' + esc(monthLabel(monthOf(P.start))) + '». El PDF original se borra al publicar.</p></div>' : '') +
       '<p class="ad-meta">Se guarda en la base de datos solo lo necesario para el coste. Queda registrado quién importa y cuándo.</p><div class="sk-act"><button type="button" class="ad-btn" data-save>Importar</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button></div>', function (m) {
       m.querySelector('[data-save]').addEventListener('click', function () {
-        var btn = m.querySelector('[data-save]'); btn.disabled = true; var mk = m.querySelector('#impNew') && m.querySelector('#impNew').checked;
+        var btn = m.querySelector('[data-save]'); btn.disabled = true; var mk = m.querySelector('#impNew') && m.querySelector('#impNew').checked, pdf = m.querySelector('#impPdf') && m.querySelector('#impPdf').files[0];
+        if (pdf && ((pdf.type && pdf.type !== 'application/pdf') || pdf.size > 40 * 1024 * 1024)) { btn.disabled = false; flash(pdf.size > 40 * 1024 * 1024 ? 'El PDF de nóminas pasa de 40 MB.' : 'Las nóminas tienen que ser un PDF.', 'error'); return; }
         var fresh = rows.filter(function (r) { return !r.emp; }), make = mk ? api('hr_employees', { method: 'POST', prefer: 'return=representation', body: fresh.map(function (r) { var p = r.worker_name.split(','), ln = (p[0] || '').trim(), fn = (p[1] || '').trim() || ln; return { first_name: titleCase(fn), last_name: p[1] ? titleCase(ln) : '', started_on: P.start, color: '#' + ('00000' + Math.floor(Math.random() * 0xcccccc).toString(16)).slice(-6) }; }) }).then(function (res) { fresh.forEach(function (r, i) { r.emp = res[i]; }); }) : Promise.resolve();
         (fresh.length ? make : Promise.resolve()).then(function () {
           return api('hr_payroll?on_conflict=period_start,kind,nif,worker_name', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: rows.map(function (r) { return { period_start: P.start, period_end: P.end, kind: P.kind, worker_name: r.worker_name, nif: r.nif, employee_id: r.emp ? r.emp.id : null, gross_cents: r.gross_cents, net_cents: r.net_cents, employer_cost_cents: r.employer_cost_cents, ss_company_cents: r.ss_company_cents, irpf_cents: r.irpf_cents, company: P.company, source: fname, imported_by: me() }; }) });
-        }).then(function () { m.remove(); H.cmonth = monthOf(P.start); return reload('Nóminas importadas: ' + rows.length + ' personas.'); }).catch(function (x) { btn.disabled = false; fail(x); });
+        }).then(function () {
+          m.remove(); H.cmonth = monthOf(P.start);
+          if (pdf && can('hr_pay')) { A.hrExt.payslipsFrom(pdf, monthOf(P.start), P.kind === 'extra' ? 'extra' : 'mensual'); H.view = 'por'; }   // pasa al reparto de las nóminas por persona
+          return reload('Costes importados: ' + rows.length + ' personas.' + (pdf ? ' Ahora se reparten las nóminas.' : ''));
+        }).catch(function (x) { btn.disabled = false; fail(x); });
       });
     });
   }

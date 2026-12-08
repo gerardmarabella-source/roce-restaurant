@@ -55,7 +55,7 @@
     C.ctx = ctx; C.b = b; var s = sections(); if (!s.length) { b.innerHTML = '<p class="ad-empty">No tienes permiso para esta sección.</p>'; return; }
     if (!C.sec || s.every(function (x) { return x[0] !== C.sec; })) C.sec = s[0][0];
     b.innerHTML = '<div class="sk-skel" aria-busy="true"><i></i><i></i></div>';
-    loadAll().then(draw).catch(function (e) { b.innerHTML = '<p class="ad-empty">No se ha podido cargar: ' + esc(e.message) + '</p>'; });
+    loadAll().then(draw).then(function () { var p = C.pending; if (p) { C.pending = null; return analyzePdf(p.f, p.period, p.kind, true, null); } }).catch(function (e) { b.innerHTML = '<p class="ad-empty">No se ha podido cargar: ' + esc(e.message) + '</p>'; });
   };
 
   function draw() {
@@ -181,15 +181,7 @@
       var period = document.getElementById('pnPeriod').value, f = document.getElementById('pnFile').files[0], ai = document.getElementById('pnAi').checked, kd = document.getElementById('pnKind').value;
       if (!/^\d{4}-\d{2}$/.test(period)) { flash('Elige el mes.', 'error'); return; }
       if (!f) { flash('Elige el PDF.', 'error'); return; }
-      if (f.type && f.type !== 'application/pdf') { flash('Tiene que ser un PDF.', 'error'); return; }
-      if (f.size > 40 * 1024 * 1024) { flash('El PDF pasa de 40 MB.', 'error'); return; }
-      busyBtn(el, true); el.textContent = ai ? 'Subiendo y leyendo… (puede tardar un minuto)' : 'Subiendo…';
-      var path2 = '_inbox/' + period + '-' + uid() + '.pdf', old = C.an && C.an.path;
-      upload(path2, f).then(function () { return callFn('crew-payslips', { action: 'analyze', path: path2, ai: ai }); }).then(function (r) {
-        if (old) removeFile(old);
-        C.an = { path: path2, period: period, kind: kd, total: r.total, ai: r.ai, pages: r.pages.map(function (p) { return { page: p.page, read_name: p.read_name, read_nif: p.read_nif, how: p.how, emp: p.employee_id || '' }; }) };
-        draw();
-      }).catch(function (x) { removeFile(path2); busyBtn(el, false); el.textContent = 'Subir y analizar'; flash(x.message, 'error'); });
+      analyzePdf(f, period, kd, ai, el);
     }
     else if (a === 'pnView') { if (C.an) openFile(C.an.path); }
     else if (a === 'pnPage') { if (C.an) openFile(C.an.path, el.dataset.n); }
@@ -220,6 +212,21 @@
       });
     }
   });
+  // Sube el PDF con todas las nóminas, lo lee (con IA) y propone el reparto por personas. Lo usa «Subir y analizar» y la importación de costes de personal.
+  function analyzePdf(f, period, kd, ai, el) {
+    if (f.type && f.type !== 'application/pdf') { flash('Tiene que ser un PDF.', 'error'); return; }
+    if (f.size > 40 * 1024 * 1024) { flash('El PDF pasa de 40 MB.', 'error'); return; }
+    var label = el ? el.textContent : '';
+    if (el) { busyBtn(el, true); el.textContent = ai ? 'Subiendo y leyendo… (puede tardar un minuto)' : 'Subiendo…'; } else flash('Subiendo y leyendo las nóminas… (puede tardar un minuto)', 'ok');
+    var path2 = '_inbox/' + period + '-' + uid() + '.pdf', old = C.an && C.an.path;
+    return upload(path2, f).then(function () { return callFn('crew-payslips', { action: 'analyze', path: path2, ai: ai }); }).then(function (r) {
+      if (old) removeFile(old);
+      C.an = { path: path2, period: period, kind: kd, total: r.total, ai: r.ai, pages: r.pages.map(function (p) { return { page: p.page, read_name: p.read_name, read_nif: p.read_nif, how: p.how, emp: p.employee_id || '' }; }) };
+      draw();
+    }).catch(function (x) { removeFile(path2); if (el) { busyBtn(el, false); el.textContent = label || 'Subir y analizar'; } flash(x.message, 'error'); });
+  }
+  // La importación de costes de personal (hr.js) deja aquí el PDF de nóminas: al abrirse «Portal del equipo» se sube y se analiza solo.
+  A.hrExt.payslipsFrom = function (f, period, kind) { C.pending = { f: f, period: period, kind: kind || 'mensual' }; C.sec = 'nom'; };
   function keepScroll() { var y = window.scrollY; draw(); window.scrollTo(0, y); }
   document.addEventListener('change', function (e) {
     var t = e.target; if (!C.b || !C.b.contains(t)) return;
