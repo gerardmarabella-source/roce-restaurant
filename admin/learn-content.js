@@ -278,7 +278,8 @@ window.ROCE_LEARN = {
         ['steps', ['Cuenta con las manos lo que hay.', 'Pulsa [[Recuento]] y escribe la cantidad real de cada producto.', 'Pulsa [[Guardar recuento]]. Si no coincide con el panel, queda como **ajuste** y se ve quién lo hizo.']],
         ['warn', 'Los **recuentos, mermas y ajustes** necesitan un permiso aparte (**Recuento y ajustes**). Si no lo tienes, pídeselo a quien administra el equipo.'],
         ['p', 'Para tirar algo (caducado, roto), pulsa [[Ficha de merma]] y apunta el motivo. Así el panel sabe por qué baja el stock y avisa por email. Si entra mercancía sin pedido, usa [[Entrada / ajuste]].'],
-        ['p', '[[+ Producto]] crea un producto nuevo y [[Editar]] cambia uno que ya existe.'],
+        ['p', '[[+ Producto]] crea un producto nuevo y [[Editar]] cambia uno que ya existe. La ficha es corta: lo básico arriba, el consumo por día de la semana, la estacionalidad (desplegable) y los proveedores con su precio.'],
+        ['tip', 'En toda Trastienda las explicaciones están **escondidas detrás del icono ⓘ** (junto a un título o un campo). Pulsa el icono para leerlas y púlsalo otra vez (o toca fuera) para cerrarlas.'],
         ['tip', 'Si ya no usas un producto, **archívalo** en vez de borrarlo.']
       ]
     },
