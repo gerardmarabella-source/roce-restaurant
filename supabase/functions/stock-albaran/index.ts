@@ -2,6 +2,8 @@
 // El panel envía la imagen del albarán y esta función la lee con Claude (visión) y devuelve las líneas
 // estructuradas: proveedor, número, fecha y, por línea, descripción, cantidad, unidad y precio.
 // El panel las empareja con el pedido y deja la recepción PRECARGADA; una persona la revisa y confirma.
+// Si el panel envía el catálogo (proveedores y productos que ya existen), también propone qué ficha corresponde a cada línea y,
+// cuando no existe, los datos para CREARLA (proveedor con su contacto; producto con nombre, categoría, unidad, envase…).
 // Solo responde a quien tenga el permiso `stock_edit`. Nada se guarda aquí: la imagen no se almacena.
 // Secretos: ANTHROPIC_API_KEY; opcional: ALBARAN_MODEL (por defecto claude-sonnet-5-5).
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -26,6 +28,16 @@ const TOOL = {
     type: 'object',
     properties: {
       supplier: { type: 'string', description: 'Nombre del proveedor que emite el albarán (cabecera), vacío si no se lee.' },
+      supplier_info: {
+        type: 'object',
+        description: 'Datos del proveedor que emite el albarán, tal como constan en la cabecera o el pie. Deja vacío lo que no se lea.',
+        properties: {
+          name: { type: 'string', description: 'Nombre comercial corto y limpio (sin S.L., S.A. ni dirección), con mayúscula inicial normal.' },
+          legal_name: { type: 'string' }, tax_id: { type: 'string', description: 'CIF/NIF.' },
+          email: { type: 'string' }, phone: { type: 'string' }, address: { type: 'string' },
+        },
+      },
+      supplier_match: { type: 'string', description: 'Si el proveedor del albarán es EXACTAMENTE uno de la lista de proveedores existentes, escribe aquí su nombre tal cual está en la lista. Si no estás seguro o no está, déjalo vacío.' },
       number: { type: 'string', description: 'Número de albarán o de documento, vacío si no se lee.' },
       date: { type: 'string', description: 'Fecha del albarán en formato AAAA-MM-DD, vacío si no se lee.' },
       total: { type: ['number', 'null'], description: 'Importe total del albarán en euros si aparece, si no null.' },
@@ -39,6 +51,21 @@ const TOOL = {
             unit: { type: 'string', description: 'Unidad escrita junto a la cantidad (kg, caja, ud, L, bandeja…), vacío si no consta.' },
             unit_price: { type: ['number', 'null'], description: 'Precio por la unidad indicada, en euros, sin IVA si se distingue; null si no aparece.' },
             total: { type: ['number', 'null'], description: 'Importe de la línea en euros si aparece, si no null.' },
+            match: { type: 'string', description: 'Si esta línea es EXACTAMENTE el mismo producto (misma marca, variedad y formato) que uno de la lista de productos existentes, escribe su nombre tal cual está en la lista. Si hay duda, déjalo vacío: es mejor crear la ficha que equivocarse.' },
+            packs: { type: 'number', description: 'Número de ENVASES (cajas, sacos, bandejas o botellas sueltas) entregados en esta línea.' },
+            units_per_pack: { type: 'number', description: 'Cuántas unidades base trae cada envase (botellas por caja, kg por saco, litros por garrafa…). 1 si se vende suelto. Se deduce de la descripción (C/12, 6x75cl, 25 kg…).' },
+            product: {
+              type: 'object',
+              description: 'Ficha propuesta para el producto (se usa si no existe ya).',
+              properties: {
+                name: { type: 'string', description: 'Nombre limpio y completo en español, sin abreviaturas ni códigos, con marca y formato si lo distingue (p. ej. «Tomate pera», «Ron Brugal Añejo 70 cl»). Sin la cantidad del pedido.' },
+                category: { type: 'string', description: 'Categoría corta (Verduras, Carnes, Pescado, Lácteos, Panadería, Vinos, Espumosos, Licores, Refrescos, Cervezas, Limpieza, Desechables…). Usa una de las categorías existentes si encaja.' },
+                base_unit: { type: 'string', enum: ['ud', 'kg', 'l'], description: 'En qué se cuenta el stock: unidades (botellas, piezas), kg o litros.' },
+                location: { type: 'string', enum: ['almacen', 'camara', 'cocina', 'barra'], description: 'Dónde se guarda normalmente: camara si es fresco o refrigerado, barra para bebidas de servicio, cocina, almacen para el resto.' },
+                format: { type: 'string', description: 'Formato del envase: «botella», «caja 6 botellas», «saco 25 kg»… vacío si no se sabe.' },
+              },
+            },
+            gift: { type: 'boolean', description: 'true si la línea es un regalo, promoción sin cargo o importe 0.' },
           },
           required: ['description', 'qty'],
         },
@@ -60,27 +87,33 @@ Deno.serve(async (req) => {
   const { data: ok } = await caller.rpc('has_tab', { t: 'stock_edit' });
   if (ok !== true) return json({ error: 'forbidden' }, 403);
 
-  let body: { image?: string; media_type?: string; hint?: string };
+  let body: { image?: string; media_type?: string; hint?: string; catalog?: { suppliers?: string[]; items?: string[]; categories?: string[] } };
   try { body = await req.json(); } catch { return json({ error: 'bad_request' }, 400); }
   const image = String(body.image ?? '').replace(/^data:[^,]*,/, '');
   const media = String(body.media_type ?? 'image/jpeg');
   if (!image || !MEDIA.includes(media)) return json({ error: 'bad_image' }, 400);
   if (image.length > MAX_B64) return json({ error: 'too_big' }, 413);
   const hint = String(body.hint ?? '').slice(0, 800);
+  const cat = body.catalog ?? {};
+  const list = (a: unknown, n: number, each: number) => (Array.isArray(a) ? a : []).slice(0, n).map((x) => String(x).slice(0, each)).filter(Boolean);
+  const sups = list(cat.suppliers, 200, 80), items = list(cat.items, 800, 90), cats = list(cat.categories, 80, 40);
+  const catalogTxt = (sups.length || items.length)
+    ? `\n\nPROVEEDORES QUE YA EXISTEN (para supplier_match):\n${sups.join(' | ') || '(ninguno)'}\n\nCATEGORÍAS QUE YA EXISTEN:\n${cats.join(' | ') || '(ninguna)'}\n\nPRODUCTOS QUE YA EXISTEN (para match de cada línea):\n${items.join(' | ') || '(ninguno)'}\n\nReglas: rellena supplier_match y match SOLO si es exactamente lo mismo; si no hay coincidencia clara, déjalos vacíos y rellena supplier_info y product para que se creen las fichas nuevas. Rellena siempre packs, units_per_pack y product (supplier_info y product son propuestas razonadas tuyas para crear la ficha: ahí sí puedes deducir categoría, unidad y formato; lo que no se pueda saber, vacío).`
+    : '';
 
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 3000,
+      max_tokens: 6000,
       tools: [TOOL],
       tool_choice: { type: 'auto' },   // este modelo no admite forzar la herramienta: se le pide en el texto
       messages: [{
         role: 'user',
         content: [
           { type: 'image', source: { type: 'base64', media_type: media, data: image } },
-          { type: 'text', text: 'Esto es la foto de un albarán de entrega de un proveedor de un restaurante en España. Lee todas las líneas de producto con su cantidad entregada y, si constan, unidad y precio. No inventes nada: si un dato no se lee con claridad, déjalo vacío o null. Los números van con punto decimal (1,5 → 1.5). Responde SOLO llamando a la herramienta registrar_albaran.' + (hint ? '\nPedido que se espera (solo como ayuda para interpretar abreviaturas, no copies de aquí lo que no esté en el albarán):\n' + hint : '') },
+          { type: 'text', text: 'Esto es la foto de un albarán de entrega de un proveedor de un restaurante en España. Lee todas las líneas de producto con su cantidad entregada y, si constan, unidad y precio. No inventes nada: si un dato no se lee con claridad, déjalo vacío o null. Los números van con punto decimal (1,5 → 1.5). Responde SOLO llamando a la herramienta registrar_albaran.' + catalogTxt + (hint ? '\nPedido que se espera (solo como ayuda para interpretar abreviaturas, no copies de aquí lo que no esté en el albarán):\n' + hint : '') },
         ],
       }],
     }),
@@ -94,5 +127,5 @@ Deno.serve(async (req) => {
   if (!use?.input) return json({ error: 'unreadable' }, 422);
   const d = use.input as Record<string, unknown>;
   const lines = Array.isArray(d.lines) ? d.lines : [];
-  return json({ ok: true, supplier: d.supplier ?? '', number: d.number ?? '', date: d.date ?? '', total: d.total ?? null, notes: d.notes ?? '', lines });
+  return json({ ok: true, supplier: d.supplier ?? '', supplier_info: d.supplier_info ?? null, supplier_match: d.supplier_match ?? '', number: d.number ?? '', date: d.date ?? '', total: d.total ?? null, notes: d.notes ?? '', lines });
 });

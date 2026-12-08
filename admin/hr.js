@@ -15,7 +15,7 @@
   var AUS = { vacaciones: 'Vacaciones', baja: 'Baja médica', permiso: 'Permiso retribuido', asuntos: 'Asuntos propios', otro: 'Otra' };
   var AUC = { vacaciones: '#3b82c4', baja: '#d23b2f', permiso: '#8a63c8', asuntos: '#d98a0b', otro: '#888' };
   var VIEWS = [['hoy', 'Hoy'], ['eq', 'Personas'], ['tur', 'Turnos'], ['aus', 'Vacaciones y ausencias'], ['fic', 'Fichajes'], ['cos', 'Coste de personal'], ['por', 'Portal del equipo']];
-  var H = { view: 'hoy', loaded: false, emp: [], priv: {}, con: [], terms: [], pay: [], ms: [], hol: [], shifts: [], abs: [], punches: [], pins: {}, wh: {}, set: {}, sec: {}, week: null, month: null, pr: null, fq: '', showOff: false, fArea: '', fEmp: '', logged: {}, q: '' };
+  var H = { view: 'hoy', loaded: false, emp: [], priv: {}, con: [], terms: [], pay: [], ms: [], hol: [], shifts: [], abs: [], punches: [], pins: {}, wh: {}, set: {}, sec: {}, week: null, month: null, pr: null, fq: '', showOff: false, fArea: '', tArea: '', fEmp: '', logged: {}, q: '' };
 
   // ─── Utilidades ─────────────────────────────────────────────────────
   function today() { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()); }
@@ -353,13 +353,17 @@
 
   // ─── Turnos ─────────────────────────────────────────────────────────
   function vTur(b) {
-    var wk = H.week || (H.week = monday(today())), E = activeEmps(wk), days = [], i;
+    var wk = H.week || (H.week = monday(today())), E0 = activeEmps(wk), days = [], i;
     for (i = 0; i < 7; i++) days.push(addDays(wk, i));
     var cost = can('hr_pay'), edit = can('hr_edit');
-    var tot = days.map(function (d) { var s = H.shifts.filter(function (x) { return x.day === d; }); return { n: s.length, m: s.reduce(function (n, x) { return n + shiftMin(x); }, 0), c: s.reduce(function (n, x) { var ch = cost ? costHour(x.employee_id, d) : null; return n + (ch ? shiftMin(x) / 60 * ch.perHour : 0); }, 0) }; });
-    var head = '<div class="ad-bar hr-bar"><button class="ad-btn is-small is-ghost" data-hr="wk" data-n="-1" type="button">←</button><b class="hr-wk">' + fmtD(wk) + ' – ' + fmtD(addDays(wk, 6)) + '</b><button class="ad-btn is-small is-ghost" data-hr="wk" data-n="1" type="button">→</button><button class="ad-btn is-small is-ghost" data-hr="wk" data-n="0" type="button">Hoy</button><span class="sk-sp"></span>' +
+    if (H.tArea && !E0.some(function (e) { return e.area === H.tArea; })) H.tArea = '';
+    var E = H.tArea ? E0.filter(function (e) { return e.area === H.tArea; }) : E0, ids = {};
+    E.forEach(function (e) { ids[e.id] = 1; });
+    var tot = days.map(function (d) { var s = H.shifts.filter(function (x) { return x.day === d && ids[x.employee_id]; }); return { n: s.length, m: s.reduce(function (n, x) { return n + shiftMin(x); }, 0), c: s.reduce(function (n, x) { var ch = cost ? costHour(x.employee_id, d) : null; return n + (ch ? shiftMin(x) / 60 * ch.perHour : 0); }, 0) }; });
+    var head = '<div class="ad-bar hr-bar"><button class="ad-btn is-small is-ghost" data-hr="wk" data-n="-1" type="button">←</button><b class="hr-wk">' + fmtD(wk) + ' – ' + fmtD(addDays(wk, 6)) + '</b><button class="ad-btn is-small is-ghost" data-hr="wk" data-n="1" type="button">→</button><button class="ad-btn is-small is-ghost" data-hr="wk" data-n="0" type="button">Hoy</button>' +
+      '<select id="hrTArea" aria-label="Filtrar por equipo"><option value="">Todos los equipos</option>' + Object.keys(AREAS).filter(function (k) { return E0.some(function (e) { return e.area === k; }); }).map(function (k) { return '<option value="' + k + '"' + (H.tArea === k ? ' selected' : '') + '>' + AREAS[k] + ' (' + E0.filter(function (e) { return e.area === k; }).length + ')</option>'; }).join('') + '</select><span class="sk-sp"></span>' +
       (edit ? '<button class="ad-btn is-small is-ghost" data-hr="wk-copy" type="button">Copiar semana anterior</button>' : '') + '<button class="ad-btn is-small is-ghost" data-hr="print" type="button">Imprimir</button></div>';
-    if (!E.length) { b.innerHTML = head + none('No hay personas activas. Añádelas en «Personas».'); return; }
+    if (!E0.length) { b.innerHTML = head + none('No hay personas activas. Añádelas en «Personas».'); return; }
     var ots = E.map(function (e) { var o = otInfo(e.id, wk); return o && o.over > 0 ? { e: e, o: o } : null; }).filter(Boolean), otTot = ots.reduce(function (n, x) { return n + x.o.over; }, 0), otCost = ots.reduce(function (n, x) { return n + (x.o.cost || 0); }, 0);
     var otBox = ots.length ? '<div class="hr-ot"><b>' + hrs(otTot) + ' de horas extra esta semana' + (cost && otCost ? ' · ≈ ' + eur0(Math.round(otCost)) + ' de coste' : '') + '</b><span>' + ots.map(function (x) { return esc(x.e.first_name) + ' +' + hrs(x.o.over) + (cost && x.o.cost ? ' (≈ ' + eur0(Math.round(x.o.cost)) + ')' : ''); }).join(' · ') + '</span>' +
       (cost ? '<small>Se valora a ' + (otFactor() === 1 ? 'lo que cuesta la hora normal' : 'la hora normal × ' + dec(otFactor(), 2).replace(',00', '')) + '.' + (can('hr_edit') ? ' <button type="button" class="ad-btn is-small is-ghost" data-hr="ot-factor">Cambiar recargo</button>' : '') + '</small>' : '') + '</div>' : '';
@@ -417,7 +421,7 @@
   }
   function copyWeek() {
     var wk = H.week, from = addDays(wk, -7), made = [];
-    activeEmps(wk).forEach(function (e) {
+    activeEmps(wk).filter(function (e) { return !H.tArea || e.area === H.tArea; }).forEach(function (e) {
       if (H.shifts.some(function (s) { return s.employee_id === e.id && s.day >= wk && s.day <= addDays(wk, 6); })) return;
       H.shifts.filter(function (s) { return s.employee_id === e.id && s.day >= from && s.day <= addDays(from, 6); }).forEach(function (s) {
         var d = addDays(wk, diff(from, s.day)); if (absOn(e.id, d)) return;
@@ -425,7 +429,7 @@
       });
     });
     if (!made.length) { flash('No hay nada que copiar: o la semana anterior está vacía o las personas ya tienen turnos esta semana.', 'error'); return; }
-    if (!confirm('Se ' + (made.length === 1 ? 'copia 1 turno' : 'copian ' + made.length + ' turnos') + ' de la semana anterior (solo a quien no tiene turnos esta semana y no está ausente). ¿Seguir?')) return;
+    if (!confirm('Se ' + (made.length === 1 ? 'copia 1 turno' : 'copian ' + made.length + ' turnos') + ' de la semana anterior' + (H.tArea ? ' (solo ' + AREAS[H.tArea] + ')' : '') + ' (solo a quien no tiene turnos esta semana y no está ausente). ¿Seguir?')) return;
     api('hr_shifts', { method: 'POST', body: made, prefer: 'return=minimal' }).then(function () { return reload(made.length + ' turnos copiados.'); }).catch(fail);
   }
 
@@ -698,5 +702,5 @@
     }
   });
   root.addEventListener('input', function (e) { if (e.target.id === 'hrQ') { H.q = e.target.value; var p = e.target.selectionStart; vEq(document.getElementById('hrBody')); var q = document.getElementById('hrQ'); q.focus(); q.setSelectionRange(p, p); } });
-  root.addEventListener('change', function (e) { if (e.target.id === 'hrArea') { H.fArea = e.target.value; render(); } if (e.target.id === 'hrOff') { H.showOff = e.target.checked; render(); } });
+  root.addEventListener('change', function (e) { if (e.target.id === 'hrArea') { H.fArea = e.target.value; render(); } if (e.target.id === 'hrTArea') { H.tArea = e.target.value; render(); } if (e.target.id === 'hrOff') { H.showOff = e.target.checked; render(); } });
 })();
