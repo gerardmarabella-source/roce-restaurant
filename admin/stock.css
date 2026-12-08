@@ -294,3 +294,16 @@ button.sk-cd { cursor: pointer; } button.sk-cd:hover { background: var(--pro-fil
 .sk-ul.is-new { border-left-color: var(--sk-amb, #d98a0b); } .sk-ul.is-ok { border-left-color: var(--sk-grn, #1f8f4e); }
 .sk-ul-h { margin-bottom: 0.4rem; overflow-wrap: anywhere; } .sk-ul .ad-grid { gap: 0.6rem; } .sk-ul .ad-field { min-width: 0; } .sk-ul input, .sk-ul select { max-width: 100%; }
 @media (max-width: 560px) { .sk-ul { padding: 0.7rem 0.6rem; } .sk-ul .ad-grid { grid-template-columns: 1fr; } }
+
+/* ─── Ayuda tras un icono ⓘ (sin textos explicativos a la vista) ───────── */
+.st-i { display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; margin: -0.3rem 0 -0.3rem 0.3rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--pro-soft, #777); cursor: pointer; vertical-align: middle; font: inherit; }
+.st-i svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.st-i:hover, .st-i:focus-visible { color: var(--fg, #111); background: var(--pro-fill, rgba(0, 0, 0, 0.06)); }
+.st-i:focus-visible { outline: 2px solid var(--fg, #111); outline-offset: 1px; }
+.st-pop { position: fixed; z-index: 10000; max-width: min(22rem, calc(100vw - 16px)); padding: 0.7rem 0.9rem; border-radius: 12px; background: var(--fg, #111); color: var(--bg, #fff); font-size: 0.85rem; font-weight: 400; line-height: 1.45; letter-spacing: 0; text-transform: none; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); }
+.st-pop b { color: inherit; }
+.st-infoline { display: flex; justify-content: flex-end; margin: -0.2rem 0 0.3rem; }
+.ad-field > span .st-i, .sk-sheet h2 .st-i, .st-card h3 .st-i { margin-left: 0.2rem; }
+.sk-sub { margin: 1.1rem 0 0.5rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pro-soft, #777); }
+.sk-ses { margin-top: 0.9rem; }
+.sk-ses[open] summary { margin-bottom: 0.6rem; }

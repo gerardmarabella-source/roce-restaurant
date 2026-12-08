@@ -90,12 +90,12 @@ Deno.serve(async (req) => {
       model: MODEL,
       max_tokens: 8000,
       tools: [TOOL],
-      tool_choice: { type: 'tool', name: 'registrar_extracto' },
+      tool_choice: { type: 'auto' },   // este modelo no admite forzar la herramienta: se le pide en el texto
       messages: [{
         role: 'user',
         content: [
           doc,
-          { type: 'text', text: 'Este es un extracto bancario de un restaurante en España. Devuelve SOLO los cargos (dinero que sale: recibos domiciliados, transferencias emitidas, pagos con tarjeta, adeudos) cuyo concepto pueda corresponder a alguno de estos proveedores:\n' + suppliers.map((s) => '- ' + s.name + (s.alias ? ' (en el banco suele salir como: ' + s.alias + ')' : '')).join('\n') + '\nIgnora ingresos, comisiones, nóminas, impuestos y cualquier otro cargo que no parezca de estos proveedores. Los conceptos bancarios suelen abreviar o cambiar el nombre (razón social, siglas, nombre comercial): empareja con criterio, pero si dudas deja el proveedor vacío. No inventes líneas ni importes: copia lo que se lee. Los números van con punto decimal (1.234,56 → 1234.56) y el importe en positivo.' },
+          { type: 'text', text: 'Este es un extracto bancario de un restaurante en España. Devuelve SOLO los cargos (dinero que sale: recibos domiciliados, transferencias emitidas, pagos con tarjeta, adeudos) cuyo concepto pueda corresponder a alguno de estos proveedores:\n' + suppliers.map((s) => '- ' + s.name + (s.alias ? ' (en el banco suele salir como: ' + s.alias + ')' : '')).join('\n') + '\nIgnora ingresos, comisiones, nóminas, impuestos y cualquier otro cargo que no parezca de estos proveedores. Los conceptos bancarios suelen abreviar o cambiar el nombre (razón social, siglas, nombre comercial): empareja con criterio, pero si dudas deja el proveedor vacío. No inventes líneas ni importes: copia lo que se lee. Los números van con punto decimal (1.234,56 → 1234.56) y el importe en positivo. Responde SOLO llamando a la herramienta registrar_extracto.' },
         ],
       }],
     }),

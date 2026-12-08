@@ -247,6 +247,24 @@ window.ROCE_LEARN = {
       ]
     },
     {
+      id: 'st-entradas', g: 'stock', t: 'Entradas: corregir lo que ha llegado', s: 'Historial de mercancía recibida: cambiar cantidades, precios o caducidad, anular y escanear albaranes.', at: 'Trastienda → Entradas', perm: 'stock',
+      lead: 'Aquí está **todo lo que ha entrado en el almacén**, con o sin pedido. Si te equivocaste al recibir, aquí se arregla y el **stock y el coste se rehacen solos**.',
+      parts: [
+        ['h', 'Encontrar una entrada'],
+        ['p', 'Usa el buscador (producto, proveedor o nº de albarán), el desplegable de **proveedor** y el de **periodo**. Marca **Ver anuladas** para ver también las que se anularon.'],
+        ['h', 'Corregir una entrada'],
+        ['steps', ['Pulsa [[Ver / corregir]] en la entrada.', 'Cambia lo que esté mal: **envases recibidos**, **unidades por envase**, **precio**, **caducidad**, la **fecha**, el **nº de albarán** o el **total con IVA**.', 'Si se olvidó un producto, pulsa [[+ Añadir producto]]. Para quitar uno, la **✕**.', 'Pulsa [[Guardar cambios]].']],
+        ['tip', 'Con [[Leer un albarán para rellenar las cantidades]] fotografías el albarán y el panel pone las cantidades en cada línea. Revísalas antes de guardar.'],
+        ['p', 'Al guardar, el panel **resta lo que se apuntó mal y suma lo correcto**, y recalcula el **coste medio** de esos productos. Queda apuntado quién lo cambió y cuándo. Si solo cambias la caducidad, el stock no se mueve.'],
+        ['h', 'Anular una entrada'],
+        ['p', 'Si una entrada se registró dos veces o por error, pulsa [[Anular]]. **Se resta del stock todo lo que entró** y el pedido queda como anulado (ya no cuenta como pago pendiente). Puedes escribir el motivo.'],
+        ['warn', 'Anular **no se puede deshacer**. Si solo hay un dato mal, mejor **corrígelo** en vez de anular.'],
+        ['h', 'Registrar una entrada nueva'],
+        ['p', 'Arriba tienes [[Escanear albarán]] y [[Entrada sin pedido]], igual que en Compras. Un pedido que aún no ha llegado se recibe en **Compras**.'],
+        ['fix', [['«Falta ejecutar supabase/stock_entradas.sql»', 'Hay que ejecutar ese archivo una vez en Supabase. Avisa a quien lleve el panel.'], ['No sale el botón de corregir', 'Hace falta el permiso de **editar** en Trastienda. Con solo ver, puedes abrir la entrada pero no cambiarla.']]]
+      ]
+    },
+    {
       id: 'st-inv', g: 'stock', t: 'Inventario: lo que hay en el almacén', s: 'Buscar productos, ficha, contar, mermas y ajustes.', at: 'Trastienda → Inventario', perm: 'stock',
       lead: 'Es la lista de todo lo que tenemos: cuánto hay, dónde está y cuánto vale.',
       parts: [
@@ -260,7 +278,8 @@ window.ROCE_LEARN = {
         ['steps', ['Cuenta con las manos lo que hay.', 'Pulsa [[Recuento]] y escribe la cantidad real de cada producto.', 'Pulsa [[Guardar recuento]]. Si no coincide con el panel, queda como **ajuste** y se ve quién lo hizo.']],
         ['warn', 'Los **recuentos, mermas y ajustes** necesitan un permiso aparte (**Recuento y ajustes**). Si no lo tienes, pídeselo a quien administra el equipo.'],
         ['p', 'Para tirar algo (caducado, roto), pulsa [[Ficha de merma]] y apunta el motivo. Así el panel sabe por qué baja el stock y avisa por email. Si entra mercancía sin pedido, usa [[Entrada / ajuste]].'],
-        ['p', '[[+ Producto]] crea un producto nuevo y [[Editar]] cambia uno que ya existe.'],
+        ['p', '[[+ Producto]] crea un producto nuevo y [[Editar]] cambia uno que ya existe. La ficha es corta: lo básico arriba, el consumo por día de la semana, la estacionalidad (desplegable) y los proveedores con su precio.'],
+        ['tip', 'En toda Trastienda las explicaciones están **escondidas detrás del icono ⓘ** (junto a un título o un campo). Pulsa el icono para leerlas y púlsalo otra vez (o toca fuera) para cerrarlas.'],
         ['tip', 'Si ya no usas un producto, **archívalo** en vez de borrarlo.']
       ]
     },
@@ -370,7 +389,7 @@ window.ROCE_LEARN = {
       parts: [
         ['img', 'hr-tur', 'Turnos de la semana.'],
         ['steps', ['Usa las flechas para cambiar de **semana**.', 'Pulsa en un día de una persona para **añadir un turno** (hora de entrada y de salida).', 'Pulsa un turno para **editarlo** o [[Quitar turno]].', 'Con [[Copiar semana anterior]] repites el cuadrante sin escribir todo otra vez.']],
-        ['list', ['A la derecha ves el **total de horas** de cada persona y abajo el de cada día, con el coste previsto si tienes permiso de sueldos.', 'Si alguien pasa de las horas de su contrato, sale un **aviso en rojo**.', 'Las **ausencias** (vacaciones, baja) salen en color.', 'Con [[Imprimir]] lo sacas para colgarlo.']],
+        ['list', ['A la derecha ves el **total de horas** de cada persona y abajo el de cada día, con el coste previsto si tienes permiso de sueldos.', 'Si alguien pasa de las horas de su contrato, sale un **aviso en rojo** con las **horas extra** que son y, si tienes permiso de sueldos, **cuánto cuestan** (a lo que vale su hora normal; con [[Cambiar recargo]] puedes poner un recargo, por ejemplo 1,25).', 'Al **crear o cambiar un turno** el aviso sale en el propio formulario, en directo: ves cuántas horas lleva esa semana y el coste de las extra antes de guardar. También avisa si pasa de **9 horas en un día**, si descansa menos de 12 horas entre turnos o si se solapa con otro.', 'Las **ausencias** (vacaciones, baja) salen en color.', 'Con [[Imprimir]] lo sacas para colgarlo.']],
         ['warn', 'Si no avisas del cambio de turno a la persona, no se entera. El panel **no** manda aviso por sí solo.']
       ]
     },
