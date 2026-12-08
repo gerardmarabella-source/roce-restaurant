@@ -9,7 +9,7 @@
   var api = A.api, flash = A.flash, esc = A.esc, TZ = A.TZ;
   var can = function (k) { return A.can ? A.can(k) : true; };
   var DN = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'], DL = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-  var UN = { kg: 'kg', l: 'L', ud: 'ud' }, LOC = { almacen: 'Almacén', camara: 'Cámara', cocina: 'Cocina', barra: 'Barra' };
+  var UN = { kg: 'kg', l: 'L', ud: 'ud' }, LOC = { almacen: 'Almacén', camara: 'Cámara', cocina: 'Cocina', barra: 'Barra', planta1: 'Planta 1' };
   var ST = { borrador: 'Borrador', aprobado: 'Aprobado', enviado: 'Enviado', recibido: 'Recibido', cancelado: 'Cancelado' };
   var HORIZON = 45;   // días que se proyectan hacia delante
   var S = { view: 'panel', loaded: false, clos: [], sup: [], items: [], offers: [], recipes: [], lines: [], orders: [], sales: [], upl: [], agF: [], agP: [], agOpen: {}, agQ: '', agNo: false, moves: [], cons: {}, set: {}, q: '', loc: '', risk: false, cat: '', stf: '', sst: '', fsup: '', sort: '', count: false, drop: {}, edit: {}, fsel: '', fcSel: '', ordG: '' };
