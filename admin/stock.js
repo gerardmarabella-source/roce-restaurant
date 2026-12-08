@@ -1152,6 +1152,10 @@
       x.sug = x.gap > 0 ? pvpFor(cost, vat, x.target / 100) : 0;
       x.keep = x.falling && x.mRef != null ? pvpFor(cost, vat, x.mRef) : 0;
       x.act = Math.max(x.sug, x.keep);
+      // «Margen aceptado»: lo da por bueno una persona (p. ej. un extra de Red Bull que se suma a un cubata que ya lleva refresco). No genera avisos ni cuenta en la media.
+      var okMap = S.set.margin_ok && typeof S.set.margin_ok === 'object' ? S.set.margin_ok : {};
+      x.ok = !!okMap[x.id];
+      if (x.ok) { if (x.st === 'bad' || x.st === 'low') x.st = 'acc'; x.falling = false; x.sug = 0; x.keep = 0; x.act = 0; }
       if (parts.length === 1 && parts[0].it.unit === 'ud' && Math.abs(parts[0].qty - 1) < 1e-9) {
         var rr = 0; S.offers.forEach(function (o) { if (o.item_id === parts[0].it.id && +o.rrp_cents > 0) rr = Math.max(rr, +o.rrp_cents); });
         if (rr) x.rrp = rr;
@@ -1166,7 +1170,7 @@
       rises.push({ it: it, c: c, c0: c0, p: p, sup: sp ? sp.name : '', recipes: rows.filter(function (x) { return x.parts.some(function (q) { return q.it.id === it.id; }); }) });
     });
     rises.sort(function (a, b) { return b.p - a.p; });
-    var okRows = rows.filter(function (x) { return x.m != null; }), avg = okRows.length ? okRows.reduce(function (n, x) { return n + x.m; }, 0) / okRows.length : null;
+    var okRows = rows.filter(function (x) { return x.m != null && !x.ok; }), avg = okRows.length ? okRows.reduce(function (n, x) { return n + x.m; }, 0) / okRows.length : null;
     var acts = rows.filter(function (x) { return x.price > 0 && x.act > x.price; }).sort(function (a, b) { return (b.st === 'bad') - (a.st === 'bad') || b.gap - a.gap || b.drop - a.drop; });
     S.mg = { rows: rows, rises: rises, acts: acts, avg: avg, refD: refD, since: first, dropPts: dropPts, riseP: riseP, falling: rows.filter(function (x) { return x.falling; }), noCost: rows.filter(function (x) { return x.st === 'nocost' || x.st === 'noprice'; }) };
     return S.mg;
@@ -1191,7 +1195,7 @@
   function mAfter(x, cents) { var n = cents / 100 / x.vat; return n > 0 ? (n - x.cost) / n : null; }
   function mgRiseNote(M) { return M.since ? 'frente a los precios del ' + fmtD(M.refD) + (M.refD.slice(0, 4) !== today().slice(0, 4) ? ' ' + M.refD.slice(0, 4) : '') : ''; }
 
-  var MGF = [['all', 'Todos'], ['bad', 'Bajo objetivo'], ['fall', 'Cayendo'], ['nocost', 'Sin coste']];
+  var MGF = [['all', 'Todos'], ['bad', 'Bajo objetivo'], ['fall', 'Cayendo'], ['nocost', 'Sin coste'], ['acc', 'Aceptados']];
   function vMar(b) {
     var M = mgn(), edit = can('stock_edit'), U = agUnits().list, q = norm(S.mgQ), f = S.mgF || 'all';
     var unlinked = U.filter(function (u) { return u.price > 0 && !recipesOf(u).length; });
@@ -1212,7 +1216,7 @@
     var actCard = '<div class="st-card"><div class="sk-guide-h"><h3>Qué precios revisar en Ágora</h3>' + (M.acts.length ? '<button type="button" class="ad-btn is-small is-ghost" data-act="csvMg">Descargar lista (CSV)</button>' : '') + '</div>' +
       (M.acts.length ? '<p class="ad-meta st-help">El precio sugerido es el primero (de 0,10 € en 0,10 €, o de 0,50 € en 0,50 € desde 10 €) que alcanza el margen objetivo con el coste de hoy. Ágora solo se lee: el cambio se hace en el TPV.</p>' + shown.map(function (x) {
         var after = mAfter(x, x.act);
-        return '<div class="mg-act' + (x.st === 'bad' ? ' is-bad' : '') + '"><div class="mg-act-t"><b>' + esc(x.name) + '</b><small>' + esc(x.fam) + ' · ' + whyText(x) + (x.gap <= 0 ? ' · <i>opcional: recupera el margen de antes</i>' : '') + '</small></div><div class="mg-act-p"><span class="mg-old">' + eur(x.price) + '</span> → <b class="mg-new">' + eur(x.act) + '</b><small>margen ' + pct1(x.m) + ' → ' + (after == null ? '—' : pct1(after)) + '</small></div><button type="button" class="ad-btn is-small is-ghost" data-act="mgDetail" data-id="' + x.id + '">Detalle</button></div>';
+        return '<div class="mg-act' + (x.st === 'bad' ? ' is-bad' : '') + '"><div class="mg-act-t"><b>' + esc(x.name) + '</b><small>' + esc(x.fam) + ' · ' + whyText(x) + (x.gap <= 0 ? ' · <i>opcional: recupera el margen de antes</i>' : '') + '</small></div><div class="mg-act-p"><span class="mg-old">' + eur(x.price) + '</span> → <b class="mg-new">' + eur(x.act) + '</b><small>margen ' + pct1(x.m) + ' → ' + (after == null ? '—' : pct1(after)) + '</small></div><button type="button" class="ad-btn is-small is-ghost" data-act="mgDetail" data-id="' + x.id + '">Detalle</button>' + (edit ? '<button type="button" class="ad-btn is-small is-ghost" data-act="mgAcc" data-id="' + x.id + '" title="Dar este margen por bueno: deja de avisar de este producto">Aceptar margen</button>' : '') + '</div>';
       }).join('') + (M.acts.length > 8 ? '<button type="button" class="ad-btn is-small is-ghost" data-act="mgAll">' + (S.mgAll ? 'Ver solo los 8 primeros' : 'Ver los ' + M.acts.length) + '</button>' : '') :
         '<p class="ad-meta">Todos los precios con escandallo cumplen el objetivo de margen. ' + (M.rows.length < 5 ? 'Cuantos más escandallos crees, más completo será este control.' : '') + '</p>') + '</div>';
     // Subidas de proveedores
@@ -1224,14 +1228,14 @@
     // Resumen por producto
     var list = M.rows.filter(function (x) {
       if (q && norm(x.name + ' ' + x.fam).indexOf(q) === -1) return false;
-      return f === 'all' || (f === 'bad' && (x.st === 'bad' || x.st === 'low')) || (f === 'fall' && x.falling) || (f === 'nocost' && (x.st === 'nocost' || x.st === 'noprice'));
+      return f === 'all' || (f === 'bad' && (x.st === 'bad' || x.st === 'low')) || (f === 'fall' && x.falling) || (f === 'nocost' && (x.st === 'nocost' || x.st === 'noprice')) || (f === 'acc' && x.ok);
     });
     var fams = {}; list.forEach(function (x) { (fams[x.fam] = fams[x.fam] || []).push(x); });
     var tbl = '<div class="st-card"><div class="sk-guide-h"><h3>Todos los productos con escandallo</h3></div><div class="ad-bar sk-bar"><input type="search" id="mgQ" placeholder="Buscar producto o familia" value="' + esc(S.mgQ || '') + '">' + MGF.map(function (c) { return '<button type="button" class="ck-chip" data-mgf="' + c[0] + '" aria-pressed="' + (f === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>' +
       (Object.keys(fams).length ? Object.keys(fams).sort().map(function (fm) {
         var arr = fams[fm].slice().sort(function (a, b2) { return (b2.gap - a.gap); }), bad = arr.filter(function (x) { return x.st === 'bad' || x.st === 'low'; }).length, open = !!q || f !== 'all' || M.rows.length <= 15 || S.agOpen['mg:' + fm];
         return '<details class="sk-fam" data-fam="mg:' + esc(fm) + '"' + (open ? ' open' : '') + '><summary>' + esc(fm) + ' <span class="ad-meta">· ' + arr.length + ' · objetivo ' + num(arr[0].target, 0) + ' %' + (bad ? ' · <b class="mg-dn">' + bad + ' bajo objetivo</b>' : '') + '</span></summary><div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Producto</th><th>Precio</th><th>Coste</th><th>Margen</th><th></th><th>Tendencia</th><th></th></tr></thead><tbody>' + arr.map(function (x) {
-          return '<tr><td data-l="Producto"><b>' + esc(x.name) + '</b>' + (x.rrp && x.price > 0 && x.price < x.rrp ? '<br><span class="sk-tag sk-amb">PVP rec. ' + eur(x.rrp) + '</span>' : '') + '</td><td data-l="Precio" class="nowrap">' + (x.price ? eur(x.price) : '—') + '</td><td data-l="Coste" class="nowrap">' + (x.cost ? eurU(x.cost) : '—') + '</td><td data-l="Margen" class="nowrap"><b>' + (x.m == null ? '—' : pct1(x.m)) + '</b></td><td>' + mbar(x) + '</td><td data-l="Tendencia" class="nowrap">' + trend(x) + '</td><td class="nowrap"><button type="button" class="ad-btn is-small is-ghost" data-act="mgDetail" data-id="' + x.id + '">Detalle</button></td></tr>';
+          return '<tr><td data-l="Producto"><b>' + esc(x.name) + '</b>' + (x.rrp && x.price > 0 && x.price < x.rrp ? '<br><span class="sk-tag sk-amb">PVP rec. ' + eur(x.rrp) + '</span>' : '') + (x.ok ? '<br><span class="sk-tag sk-gry" title="Alguien lo ha dado por bueno: no genera avisos">Margen aceptado</span>' : '') + '</td><td data-l="Precio" class="nowrap">' + (x.price ? eur(x.price) : '—') + '</td><td data-l="Coste" class="nowrap">' + (x.cost ? eurU(x.cost) : '—') + '</td><td data-l="Margen" class="nowrap"><b>' + (x.m == null ? '—' : pct1(x.m)) + '</b></td><td>' + mbar(x) + '</td><td data-l="Tendencia" class="nowrap">' + trend(x) + '</td><td class="nowrap"><button type="button" class="ad-btn is-small is-ghost" data-act="mgDetail" data-id="' + x.id + '">Detalle</button>' + (edit && (x.ok || x.st === 'bad' || x.st === 'low' || x.falling) ? ' <button type="button" class="ad-btn is-small is-ghost" data-act="mgAcc" data-id="' + x.id + '">' + (x.ok ? 'Quitar aceptación' : 'Aceptar margen') + '</button>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></div></details>';
       }).join('') : '<p class="ad-empty">Nada coincide con el filtro.</p>') + '</div>';
     var resaleCard = edit && unlinked.length ? '<div class="st-card"><h3>Productos de Ágora sin coste (' + unlinked.length + ')</h3><p class="ad-meta st-help">Si se venden tal cual (botellas, latas, copas de una botella…) puedo proponer el escandallo emparejando el nombre con tu producto de compra. Tú revisas y confirmas.</p>' + btn('data-act="resale"', 'Proponer escandallos de bebidas') + '</div>' : '';
@@ -1443,6 +1447,12 @@
     else if (act === 'editUpl') openUplift(byId(S.upl, id));
     else if (act === 'mgDetail') { var mx = byId(mgn().rows, id); if (mx) openMargin(mx); }
     else if (act === 'mgAll') { S.mgAll = !S.mgAll; render(); }
+    else if (act === 'mgAcc') {   // dar por bueno (o quitar) el margen de un producto: se guarda en los ajustes y deja de avisar
+      var ax = byId(mgn().rows, id); if (!ax || !can('stock_edit')) return;
+      var cur = S.set.margin_ok && typeof S.set.margin_ok === 'object' ? S.set.margin_ok : {}, nx = {}; Object.keys(cur).forEach(function (k) { if (cur[k]) nx[k] = cur[k]; });
+      if (nx[ax.id]) delete nx[ax.id]; else nx[ax.id] = { by: (A.session() || {}).email || '', at: today() };
+      saveSettings([{ key: 'margin_ok', value: nx }], nx[ax.id] ? '«' + ax.name + '»: margen aceptado. Ya no avisa de este producto.' : '«' + ax.name + '»: vuelve a contar en los avisos.');
+    }
     else if (act === 'saveMg') saveMg();
     else if (act === 'csvMg') csvMg();
     else if (act === 'resale') openResale();
