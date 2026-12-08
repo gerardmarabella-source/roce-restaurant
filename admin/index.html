@@ -518,7 +518,12 @@
     if (!session || !session.refresh_token) return Promise.reject(new Error('sin sesión'));
     if (refreshing) return refreshing;
     refreshing = auth('token?grant_type=refresh_token', { refresh_token: session.refresh_token }).then(function (d) { saveSession(toSession(d)); })
-      .catch(function (e) { if (adoptStored()) return; throw e; })
+      .catch(function (e) {
+        if (adoptStored()) return;
+        // «Invalid Refresh Token…»: la sesión guardada ya no vale (se abrió en otro sitio, se cambió la contraseña o caducó). Se dice qué hacer.
+        if (/refresh.?token|session.?(not.?found|expired)|jwt/i.test(String(e && e.message))) { e = new Error('Tu sesión ha caducado o se ha abierto en otro dispositivo. Pulsa «Salir» (arriba a la derecha) y vuelve a entrar; lo que has escrito no se ha guardado.'); e.code = 'session_expired'; }
+        throw e;
+      })
       .then(function () { refreshing = null; }, function (e) { refreshing = null; throw e; });
     return refreshing;
   }
@@ -1870,10 +1875,10 @@
 <script src="/admin/directo.js?v=1"></script>
 <script src="/admin/mesas.js?v=62"></script>
 <script src="/admin/mesas-stats.js?v=2"></script>
-<script src="/admin/stock.js?v=24"></script>
+<script src="/admin/stock.js?v=25"></script>
 <script src="/admin/hr.js?v=10"></script>
 <script src="/admin/crew-panel.js?v=2"></script>
-<script src="/admin/learn-content.js?v=14"></script>
+<script src="/admin/learn-content.js?v=15"></script>
 <script src="/admin/learn.js?v=1"></script>
 </body>
 </html>
