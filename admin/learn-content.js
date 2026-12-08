@@ -431,7 +431,7 @@ window.ROCE_LEARN = {
       lead: '**ROCE Crew** (**roce.es/crew**) es la web donde cada persona del equipo ve **solo lo suyo**: sus turnos, sus vacaciones, su documentación y su nómina, y puede **pedir ausencias**. Desde aquí se le da acceso y se le sube lo que toca.',
       parts: [
         ['h', 'Dar acceso a una persona'],
-        ['steps', ['Ve a **Personal → Portal del equipo → Acceso**.', 'Escribe el **email** de la persona y pulsa [[Invitar]].', 'Le llega un email con un enlace para **crear su contraseña**. Desde entonces entra con su email y esa contraseña.', 'En la lista ves si **ya ha entrado** o si sigue **sin entrar** (puedes [[Reenviar invitación]]).']],
+        ['steps', ['Ve a **Personal → Portal del equipo → Acceso**.', 'Escribe el **email** de la persona y pulsa [[Invitar]].', 'Le llega un email con un enlace para **crear su contraseña**. Ese enlace **no caduca**: puede usarlo cuando quiera, hasta que elija su contraseña. Después entra con su email y esa contraseña.', 'En la lista ves si **ya ha entrado** o si sigue **sin entrar** (puedes [[Reenviar invitación]]).']],
         ['tip', 'Si alguien olvida la contraseña, en roce.es/crew pulsa **«He olvidado mi contraseña»** y recibe un enlace nuevo. No hace falta que se lo pidas a nadie.'],
         ['p', 'Con [[Quitar acceso]] la persona deja de poder entrar al momento. Sus nóminas y documentos siguen guardados. Quien deja la empresa (con fecha de baja en su ficha) pierde el acceso solo.'],
         ['h', 'Lo que ve cada persona'],
