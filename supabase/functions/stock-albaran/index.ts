@@ -87,12 +87,13 @@ Deno.serve(async (req) => {
   const { data: ok } = await caller.rpc('has_tab', { t: 'stock_edit' });
   if (ok !== true) return json({ error: 'forbidden' }, 403);
 
-  let body: { image?: string; media_type?: string; hint?: string; catalog?: { suppliers?: string[]; items?: string[]; categories?: string[] } };
+  let body: { image?: string; images?: string[]; media_type?: string; hint?: string; catalog?: { suppliers?: string[]; items?: string[]; categories?: string[] } };
   try { body = await req.json(); } catch { return json({ error: 'bad_request' }, 400); }
-  const image = String(body.image ?? '').replace(/^data:[^,]*,/, '');
+  // Una o varias fotos (páginas o tomas del MISMO albarán): hasta 6, 7 MB de base64 cada una y 14 MB en total.
+  const imgs = (Array.isArray(body.images) && body.images.length ? body.images : [body.image]).slice(0, 6).map((x) => String(x ?? '').replace(/^data:[^,]*,/, '')).filter(Boolean);
   const media = String(body.media_type ?? 'image/jpeg');
-  if (!image || !MEDIA.includes(media)) return json({ error: 'bad_image' }, 400);
-  if (image.length > MAX_B64) return json({ error: 'too_big' }, 413);
+  if (!imgs.length || !MEDIA.includes(media)) return json({ error: 'bad_image' }, 400);
+  if (imgs.some((x) => x.length > MAX_B64) || imgs.reduce((n, x) => n + x.length, 0) > 2 * MAX_B64) return json({ error: 'too_big' }, 413);
   const hint = String(body.hint ?? '').slice(0, 800);
   const cat = body.catalog ?? {};
   const list = (a: unknown, n: number, each: number) => (Array.isArray(a) ? a : []).slice(0, n).map((x) => String(x).slice(0, each)).filter(Boolean);
@@ -112,8 +113,8 @@ Deno.serve(async (req) => {
       messages: [{
         role: 'user',
         content: [
-          { type: 'image', source: { type: 'base64', media_type: media, data: image } },
-          { type: 'text', text: 'Esto es la foto de un albarán de entrega de un proveedor de un restaurante en España. Lee todas las líneas de producto con su cantidad entregada y, si constan, unidad y precio. No inventes nada: si un dato no se lee con claridad, déjalo vacío o null. Los números van con punto decimal (1,5 → 1.5). Responde SOLO llamando a la herramienta registrar_albaran.' + catalogTxt + (hint ? '\nPedido que se espera (solo como ayuda para interpretar abreviaturas, no copies de aquí lo que no esté en el albarán):\n' + hint : '') },
+          ...imgs.map((data) => ({ type: 'image', source: { type: 'base64', media_type: media, data } })),
+          { type: 'text', text: (imgs.length > 1 ? `Son ${imgs.length} fotos del MISMO albarán (páginas o tomas distintas, pueden solaparse): léelas juntas y no repitas líneas. ` : '') + 'Esto es un albarán de entrega de un proveedor de un restaurante en España (puede estar fotografiado torcido, con sombras o sobre una pantalla). Lee todas las líneas de producto con su cantidad entregada y, si constan, unidad y precio. Lo que no es un producto (portes, «servir el día…», «de pedido nº…», avisos) NO es una línea: va en notes. Una línea a 0,00 o de promoción es un regalo (gift). Si el albarán tiene columnas separadas de «Cajas» y «Unidades», la cantidad es la de la columna que tenga cifra; «C/6» en la descripción indica cómo se presenta el producto, no que la cantidad sean cajas: razona con el precio (si el precio unitario es el de una sola botella o pieza, son unidades sueltas y units_per_pack = 1). El importe de la línea ya lleva el descuento aplicado. No inventes nada: si un dato no se lee con claridad, déjalo vacío o null. Los números van con punto decimal (1,5 → 1.5). Responde SOLO llamando a la herramienta registrar_albaran.' + catalogTxt + (hint ? '\nPedido que se espera (solo como ayuda para interpretar abreviaturas, no copies de aquí lo que no esté en el albarán):\n' + hint : '') },
         ],
       }],
     }),

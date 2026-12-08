@@ -1428,7 +1428,11 @@
     if (act === 'loadDemo') { el.disabled = true; api('rpc/stock_load_demo', { method: 'POST', body: {} }).then(function () { return reload('Datos de ejemplo cargados.'); }).catch(function (x) { el.disabled = false; fail(x); }); }
     else if (act === 'clearDemo') { ask('¿Borrar los datos de ejemplo (proveedores, productos, escandallos, ventas y pedidos de ejemplo)? Lo que hayas creado tú no se toca.', 'Borrar ejemplos', true).then(function (ok) { if (ok) api('rpc/stock_clear_demo', { method: 'POST', body: {} }).then(function () { return reload('Datos de ejemplo borrados.'); }).catch(fail); }); }
     else if (act === 'scan') scanAlbaran(null);
-    else if (act === 'manualIn') openUnplanned(null);
+    else if (act === 'manualIn') {
+      var mm = modal('<h2>Entrada sin pedido</h2><p class="ad-meta">Para un albarán que no estaba pedido. Haz una o varias fotos y el panel rellena proveedor, productos, envases y precios; tú solo validas.</p><div class="ad-actions" style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:1rem"><button type="button" class="ad-btn" id="niScan">Escanear albarán (una o varias fotos)</button><button type="button" class="ad-btn is-ghost" id="niMan">Escribirla a mano</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button></div>');
+      mm.querySelector('#niScan').addEventListener('click', function () { scanAlbaran(null, mm, true); });
+      mm.querySelector('#niMan').addEventListener('click', function () { mm.remove(); openUnplanned(null); });
+    }
     else if (act === 'entOpen') openEntry(byId(S.orders, id));
     else if (act === 'entVoid') voidEntry(byId(S.orders, id));
     else if (act === 'entAnul') { S.entAnul = !S.entAnul; render(); }
@@ -1764,11 +1768,12 @@
     }
     return null;
   }
-  function readAlbaran(file, hint) {
-    return shrink(file).then(function (b64) {
+  function readAlbaran(files, hint) {   // una foto o varias (páginas o fotos del MISMO albarán)
+    files = (Array.isArray(files) ? files : [files]).slice(0, 6);
+    return Promise.all(files.map(shrink)).then(function (b64s) {
       return A.api('stock_settings?select=key&limit=1').catch(function () { /* solo refresca la sesión */ }).then(function () {
         var ses = A.session() || {};
-        return fetch(SCAN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify({ image: b64, media_type: 'image/jpeg', hint: hint || '', catalog: catalogFor() }) });
+        return fetch(SCAN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify({ image: b64s[0], images: b64s, media_type: 'image/jpeg', hint: hint || '', catalog: catalogFor() }) });
       });
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
@@ -1779,19 +1784,19 @@
     });
   }
   // Abre la cámara o el selector de fotos. Con un pedido concreto lo precarga; sin él, busca el pedido pendiente que encaje.
-  function scanAlbaran(order, fromModal) {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
+  function scanAlbaran(order, fromModal, noOrder) {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
     inp.addEventListener('change', function () {
-      var f = inp.files && inp.files[0]; if (!f) return;
-      var open = S.orders.filter(function (o) { return o.status === 'aprobado' || o.status === 'enviado'; });
-      var wait = modal('<h2>Leyendo albarán…</h2><p class="ad-meta">Unos segundos. La foto solo se usa para leerla y no se guarda.</p>');
+      var f = inp.files && inp.files.length ? Array.prototype.slice.call(inp.files, 0, 6) : null; if (!f) return;
+      var open = noOrder ? [] : S.orders.filter(function (o) { return o.status === 'aprobado' || o.status === 'enviado'; });
+      var wait = modal('<h2>Leyendo albarán…</h2><p class="ad-meta">Unos segundos' + (f.length > 1 ? ' (' + f.length + ' fotos, se leen como un solo albarán)' : '') + '. Las fotos solo se usan para leerlas y no se guardan.</p>');
       var hint = (order ? [order] : open).slice(0, 6).map(function (o) { var s = byId(S.sup, o.supplier_id); return (s ? s.name : '') + ': ' + (o.stock_order_lines || []).map(function (l) { var it = byId(S.items, l.item_id); return it ? it.name : ''; }).join(', '); }).join('\n');
       readAlbaran(f, hint).then(function (res) {
         wait.remove();
         var o = order;
         if (!o) { var best = null, bs = 0; open.forEach(function (x) { var sc = orderScore(res, x); if (sc > bs) { bs = sc; best = x; } }); o = best; }
         if (fromModal) fromModal.remove();
-        if (!o) { openUnplanned(res); return; }   // no había pedido: entrada sin pedido, con aviso y revisión producto a producto
+        if (!o) { openUnplanned(res); return; }   // no había pedido: entrada sin pedido, ya rellenada con lo leído; solo falta validarla
         openReceive(o, res);
       }).catch(function (x) { wait.remove(); flash(x.message, 'error'); });
     });
@@ -1839,8 +1844,8 @@
     var ep = b.querySelector('#entPer'); if (ep) ep.addEventListener('change', function () { S.entPer = this.value; render(); });
   }
   function pickPhoto(cb) {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
-    inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; if (f) cb(f); });
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+    inp.addEventListener('change', function () { var f = inp.files && inp.files.length ? Array.prototype.slice.call(inp.files, 0, 6) : null; if (f) cb(f); });
     inp.click();
   }
   function entErr(x) {
