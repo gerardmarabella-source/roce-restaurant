@@ -1,0 +1,16 @@
+<!doctype html><meta charset=utf-8><link rel=stylesheet href="/admin/pro.css"><link rel=stylesheet href="/admin/stock.css"><link rel=stylesheet href="/admin/hr.css">
+<div id="hrBody"></div>
+<script>
+var log=[],T=new Date().toISOString().slice(0,10);
+var emp=[{id:'e1',first_name:'Marta',last_name:'Gil',job_title:'Camarera',active:true,crew_email:'marta@x.es',crew_invited_at:T+'T10:00:00Z'},{id:'e2',first_name:'Luis',last_name:'Pérez',job_title:'Cocina',active:true,panel_email:'luis@roce.es'},{id:'e3',first_name:'Ana',last_name:'Soler',job_title:'Barra',active:true}];
+window.ROCE_ADMIN={TZ:'Europe/Madrid',esc:function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})},flash:function(m,k){(window._f=window._f||[]).push(k+': '+m)},can:function(){return true},session:function(){return{email:'t@t.es',access_token:'x'}},cfg:{url:'https://mock.test',anonKey:'a'},
+ api:function(p,o){log.push([p,o&&o.body]);if(/crew_access_status/.test(p))return Promise.resolve([{employee_id:'e1',crew_email:'marta@x.es',last_sign_in:T+'T09:00:00Z'}]);if(/hr_documents\?/.test(p))return Promise.resolve([{id:'d1',employee_id:null,title:'Manual',kind:'normativa',path:'_all/docs/m.pdf',created_at:T+'T10:00:00Z'}]);if(/hr_payslips\?/.test(p))return Promise.resolve([{id:'p1',employee_id:'e1',period:T.slice(0,7)+'-01',kind:'mensual',path:'e1/nominas/x.pdf',notified_at:T+'T10:00:00Z'}]);return Promise.resolve([])}};
+window.fetch=function(u,o){u=String(u);log.push([u,o&&o.body&&typeof o.body==='string'?o.body:'']);var R=function(d){return Promise.resolve({ok:true,status:200,json:function(){return Promise.resolve(d)}})};
+ if(/crew-invite/.test(u))return R({ok:true,sent:true});
+ if(/crew-payslips/.test(u)){var b=JSON.parse(o.body);if(b.action==='analyze')return R({ok:true,total:3,ai:'ok',pages:[{page:1,read_name:'MARTA GIL',read_nif:'123',employee_id:'e1',how:'NIF'},{page:2,read_name:'',read_nif:'',employee_id:'e1',how:'continuación'},{page:3,read_name:'Luis Perez',read_nif:'',employee_id:null,how:''}]});return R({ok:true,published:2,failed:[],mails:1,unassigned:0})}
+ return R({})};
+</script><script src="/admin/crew-panel.js?t=1"></script>
+<script>
+var ctx={emp:emp,reload:function(m){return Promise.resolve()},modal:function(h,f){var m=document.createElement('div');m.className='ad-modal';m.innerHTML='<div class="ad-sheet">'+h+'</div>';document.body.appendChild(m);m.addEventListener('click',function(e){if(e.target.closest('[data-close]'))m.remove()});f&&f(m);return m}};
+window.ROCE_ADMIN.hrExt.por(document.getElementById('hrBody'),ctx);
+</script>

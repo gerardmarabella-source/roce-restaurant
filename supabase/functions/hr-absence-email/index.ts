@@ -2,7 +2,7 @@
 // para que la apruebe o la rechace en el panel (Personal → Vacaciones y ausencias).
 // El destinatario NO viene del navegador: se lee del organigrama (responsable de la persona → su cuenta del panel). Si no tiene responsable, va a ABSENCE_FALLBACK_TO
 // (por defecto gerard@roce.es), salvo que quien la pide sea esa misma persona (entonces no hay a quién avisar).
-// Solo responde si quien llama puede ver esa ausencia (RLS) y la ausencia sigue «pendiente»; solo avisa UNA vez por ausencia (columna notified_at).
+// Solo responde si quien llama puede ver esa ausencia (RLS) o es suya desde el portal del equipo, y la ausencia sigue «pendiente»; solo avisa UNA vez por ausencia (columna notified_at).
 // El email no incluye el motivo de las bajas médicas (dato de salud): solo el tipo y las fechas.
 // Secretos: BREVO_API_KEY (el mismo que booking-email); opcionales: STOCK_MAIL_FROM (remitente verificado en Brevo; por defecto no-reply@roce.es), ABSENCE_FALLBACK_TO.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -32,7 +32,9 @@ Deno.serve(async (req) => {
   const url = Deno.env.get('SUPABASE_URL')!;
   const caller = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
   const { data: visible } = await caller.from('hr_absences').select('id').eq('id', id).maybeSingle();
-  if (!visible) return json({ error: 'forbidden' }, 403);
+  let allowed = !!visible;
+  if (!allowed) { const { data: own } = await caller.rpc('crew_owns_absence', { p_id: id }); allowed = own === true; }   // solicitud hecha desde el portal del equipo (roce.es/crew)
+  if (!allowed) return json({ error: 'forbidden' }, 403);
 
   const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   // Se marca como avisada antes de enviar: si dos clics llegan a la vez, solo uno envía.
@@ -40,7 +42,7 @@ Deno.serve(async (req) => {
     .select('id, kind, starts_on, ends_on, note, employee_id').maybeSingle();
   if (!a) return json({ ok: true, sent: 0, reason: 'already_sent_or_not_pending' });
 
-  const { data: emp } = await db.from('hr_employees').select('first_name, last_name, panel_email, manager_id').eq('id', a.employee_id).maybeSingle();
+  const { data: emp } = await db.from('hr_employees').select('first_name, last_name, panel_email, crew_email, manager_id').eq('id', a.employee_id).maybeSingle();
   if (!emp) return json({ error: 'no_employee' }, 404);
   const fallback = (Deno.env.get('ABSENCE_FALLBACK_TO') ?? 'gerard@roce.es').trim().toLowerCase();
   let to = '';
@@ -49,8 +51,8 @@ Deno.serve(async (req) => {
     to = String(mg?.panel_email ?? '').trim().toLowerCase();
   }
   if (!EMAIL.test(to)) to = fallback;
-  const own = String(emp.panel_email ?? '').trim().toLowerCase();
-  if (!EMAIL.test(to) || to === own) {
+  const own = [emp.panel_email, emp.crew_email].map((x) => String(x ?? '').trim().toLowerCase());
+  if (!EMAIL.test(to) || own.includes(to)) {
     await db.from('hr_absences').update({ notified_at: null }).eq('id', id);
     return json({ ok: true, sent: 0, reason: 'no_approver' });
   }

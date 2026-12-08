@@ -1,0 +1,56 @@
+/* ROCE Crew · portal del equipo. Oscuro, de uso con el móvil. Botones cuadrados como el resto de roce.es. */
+:root { --bg: #0a0a0a; --fg: #fff; --line: rgba(255, 255, 255, 0.22); --soft: rgba(255, 255, 255, 0.06); --ok: #3fbf7b; --red: #ff6b5e; --amb: #f5b84a; --mut: rgba(255, 255, 255, 0.62); }
+html, body { background: var(--bg); color: var(--fg); }
+body { min-height: 100vh; min-height: 100dvh; font-family: var(--body); -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.cw-top { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; }
+.cw-id { display: inline-flex; align-items: center; gap: 0.9rem; }
+.cw-logo { display: block; height: 2rem; width: auto; }
+.cw-brand { padding-left: 0.9rem; border-left: 1px solid var(--line); font-family: var(--display); font-size: 1.05rem; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.75; }
+.cw-out { background: none; border: 1px solid var(--line); padding: 0.45rem 0.9rem; cursor: pointer; font-size: 0.85rem; }
+.cw-main { width: 100%; max-width: 640px; margin: 0 auto; padding: 0.5rem 1.25rem 6.5rem; }
+.cw-h { font-family: var(--display); font-weight: 400; font-size: clamp(1.7rem, 7vw, 2.4rem); line-height: 1.05; text-transform: uppercase; margin: 0.4rem 0 1rem; }
+.cw-h2 { font-family: var(--display); font-weight: 400; font-size: 1.05rem; letter-spacing: 0.08em; text-transform: uppercase; margin: 1.6rem 0 0.6rem; opacity: 0.85; }
+.cw-muted { color: var(--mut); font-size: 0.92rem; line-height: 1.5; }
+.cw-card { border: 1px solid var(--line); padding: 1rem 1.05rem; margin: 0 0 0.8rem; }
+.cw-card.is-soft { background: var(--soft); border-color: transparent; }
+.cw-card b { font-weight: 600; }
+.cw-big { font-family: var(--display); font-size: 2.3rem; line-height: 1; margin: 0.2rem 0; font-variant-numeric: tabular-nums; }
+.cw-row { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.8rem 0; border-bottom: 1px solid var(--line); }
+.cw-row:last-child { border-bottom: 0; }
+.cw-row > div { min-width: 0; }
+.cw-row small { display: block; color: var(--mut); font-size: 0.8rem; margin-top: 0.15rem; }
+.cw-btn { display: inline-block; background: var(--fg); color: #0a0a0a; border: 0; padding: 0.85rem 1.3rem; font-family: var(--display); text-transform: uppercase; letter-spacing: 0.05em; font-size: 0.95rem; cursor: pointer; text-decoration: none; }
+.cw-btn.is-ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+.cw-btn.is-small { padding: 0.5rem 0.9rem; font-size: 0.8rem; }
+.cw-btn:disabled { opacity: 0.5; }
+.cw-btn.is-block { display: block; width: 100%; text-align: center; }
+.cw-link { background: none; border: 0; padding: 0.4rem 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; opacity: 0.85; }
+.cw-field { display: block; margin: 0 0 0.9rem; }
+.cw-field > span { display: block; font-size: 0.82rem; color: var(--mut); margin-bottom: 0.3rem; }
+.cw-field input, .cw-field select, .cw-field textarea { width: 100%; box-sizing: border-box; padding: 0.8rem 0.9rem; border: 1px solid var(--line); background: transparent; border-radius: 0; font-size: 1rem; }
+.cw-field select option { color: #111; }
+.cw-field input:focus, .cw-field select:focus, .cw-field textarea:focus { outline: 2px solid var(--fg); outline-offset: 1px; }
+.cw-msg { margin: 0.8rem 0; padding: 0.7rem 0.9rem; border: 1px solid var(--red); color: var(--red); font-size: 0.92rem; }
+.cw-msg.is-ok { border-color: var(--ok); color: var(--ok); }
+.cw-tag { display: inline-block; padding: 0.12rem 0.55rem; border-radius: 99px; font-size: 0.74rem; border: 1px solid var(--line); color: var(--mut); white-space: nowrap; }
+.cw-tag.is-ok { color: var(--ok); border-color: var(--ok); }
+.cw-tag.is-amb { color: var(--amb); border-color: var(--amb); }
+.cw-tag.is-red { color: var(--red); border-color: var(--red); }
+.cw-week { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin: 0 0 0.8rem; }
+.cw-week b { font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.05em; }
+.cw-day { display: flex; gap: 0.9rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+.cw-day.is-today { background: var(--soft); margin: 0 -0.6rem; padding: 0.75rem 0.6rem; border-bottom-color: transparent; }
+.cw-day > b { flex: 0 0 4.6rem; font-weight: 600; text-transform: capitalize; }
+.cw-day > div { flex: 1; font-variant-numeric: tabular-nums; }
+.cw-day small { display: block; color: var(--mut); }
+.cw-bar { height: 8px; background: var(--soft); margin: 0.6rem 0 0.3rem; }
+.cw-bar i { display: block; height: 100%; background: var(--fg); }
+.cw-nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: #111; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+.cw-nav button { flex: 1; background: none; border: 0; padding: 0.75rem 0.2rem 0.65rem; font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--mut); cursor: pointer; }
+.cw-nav button[aria-current="page"] { color: var(--fg); box-shadow: inset 0 2px 0 var(--fg); }
+.cw-login { max-width: 400px; margin: 6vh auto 0; }
+.cw-sheet { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+.cw-sheet > div { width: 100%; max-width: 640px; max-height: 92vh; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-bottom: 0; padding: 1.2rem 1.25rem 2rem; }
+@media (min-width: 700px) { .cw-sheet { align-items: center; } .cw-sheet > div { border-bottom: 1px solid var(--line); } }

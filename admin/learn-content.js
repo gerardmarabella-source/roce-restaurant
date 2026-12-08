@@ -426,6 +426,26 @@ window.ROCE_LEARN = {
       ]
     },
     {
+      id: 'hr-portal', g: 'hr', t: 'Portal del equipo (ROCE Crew)', s: 'Dar acceso a roce.es/crew, subir documentos y repartir las nóminas del mes.', at: 'Personal → Portal del equipo', perm: 'hr',
+      lead: '**ROCE Crew** (**roce.es/crew**) es la web donde cada persona del equipo ve **solo lo suyo**: sus turnos, sus vacaciones, su documentación y su nómina, y puede **pedir ausencias**. Desde aquí se le da acceso y se le sube lo que toca.',
+      parts: [
+        ['h', 'Dar acceso a una persona'],
+        ['steps', ['Ve a **Personal → Portal del equipo → Acceso**.', 'Escribe el **email** de la persona y pulsa [[Invitar]].', 'Le llega un email con un enlace para **crear su contraseña**. Desde entonces entra con su email y esa contraseña.', 'En la lista ves si **ya ha entrado** o si sigue **sin entrar** (puedes [[Reenviar invitación]]).']],
+        ['tip', 'Si alguien olvida la contraseña, en roce.es/crew pulsa **«He olvidado mi contraseña»** y recibe un enlace nuevo. No hace falta que se lo pidas a nadie.'],
+        ['p', 'Con [[Quitar acceso]] la persona deja de poder entrar al momento. Sus nóminas y documentos siguen guardados. Quien deja la empresa (con fecha de baja en su ficha) pierde el acceso solo.'],
+        ['h', 'Lo que ve cada persona'],
+        ['list', ['**Turnos** de la semana (y las siguientes).', '**Vacaciones**: días que le quedan, y sus solicitudes. Al **pedir una ausencia**, su responsable recibe un email y la aprueba o rechaza en **Vacaciones y ausencias**.', '**Nóminas**: solo las suyas.', '**Documentos**: los suyos y los de todo el equipo (manual, protocolos…).']],
+        ['h', 'Subir documentos'],
+        ['steps', ['Pestaña **Documentos**. Elige **para quién** (una persona o **todo el equipo**), un título y el archivo (PDF, JPG o PNG).', 'Pulsa [[Subir]]. Aparece en su Crew al momento.']],
+        ['warn', 'Hace falta el permiso de **contratos y datos personales**. Los documentos «para todo el equipo» solo los puede subir quien ve a toda la plantilla.'],
+        ['h', 'Repartir las nóminas del mes (una tirada)'],
+        ['steps', ['Pestaña **Nóminas**. Elige el **mes** y el tipo (mensual o paga extra).', 'Sube **un solo PDF** con las nóminas de todo el equipo y pulsa [[Subir y analizar]].', 'El panel propone **a quién corresponde cada página**. Si dejas marcada la ayuda de IA, lee el nombre y el NIF de cada página; **ese PDF se envía al servicio de IA solo para eso**. Si prefieres no usarla, desmárcala y asigna a mano.', '**Revisa el reparto**: corrige con el desplegable de cada página (o [[↑ igual]] si es la misma persona que la anterior). **Ver** abre la página para comprobarla.', 'Pulsa [[Publicar]]. Cada persona ve su nómina y, si quieres, recibe un email de aviso.']],
+        ['warn', 'Al publicar, **se borra el PDF original con todas las nóminas**; solo queda cada nómina en la carpeta privada de su dueño. Si hay un error, **Retirar** la quita y puedes volver a publicar el mes.'],
+        ['red', 'Las nóminas son datos muy sensibles. Hace falta el permiso **hr_pay** (sueldos y nóminas) y solo se ven las personas de tu equipo. Todo lo que se sube, publica o retira queda en el **registro de cambios**.'],
+        ['fix', [['Sale «Falta ejecutar supabase/crew.sql»', 'Hay que ejecutar ese archivo una vez en Supabase (y publicar las funciones crew-invite y crew-payslips). Avisa a quien lleve el panel.'], ['La invitación no llega', 'Mira la carpeta de correo no deseado y que el email esté bien escrito. Pulsa **Reenviar invitación**.'], ['No encuentra a una persona en el PDF', 'Déjala sin asignar o elígela a mano en el desplegable. Las páginas sin asignar no se publican.']]]
+      ]
+    },
+    {
       id: 'fichar', g: 'hr', t: 'Fichar en la tablet', s: 'Cómo ficha el equipo con su PIN.', at: 'La tablet del local (roce.es/fichar)', perm: 'hr',
       lead: 'En el local hay una tablet para fichar. Cada persona entra con su **PIN de 5 cifras**.',
       parts: [
