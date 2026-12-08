@@ -247,6 +247,24 @@ window.ROCE_LEARN = {
       ]
     },
     {
+      id: 'st-entradas', g: 'stock', t: 'Entradas: corregir lo que ha llegado', s: 'Historial de mercancía recibida: cambiar cantidades, precios o caducidad, anular y escanear albaranes.', at: 'Trastienda → Entradas', perm: 'stock',
+      lead: 'Aquí está **todo lo que ha entrado en el almacén**, con o sin pedido. Si te equivocaste al recibir, aquí se arregla y el **stock y el coste se rehacen solos**.',
+      parts: [
+        ['h', 'Encontrar una entrada'],
+        ['p', 'Usa el buscador (producto, proveedor o nº de albarán), el desplegable de **proveedor** y el de **periodo**. Marca **Ver anuladas** para ver también las que se anularon.'],
+        ['h', 'Corregir una entrada'],
+        ['steps', ['Pulsa [[Ver / corregir]] en la entrada.', 'Cambia lo que esté mal: **envases recibidos**, **unidades por envase**, **precio**, **caducidad**, la **fecha**, el **nº de albarán** o el **total con IVA**.', 'Si se olvidó un producto, pulsa [[+ Añadir producto]]. Para quitar uno, la **✕**.', 'Pulsa [[Guardar cambios]].']],
+        ['tip', 'Con [[Leer un albarán para rellenar las cantidades]] fotografías el albarán y el panel pone las cantidades en cada línea. Revísalas antes de guardar.'],
+        ['p', 'Al guardar, el panel **resta lo que se apuntó mal y suma lo correcto**, y recalcula el **coste medio** de esos productos. Queda apuntado quién lo cambió y cuándo. Si solo cambias la caducidad, el stock no se mueve.'],
+        ['h', 'Anular una entrada'],
+        ['p', 'Si una entrada se registró dos veces o por error, pulsa [[Anular]]. **Se resta del stock todo lo que entró** y el pedido queda como anulado (ya no cuenta como pago pendiente). Puedes escribir el motivo.'],
+        ['warn', 'Anular **no se puede deshacer**. Si solo hay un dato mal, mejor **corrígelo** en vez de anular.'],
+        ['h', 'Registrar una entrada nueva'],
+        ['p', 'Arriba tienes [[Escanear albarán]] y [[Entrada sin pedido]], igual que en Compras. Un pedido que aún no ha llegado se recibe en **Compras**.'],
+        ['fix', [['«Falta ejecutar supabase/stock_entradas.sql»', 'Hay que ejecutar ese archivo una vez en Supabase. Avisa a quien lleve el panel.'], ['No sale el botón de corregir', 'Hace falta el permiso de **editar** en Trastienda. Con solo ver, puedes abrir la entrada pero no cambiarla.']]]
+      ]
+    },
+    {
       id: 'st-inv', g: 'stock', t: 'Inventario: lo que hay en el almacén', s: 'Buscar productos, ficha, contar, mermas y ajustes.', at: 'Trastienda → Inventario', perm: 'stock',
       lead: 'Es la lista de todo lo que tenemos: cuánto hay, dónde está y cuánto vale.',
       parts: [

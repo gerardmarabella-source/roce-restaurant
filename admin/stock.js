@@ -287,10 +287,11 @@
     panel: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', buy: 'M3 4h2l2.4 11h10.2L20 7H6M9 20a1 1 0 100-2 1 1 0 000 2zm9 0a1 1 0 100-2 1 1 0 000 2z',
     inv: 'M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10', sup: 'M3 17h2m0 0a2 2 0 104 0m-4 0a2 2 0 114 0m0 0h6m0 0a2 2 0 104 0m-4 0a2 2 0 114 0m0 0h2V9l-3-4h-4v12M3 6h10v11',
     rec: 'M6 3h9l4 4v14H6V3zM14 3v5h5M9 13h7M9 17h7', ag: 'M4 5h16M4 12h16M4 19h10', fc: 'M3 20h18M6 16v-5m4 5V6m4 10v-8m4 8v-3', fin: 'M12 3v18M16 7.5c0-1.7-1.8-3-4-3s-4 1.1-4 2.8 1.6 2.4 4 3 4 1.2 4 3-1.8 2.8-4 2.8-4-1.3-4-3',
+    ent: 'M4 8l8-4 8 4v10l-8 4-8-4V8zM4 8l8 4 8-4M12 12v10M8 15l3 2 5-4',
     cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 14l2 2 4-4', mar: 'M19 5L5 19M7.5 9a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM16.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',
   };
   function ico(k) { return '<svg class="sk-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + IC[k] + '"/></svg>'; }
-  var VIEWS = [['panel', 'Hoy'], ['buy', 'Compras'], ['inv', 'Inventario'], ['mar', 'Márgenes'], ['fin', 'Caja'], ['sup', 'Proveedores'], ['cal', 'Calendario'], ['rec', 'Escandallos'], ['ag', 'Carta Ágora'], ['fc', 'Previsión']], SEP = { inv: 1, fin: 1, cal: 1, fc: 1 };
+  var VIEWS = [['panel', 'Hoy'], ['buy', 'Compras'], ['ent', 'Entradas'], ['inv', 'Inventario'], ['mar', 'Márgenes'], ['fin', 'Caja'], ['sup', 'Proveedores'], ['cal', 'Calendario'], ['rec', 'Escandallos'], ['ag', 'Carta Ágora'], ['fc', 'Previsión']], SEP = { inv: 1, fin: 1, cal: 1, fc: 1 };
   function shell() {
     root.innerHTML = '<div class="mt-nav sk-nav" role="group" aria-label="Trastienda">' + VIEWS.map(function (v) { return '<button type="button" class="ck-chip" data-sk="' + v[0] + '" aria-pressed="' + (S.view === v[0]) + '">' + ico(v[0]) + '<span>' + v[1] + '</span><em class="sk-n" data-n="' + v[0] + '" hidden></em></button>' + (SEP[v[0]] ? '<i class="sk-sep" aria-hidden="true"></i>' : ''); }).join('') + '</div><div id="skBody"></div>';
   }
@@ -304,7 +305,7 @@
     var b = document.getElementById('skBody'); if (!b) return;
     S.dm = {}; S.pr = {}; S.rec = null; S.exp = null; S.mg = null;
     root.querySelectorAll('[data-sk]').forEach(function (c) { c.setAttribute('aria-pressed', String(c.dataset.sk === S.view)); });
-    ({ panel: vPanel, inv: vInv, buy: vBuy, mar: vMar, sup: vSup, cal: vCal, ag: vAg, rec: vRec, fc: vFc, fin: vFin })[S.view](b);
+    ({ panel: vPanel, inv: vInv, buy: vBuy, ent: vEnt, mar: vMar, sup: vSup, cal: vCal, ag: vAg, rec: vRec, fc: vFc, fin: vFin })[S.view](b);
     badges();
   }
   function enter() {
@@ -1388,6 +1389,9 @@
     else if (act === 'clearDemo') { ask('¿Borrar los datos de ejemplo (proveedores, productos, escandallos, ventas y pedidos de ejemplo)? Lo que hayas creado tú no se toca.', 'Borrar ejemplos', true).then(function (ok) { if (ok) api('rpc/stock_clear_demo', { method: 'POST', body: {} }).then(function () { return reload('Datos de ejemplo borrados.'); }).catch(fail); }); }
     else if (act === 'scan') scanAlbaran(null);
     else if (act === 'manualIn') openUnplanned(null);
+    else if (act === 'entOpen') openEntry(byId(S.orders, id));
+    else if (act === 'entVoid') voidEntry(byId(S.orders, id));
+    else if (act === 'entAnul') { S.entAnul = !S.entAnul; render(); }
     else if (act === 'ordG') { S.ordG = el.dataset.g || ''; render(); }
     else if (act === 'agSync') agSync(el);
     else if (act === 'recipeFor') { var uu = agUnits().map[el.dataset.key]; if (uu) openRecipe(null, uu); }
@@ -1733,6 +1737,160 @@
     });
     inp.click();
   }
+  // ── Entradas de mercancía: historial de lo recibido, con corrección, anulación y escáner de albarán ──
+  var ENT_NOTE_VOID = /^ENTRADA ANULADA/;
+  function entries() {
+    return S.orders.filter(function (o) { return o.status === 'recibido' || (S.entAnul && o.status === 'cancelado' && ENT_NOTE_VOID.test(o.note || '')); });
+  }
+  function entDay(o) { return o.received_at ? isoLocal(o.received_at) : o.ordered_on; }
+  function vEnt(b) {
+    if (noData()) { b.innerHTML = emptyState(); return; }
+    var all = entries(), q = norm(S.entQ || ''), sup = S.entSup || '', per = S.entPer || '30', t = today(), from = per === 'all' ? '' : addDays(t, -(+per));
+    var shown = all.filter(function (o) {
+      if (sup && o.supplier_id !== sup) return false;
+      if (from && entDay(o) < from) return false;
+      if (!q) return true;
+      var sp = byId(S.sup, o.supplier_id), hay = norm([sp ? sp.name : '', o.albaran_ref, o.note].concat((o.stock_order_lines || []).map(function (l) { var it = byId(S.items, l.item_id); return it ? it.name : ''; })).join(' '));
+      return q.split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; });
+    }).sort(function (a, c) { return entDay(c).localeCompare(entDay(a)) || String(c.received_at || '').localeCompare(String(a.received_at || '')); });
+    var tot = shown.reduce(function (n, o) { return n + (o.status === 'recibido' ? (o.total_cents || 0) : 0); }, 0);
+    var supIds = {}; all.forEach(function (o) { supIds[o.supplier_id] = 1; });
+    b.innerHTML = demoBar() + '<div class="ad-bar sk-bar"><input type="search" id="entQ" class="sk-in w" style="width:14rem" placeholder="Buscar producto, proveedor, albarán…" value="' + esc(S.entQ || '') + '" aria-label="Buscar entradas">' +
+      '<select id="entSup" class="sk-in w" aria-label="Proveedor"><option value="">Todos los proveedores</option>' + S.sup.filter(function (x) { return supIds[x.id]; }).map(function (x) { return '<option value="' + x.id + '"' + (sup === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' +
+      '<select id="entPer" class="sk-in w" style="width:9rem" aria-label="Periodo">' + [['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['90', 'Últimos 90 días'], ['all', 'Todo']].map(function (x) { return '<option value="' + x[0] + '"' + (per === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+      '<label class="ad-meta" style="display:flex;gap:0.3rem;align-items:center"><input type="checkbox" data-act="entAnul"' + (S.entAnul ? ' checked' : '') + '> Ver anuladas</label><span class="sk-sp"></span>' +
+      btn('data-act="scan"', 'Escanear albarán') + btn('data-act="manualIn"', 'Entrada sin pedido', 'is-ghost') + '</div>' +
+      '<p class="ad-meta">Aquí está todo lo que ha entrado en el almacén. Pulsa <b>Ver / corregir</b> para cambiar envases, precios, caducidades o el albarán; el stock y el coste se rehacen solos. Un pedido que aún no ha llegado se recibe en <b>Compras</b>.</p>' +
+      (shown.length ? '<p class="ad-meta"><b>' + shown.length + '</b> ' + (shown.length === 1 ? 'entrada' : 'entradas') + ' · ' + eur(tot) + ' (sin IVA)</p>' : '') +
+      (shown.length ? '<div class="ad-table-wrap"><table class="ad-table sk-rt"><thead><tr><th>Recibida</th><th>Proveedor</th><th>Albarán</th><th>Productos</th><th>Importe</th><th></th></tr></thead><tbody>' + shown.map(function (o) {
+        var sp = byId(S.sup, o.supplier_id), ls = (o.stock_order_lines || []).filter(function (l) { return +l.received_packs > 0 || o.status === 'cancelado'; }), void_ = o.status === 'cancelado';
+        var names = ls.slice(0, 3).map(function (l) { var it = byId(S.items, l.item_id); return esc(it ? it.name : '?'); }).join(', ') + (ls.length > 3 ? ' y ' + (ls.length - 3) + ' más' : '');
+        var diff = o.albaran_cents != null && o.total_cents ? o.albaran_cents - o.total_cents : null;
+        return '<tr' + (void_ ? ' class="is-cancelled"' : '') + '><td data-l="Recibida" class="nowrap">' + fmtD(entDay(o)) + '</td><td data-l="Proveedor"><b>' + esc(sp ? sp.name : '—') + '</b>' + (/^ENTRADA SIN PEDIDO/.test(o.note || '') ? '<br><span class="sk-tag sk-amb">sin pedido previo</span>' : '') + (void_ ? '<br><span class="sk-tag sk-gry">anulada</span>' : '') + '</td>' +
+          '<td data-l="Albarán">' + (o.albaran_ref ? esc(o.albaran_ref) : '<span class="ad-meta">—</span>') + (o.albaran_cents != null ? '<br><span class="ad-meta">' + eur(o.albaran_cents) + ' con IVA</span>' : '') + '</td>' +
+          '<td data-l="Productos">' + (names || '<span class="ad-meta">—</span>') + '<br><span class="ad-meta">' + ls.length + (ls.length === 1 ? ' línea' : ' líneas') + '</span></td>' +
+          '<td data-l="Importe" class="nowrap">' + (void_ ? '—' : eur(o.total_cents || 0)) + '</td>' +
+          '<td data-l=""><div class="sk-act">' + '<button type="button" class="ad-btn is-small is-ghost" data-act="entOpen" data-id="' + o.id + '">' + (void_ || !can('stock_edit') ? 'Ver' : 'Ver / corregir') + '</button>' + (void_ ? '' : btn('data-act="entVoid" data-id="' + o.id + '"', 'Anular', 'is-ghost is-danger')) + '</div></td></tr>';
+      }).join('') + '</tbody></table></div>' : '<div class="sk-none"><b>No hay entradas con estos filtros.</b><span class="ad-meta">' + (all.length ? 'Prueba con otro periodo o quita la búsqueda.' : 'Cuando recibas un pedido o registres una entrada aparecerá aquí.') + '</span></div>');
+    var qi = b.querySelector('#entQ');
+    if (qi) qi.addEventListener('input', function () { S.entQ = this.value; clearTimeout(S._eqT); S._eqT = setTimeout(function () { render(); var n = document.getElementById('entQ'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); });
+    var es = b.querySelector('#entSup'); if (es) es.addEventListener('change', function () { S.entSup = this.value; render(); });
+    var ep = b.querySelector('#entPer'); if (ep) ep.addEventListener('change', function () { S.entPer = this.value; render(); });
+  }
+  function pickPhoto(cb) {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
+    inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; if (f) cb(f); });
+    inp.click();
+  }
+  function entErr(x) {
+    var m = String((x && x.message) || x || '');
+    return /forbidden/.test(m) ? 'No tienes permiso para corregir entradas.' : /not_received/.test(m) ? 'Esta entrada ya no está recibida (¿la han anulado?). Recarga la pantalla.' : /future_date/.test(m) ? 'La fecha de recepción no puede ser futura.' : /bad_pack/.test(m) ? 'Cada línea necesita las unidades por envase (1 si se vende suelto).' : /bad_item/.test(m) ? 'Hay una línea sin producto.' : /bad_line/.test(m) ? 'Hay una línea con valores no válidos.' : /stock_entry_edit|stock_entry_void|PGRST202/.test(m) ? 'Falta ejecutar supabase/stock_entradas.sql en Supabase.' : m;
+  }
+  function openEntry(o) {
+    if (!o) return;
+    var wait = modal('<h2>Cargando entrada…</h2><p class="ad-meta">Un momento.</p>');
+    api('stock_movements?select=item_id,expires_on&kind=eq.entrada&order_id=eq.' + o.id).catch(function () { return []; }).then(function (mv) {
+      wait.remove();
+      var exp = {}; (mv || []).forEach(function (x) { if (x.expires_on) exp[x.item_id] = x.expires_on; });
+      var s = byId(S.sup, o.supplier_id), edit = can('stock_edit') && o.status === 'recibido', dis = edit ? '' : ' disabled';
+      var unplanned = /^ENTRADA SIN PEDIDO/.test(o.note || '');
+      var L = (o.stock_order_lines || []).map(function (l) { return { id: l.id, item: l.item_id, ordered: +l.packs, packs: l.received_packs == null ? +l.packs : +l.received_packs, pack: +l.pack_qty, price: l.price_cents / 100, exp: exp[l.item_id] || '' }; });
+      var its = activeItems();
+      function itOpts(sel) { return '<option value="">— elige producto —</option>' + its.map(function (i) { return '<option value="' + i.id + '"' + (i.id === sel ? ' selected' : '') + '>' + esc(i.name) + '</option>'; }).join(''); }
+      function rowH(l, i) {
+        var it = byId(S.items, l.item); if (l.gone) return '';
+        return '<tr data-i="' + i + '"><td data-l="Producto">' + (l.id || l.item ? '<b>' + esc(it ? it.name : '?') + '</b>' + (it ? '<br><span class="ad-meta">' + unit(it) + '</span>' : '') + (l.id && !unplanned ? '<br><span class="ad-meta">pedido: ' + num(l.ordered) + ' envases</span>' : '') : '<select class="en-it">' + itOpts('') + '</select>') + '</td>' +
+          '<td data-l="Envases"><input class="sk-in en-packs" type="number" step="any" min="0" value="' + num(l.packs, 4).replace(',', '.') + '"' + dis + '></td>' +
+          '<td data-l="Uds/envase"><input class="sk-in en-pack" type="number" step="any" min="0" value="' + num(l.pack, 4).replace(',', '.') + '"' + dis + '></td>' +
+          '<td data-l="€/envase"><input class="sk-in en-price" type="number" step="0.01" min="0" value="' + (Math.round(l.price * 100) / 100).toFixed(2) + '"' + dis + '></td>' +
+          '<td data-l="Caduca"><input class="sk-in w en-exp" type="date" value="' + esc(l.exp) + '"' + dis + '></td>' +
+          '<td data-l="Importe" class="nowrap en-sum"></td>' + (edit ? '<td><button type="button" class="ad-btn is-small is-ghost is-danger" data-en="del" title="Quitar la línea (el stock de este producto vuelve a como estaba)">✕</button></td>' : '') + '</tr>';
+      }
+      var m = modal('<h2>' + (edit ? 'Corregir entrada' : 'Entrada') + ' · ' + esc(s ? s.name : '') + '</h2><p class="ad-msg is-error" id="enMsg" hidden></p>' +
+        (o.status === 'cancelado' ? '<p class="ad-msg is-error">Esta entrada está <b>anulada</b>: no suma stock.</p>' : '') +
+        '<div class="ad-grid"><label class="ad-field"><span>Fecha de recepción</span><input type="date" id="enDay" max="' + today() + '" value="' + esc(entDay(o)) + '"' + dis + '></label>' +
+        '<label class="ad-field"><span>Nº de albarán</span><input id="enRef" maxlength="60" value="' + esc(o.albaran_ref || '') + '"' + dis + '></label>' +
+        '<label class="ad-field"><span>Total del albarán con IVA (€)</span><input id="enTot" type="number" step="0.01" min="0" value="' + (o.albaran_cents != null ? (o.albaran_cents / 100).toFixed(2) : '') + '"' + dis + '></label></div>' +
+        '<label class="ad-field"><span>Nota</span><input id="enNote" maxlength="500" value="' + esc(o.note || '') + '"' + dis + '></label>' +
+        (edit ? '<div class="sk-act" style="margin:0.4rem 0"><button type="button" class="ad-btn is-small is-ghost" data-en="scan">Leer un albarán para rellenar las cantidades</button><span class="ad-meta" id="enScanMsg"></span></div>' : '') +
+        '<div class="ad-table-wrap"><table class="ad-table sk-rt"><thead><tr><th>Producto</th><th>Envases recibidos</th><th>Uds. por envase</th><th>Precio por envase (sin IVA)</th><th>Caduca</th><th>Importe</th>' + (edit ? '<th></th>' : '') + '</tr></thead><tbody id="enRows"></tbody></table></div>' +
+        '<div class="sk-act" style="margin:0.4rem 0">' + (edit ? '<button type="button" class="ad-btn is-small is-ghost" data-en="add">+ Añadir producto</button>' : '') + '<span class="sk-sp"></span><b id="enTotal"></b></div>' +
+        (edit ? '<p class="ad-meta">Al guardar, el stock y el coste medio de cada producto se rehacen con estos datos. Queda apuntado quién lo ha cambiado. Si cambias solo la caducidad, el stock no varía.</p>' : '') +
+        '<div class="ad-actions" style="display:flex;gap:0.5rem;margin-top:0.6rem">' + (edit ? '<button type="button" class="ad-btn" id="enSave">Guardar cambios</button>' : '') + '<button type="button" class="ad-btn is-ghost" data-close>' + (edit ? 'Cancelar' : 'Cerrar') + '</button></div>', function (m) {
+        var box = m.querySelector('#enRows');
+        function read() {
+          [].forEach.call(box.querySelectorAll('tr'), function (tr) {
+            var l = L[+tr.dataset.i], q = function (c) { var e = tr.querySelector(c); return e ? e.value : ''; };
+            l.packs = parseFloat(q('.en-packs')) || 0; l.pack = parseFloat(q('.en-pack')) || 0; l.price = parseFloat(q('.en-price')) || 0; l.exp = q('.en-exp');
+            if (tr.querySelector('.en-it')) l.item = q('.en-it');
+          });
+        }
+        function sums() {
+          var t = 0; L.forEach(function (l, i) { var c = Math.round(l.packs * Math.round(l.price * 100)); t += c; var e = box.querySelector('tr[data-i="' + i + '"] .en-sum'); if (e) e.textContent = eur(c); });
+          m.querySelector('#enTotal').textContent = 'Total sin IVA: ' + eur(t);
+        }
+        function draw() { box.innerHTML = L.map(rowH).join(''); sums(); }
+        box.addEventListener('input', function () { read(); sums(); });
+        box.addEventListener('change', function (e) {
+          if (!e.target.classList.contains('en-it')) return; read();
+          var tr = e.target.closest('tr'), l = L[+tr.dataset.i], of = S.offers.filter(function (x) { return x.item_id === l.item && x.supplier_id === o.supplier_id && x.active !== false; })[0] || S.offers.filter(function (x) { return x.item_id === l.item && x.active !== false; })[0];
+          if (of) { l.pack = +of.pack_qty; l.price = of.price_cents / 100; } else { l.pack = 1; }
+          draw();
+        });
+        m.addEventListener('click', function (e) {
+          var bt = e.target.closest('[data-en]'); if (!bt) return; var k = bt.dataset.en;
+          if (k === 'add') { read(); L.push({ id: null, item: '', ordered: 0, packs: 1, pack: 1, price: 0, exp: '' }); draw(); }
+          else if (k === 'del') { read(); var i = +bt.closest('tr').dataset.i; var l = L[i]; if (l.id) { l.packs = 0; l.gone = true; } else L.splice(i, 1); draw(); }
+          else if (k === 'scan') {
+            pickPhoto(function (f) {
+              var sm = m.querySelector('#enScanMsg'); sm.textContent = 'Leyendo albarán…'; read();
+              var hint = (s ? s.name : '') + ': ' + L.map(function (x) { var it = byId(S.items, x.item); return it ? it.name : ''; }).join(', ');
+              readAlbaran(f, hint).then(function (res) {
+                var fake = { stock_order_lines: L.filter(function (x) { return x.id; }).map(function (x) { return { id: x.id, item_id: x.item, packs: x.ordered || x.packs || 1, pack_qty: x.pack || 1, price_cents: Math.round(x.price * 100), offer_id: null }; }) };
+                var mt = matchAlbaran(res, fake), n = 0;
+                L.forEach(function (x) { var r = x.id && mt.lines[x.id]; if (r) { x.packs = r.packs; n++; } });
+                if (res.number) m.querySelector('#enRef').value = String(res.number).slice(0, 60);
+                if (res.total != null && +res.total > 0) m.querySelector('#enTot').value = (+res.total).toFixed(2);
+                if (res.date && /^\d{4}-\d{2}-\d{2}$/.test(res.date) && res.date <= today()) m.querySelector('#enDay').value = res.date;
+                draw();
+                sm.textContent = 'Rellenadas ' + n + ' de ' + L.length + ' líneas' + (mt.extra.length ? ' · en el albarán y no aquí: ' + mt.extra.map(function (z) { return z.description; }).slice(0, 4).join(', ') : '') + '. Revísalas antes de guardar.';
+              }).catch(function (x) { sm.textContent = ''; flash(x.message, 'error'); });
+            });
+          }
+        });
+        draw();
+        var sv = m.querySelector('#enSave');
+        if (sv) sv.addEventListener('click', function () {
+          read();
+          var err = function (t) { var mm = m.querySelector('#enMsg'); mm.textContent = t; mm.hidden = false; mm.scrollIntoView({ block: 'center' }); };
+          var live = L.filter(function (l) { return l.id || l.packs > 0; });
+          if (live.some(function (l) { return !l.item; })) { err('Hay una línea sin producto: elígelo o quítala.'); return; }
+          if (live.some(function (l) { return l.packs > 0 && !(l.pack > 0); })) { err('Cada línea necesita las unidades por envase (1 si es suelto).'); return; }
+          if (!live.some(function (l) { return l.packs > 0; })) { err('Todas las líneas están a 0. Si no entró nada, usa «Anular» en vez de corregir.'); return; }
+          var day = m.querySelector('#enDay').value, tot = m.querySelector('#enTot').value;
+          var head = { albaran_ref: m.querySelector('#enRef').value.trim(), albaran_cents: tot === '' ? null : Math.round(parseFloat(tot) * 100), note: m.querySelector('#enNote').value.trim() };
+          if (day && day !== entDay(o)) head.received_on = day;
+          var body = { p_order: o.id, p_lines: live.map(function (l) { return { id: l.id, item_id: l.item, packs: l.packs, pack_qty: l.pack || 1, price_cents: Math.round(l.price * 100), expires_on: l.exp || null }; }), p_head: head };
+          var self = this; self.disabled = true;
+          api('rpc/stock_entry_edit', { method: 'POST', body: body }).then(function () { m.remove(); return reload('Entrada corregida: stock y coste actualizados.'); }).catch(function (x) { self.disabled = false; err(entErr(x)); });
+        });
+      });
+    });
+  }
+  function voidEntry(o) {
+    if (!o) return;
+    var s = byId(S.sup, o.supplier_id), ls = (o.stock_order_lines || []).filter(function (l) { return +l.received_packs > 0; });
+    var m = modal('<h2>Anular entrada</h2><p>' + esc(s ? s.name : '') + ' · recibida el ' + fmtD(entDay(o)) + (o.albaran_ref ? ' · albarán ' + esc(o.albaran_ref) : '') + '.</p>' +
+      '<p class="ad-meta">Se <b>resta del stock</b> todo lo que entró (' + ls.length + (ls.length === 1 ? ' producto' : ' productos') + ') y el coste medio vuelve a como estaba. El pedido queda como «anulada» y deja de contar como pago pendiente. Úsalo si se registró dos veces o por error; si solo hay un dato mal, corrígelo.</p>' +
+      '<p class="ad-msg is-error" id="vdMsg" hidden></p><label class="ad-field"><span>Motivo (opcional)</span><input id="vdWhy" maxlength="120" placeholder="Registrada dos veces, albarán de otro local…"></label>' +
+      '<div class="ad-actions" style="display:flex;gap:0.5rem;margin-top:0.8rem"><button type="button" class="ad-btn is-danger" id="vdOk">Anular entrada</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button></div>', function (m) {
+      m.querySelector('#vdOk').addEventListener('click', function () {
+        var self = this; self.disabled = true;
+        api('rpc/stock_entry_void', { method: 'POST', body: { p_order: o.id, p_reason: m.querySelector('#vdWhy').value.trim() } }).then(function () { m.remove(); return reload('Entrada anulada: el stock vuelve a como estaba.'); }).catch(function (x) { self.disabled = false; var mm = m.querySelector('#vdMsg'); mm.textContent = entErr(x); mm.hidden = false; });
+      });
+    });
+  }
+
   // ── Entrada sin pedido: el albarán llega sin que nadie lo pidiera (o se escribe a mano). Se avisa, se empareja cada línea con su ficha
   // y cada producto nuevo lo aprueba una persona, con unos valores propuestos que puede corregir. ──
   function cleanDesc(d) {
