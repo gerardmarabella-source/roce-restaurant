@@ -380,6 +380,9 @@ window.ROCE_LEARN = {
       parts: [
         ['img', 'hr-aus', 'Calendario de ausencias.'],
         ['steps', ['Pulsa [[+ Añadir ausencia]].', 'Elige a la persona, el **tipo** (vacaciones, baja médica, permiso, asuntos propios) y las fechas.', 'Guarda. En Turnos esa persona saldrá marcada esos días.']],
+        ['h', 'Pedir una ausencia y aprobarla'],
+        ['steps', ['Quien no puede editar Personal pulsa [[Solicitar ausencia]], elige el tipo y las fechas y la envía.', 'A su **responsable** (la persona de la que cuelga en el organigrama) le llega un **email** con la petición. Si no tiene responsable, le llega a Gerard.', 'El responsable entra en el panel, en esta misma pantalla, y pulsa [[Aprobar]] o [[Rechazar]]. También le sale un aviso en **Hoy**.', 'Nadie puede aprobar su propia solicitud.']],
+        ['tip', 'Si tú añades una ausencia a otra persona con el estado **Pendiente**, también se avisa por email a su responsable. Las bajas médicas no llevan el motivo en el email.'],
         ['list', ['Cada tipo tiene su **color**.', 'Los fines de semana salen en gris y los **festivos** en rojo.', 'Abajo, **Vacaciones de 2026** dice cuántos días ha cogido cada persona, cuántos le corresponden y **cuántos le quedan**.']]
       ]
     },
