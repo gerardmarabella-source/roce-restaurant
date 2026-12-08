@@ -113,6 +113,12 @@
   function termsAt(id, d) { var t = H.terms.filter(function (x) { return x.employee_id === id && x.from_date <= d; }); return t.length ? t[t.length - 1] : null; }
   function weeklyH(id) { var c = contractAt(id, today()); if (c) return +c.weekly_hours; return H.wh[id] ? +H.wh[id].weekly_hours : null; }
   function vacDays(id) { var c = contractAt(id, today()); if (c) return +c.vacation_days; return H.wh[id] ? +H.wh[id].vacation_days : 30; }
+  // Derecho del año: los 30 días del contrato son anuales; si entró (o se fue) a mitad de año, parte proporcional (así lo dicen los contratos).
+  function vacYear(e, y) {
+    var a = vacDays(e.id), y0 = y + '-01-01', y1 = y + '-12-31', s = e.started_on || '', f = e.ended_on || '', from = s > y0 ? s : y0, to = f && f < y1 ? f : y1;
+    if (from > to) return 0; if (from === y0 && to === y1) return a;
+    return Math.round(a * inclusiveDays(from, to) / inclusiveDays(y0, y1));
+  }
   function employerYear(t) { return Math.round(+t.gross_year_cents * (1 + +t.ss_pct / 100) + +t.extra_year_cents); }
   // Horas de trabajo reales al año: semanas del año menos vacaciones (días naturales) y festivos (los dados de alta o 14 por defecto).
   function hoursYear(id, year) {
@@ -265,7 +271,7 @@
       (all ? '' : '<p class="sk-note">Estás viendo a tu equipo' + (mine ? ' (tú y quienes te reportan)' : '') + '. ' + (mine ? '' : 'Tu cuenta aún no está vinculada a una ficha de Personal: pide a Dirección que la vincule. ') + 'El resto de la plantilla no es visible para ti.</p>') +
       (rows.length ? '<div class="ad-table-wrap"><table class="ad-table hr-tbl"><thead><tr><th>Persona</th><th>Equipo</th><th>Horas/sem</th><th>Vacaciones ' + t.slice(0, 4) + '</th><th>PIN</th>' + (cost ? '<th>Coste/hora</th>' : '') + '</tr></thead><tbody>' + rows.map(function (r) {
         var e = r.e, w = weeklyH(e.id), used = absDaysIn(e.id, 'vacaciones', t.slice(0, 4)), pin = H.pins[e.id], ch = cost ? costHour(e.id) : null, off = !e.active || (e.ended_on && e.ended_on < t), mg = e.manager_id ? byId(H.emp, e.manager_id) : null;
-        return '<tr data-hr="emp-open" data-id="' + e.id + '" class="hr-row' + (off ? ' is-off' : '') + '"><td class="hr-ind" style="--d:' + r.d + '">' + (r.d ? '<span class="hr-br">└</span>' : '') + dot(e) + '<b>' + esc(ename(e)) + '</b>' + (off ? ' ' + tag('Baja', 'gry') : '') + (e.panel_email ? ' <span class="hr-tag gry" title="Tiene cuenta en el panel">cuenta</span>' : '') + '<br><small>' + esc(e.job_title || '') + '</small></td><td>' + esc(AREAS[e.area] || '') + (mg ? '<br><small>reporta a ' + esc(ename(mg)) + '</small>' : '') + '</td><td>' + (w ? dec(w, 1) : '<span class="ad-meta">—</span>') + '</td><td>' + used + ' / ' + vacDays(e.id) + ' días</td><td>' +
+        return '<tr data-hr="emp-open" data-id="' + e.id + '" class="hr-row' + (off ? ' is-off' : '') + '"><td class="hr-ind" style="--d:' + r.d + '">' + (r.d ? '<span class="hr-br">└</span>' : '') + dot(e) + '<b>' + esc(ename(e)) + '</b>' + (off ? ' ' + tag('Baja', 'gry') : '') + (e.panel_email ? ' <span class="hr-tag gry" title="Tiene cuenta en el panel">cuenta</span>' : '') + '<br><small>' + esc(e.job_title || '') + '</small></td><td>' + esc(AREAS[e.area] || '') + (mg ? '<br><small>reporta a ' + esc(ename(mg)) + '</small>' : '') + '</td><td>' + (w ? dec(w, 1) : '<span class="ad-meta">—</span>') + '</td><td>' + used + ' / ' + vacYear(e, t.slice(0, 4)) + ' días</td><td>' +
           (pin ? (pin.locked ? tag('Bloqueado', 'red') + (can('hr_edit') ? ' <button class="ad-link" data-hr="unlock" data-id="' + e.id + '" type="button">Desbloquear</button>' : '') : tag('Sí', 'ok')) : tag('Sin PIN', 'amb')) + '</td>' +
           (cost ? '<td>' + (ch ? dec(ch.perHour / 100, 2) + ' €/h' + (ch.est ? '<br><small>festivos estimados</small>' : '') : '<span class="ad-meta">sin sueldo</span>') + '</td>' : '') + '</tr>';
       }).join('') + '</tbody></table></div>' : none('No hay nadie con ese filtro.')) +
@@ -423,7 +429,7 @@
       E.map(function (e) { return '<tr><th class="hr-who">' + dot(e) + esc(e.first_name) + '</th>' + days.map(function (d) { var a = absOn(e.id, d); return '<td class="hr-d' + (dow(d) > 5 ? ' is-we' : '') + '"' + (a ? ' style="background:' + AUC[a.kind] + (a.status === 'pendiente' ? ';opacity:.5' : '') + '" title="' + esc(AUS[a.kind]) + '"' : '') + '></td>'; }).join('') + '</tr>'; }).join('') +
       '</tbody></table></div><div class="hr-legend">' + Object.keys(AUS).map(function (k) { return '<span><i style="background:' + AUC[k] + '"></i>' + AUS[k] + '</span>'; }).join('') + '</div>' +
       '<div class="st-card"><h3>Vacaciones de ' + y + '</h3><div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Persona</th><th>Cogidas</th><th>Derecho</th><th>Quedan</th><th>Bajas médicas</th></tr></thead><tbody>' + activeEmps().map(function (e) {
-        var u = absDaysIn(e.id, 'vacaciones', y), d = vacDays(e.id), pend = H.abs.filter(function (a) { return a.employee_id === e.id && a.kind === 'vacaciones' && a.status === 'pendiente'; }).length;
+        var u = absDaysIn(e.id, 'vacaciones', y), d = vacYear(e, y), pend = H.abs.filter(function (a) { return a.employee_id === e.id && a.kind === 'vacaciones' && a.status === 'pendiente'; }).length;
         return '<tr><td>' + dot(e) + esc(ename(e)) + '</td><td>' + u + ' días</td><td>' + d + ' días</td><td class="' + (d - u < 0 ? 'hr-over' : '') + '"><b>' + (d - u) + '</b>' + (pend ? ' <small>(+' + pend + ' pendiente)</small>' : '') + '</td><td>' + absDaysIn(e.id, 'baja', y) + ' días</td></tr>';
       }).join('') + '</tbody></table></div></div>' +
       '<div class="st-card"><h3>Ausencias y vacaciones</h3>' + (list.length ? '<div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Persona</th><th>Tipo</th><th>Del</th><th>Al</th><th>Días</th><th>Estado</th><th></th></tr></thead><tbody>' + list.map(function (a) {

@@ -141,7 +141,10 @@
       var s = a.starts_on < y + '-01-01' ? y + '-01-01' : a.starts_on, e = a.ends_on > y + '-12-31' ? y + '-12-31' : a.ends_on;
       if (e < s) return; var n = days(s, e); if (a.status === 'aprobada') used += n; else pend += n;
     });
-    var tot = +P.vacation_days || 30; return { tot: tot, used: used, pend: pend, left: Math.max(0, tot - used - pend) };
+    // Los 30 días son anuales: quien entró a mitad de año tiene la parte proporcional (según su contrato).
+    var tot = +P.vacation_days || 30, y0 = y + '-01-01', y1 = y + '-12-31', st = P.started_on || '';
+    if (st > y0 && st <= y1) tot = Math.round(tot * days(st, y1) / days(y0, y1));
+    return { tot: tot, used: used, pend: pend, left: Math.max(0, tot - used - pend) };
   }
   function shiftRow(s, withDay) {
     var t = today(), mins = s.end_min - s.start_min;
