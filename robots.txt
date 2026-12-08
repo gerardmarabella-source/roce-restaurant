@@ -1,5 +1,4 @@
 User-agent: *
 Allow: /
-Disallow: /demo/
 
 Sitemap: https://roce.es/sitemap.xml
