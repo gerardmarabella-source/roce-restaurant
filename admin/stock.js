@@ -1726,11 +1726,12 @@
     al.forEach(function (a) { if (!used[a.i]) out.extra.push(a.l); });
     return out;
   }
+  // Un pedido pendiente solo se propone si de verdad es de ese albarán: mismo proveedor, o la mayoría de las líneas coinciden. Si no, es una entrada sin pedido.
   function orderScore(res, o) {
-    var sc = 0, s = byId(S.sup, o.supplier_id), sn = toks(res.supplier), bn = s ? toks(s.name) : [];
-    if (sn.length && bn.some(function (w) { return sn.indexOf(w) !== -1; })) sc += 2;
-    var m = matchAlbaran(res, o); sc += Object.keys(m.lines).length;
-    return sc;
+    var sup = resolveSupplier(res), same = !!(sup && sup.id === o.supplier_id), n = Object.keys(matchAlbaran(res, o).lines).length, tot = (res.lines || []).length;
+    if (sup && !same) return 0;                                   // el albarán es de otro proveedor
+    if (same) return 2 + n;
+    return n >= 2 && n >= Math.ceil(tot / 2) ? n : 0;             // sin proveedor claro: hacen falta varias líneas que encajen
   }
   function shrink(file) {   // reduce la foto del móvil (menos datos, lectura igual de buena)
     return new Promise(function (ok, ko) {
@@ -1744,11 +1745,30 @@
       img.src = url;
     });
   }
+  // Lo que ya existe, para que la lectura diga si cada línea es un producto conocido o hay que crearlo.
+  function catalogFor() {
+    var cats = dedupe(S.items.map(function (i) { return String(i.category || '').trim(); }).filter(Boolean)).sort();
+    return { suppliers: S.sup.filter(function (x) { return x.active; }).map(function (x) { return x.name; }), items: activeItems().map(function (i) { return i.name; }), categories: cats };
+  }
+  // Proveedor del albarán entre los existentes: primero lo que dice la lectura, luego un cotejo estricto (todas las palabras distintivas de uno están en el otro). Sin acierto claro → nuevo.
+  function supWords(t) { return toks(t).filter(function (w) { return !/^(slu|sociedad|limitada|anonima|distribuciones|distribuidora|distribuidores|bebidas|alimentacion|alimentos|comercial|grupo|valencia|espana|hosteleria|suministros|servicios|industrias)$/.test(w); }); }
+  function resolveSupplier(res) {
+    if (!res) return null;
+    var act = S.sup.filter(function (x) { return x.active; });
+    if (res.supplier_match) { var k = norm(res.supplier_match).trim(), hit = act.filter(function (x) { return norm(x.name).trim() === k; })[0]; if (hit) return hit; }
+    var names = [res.supplier, res.supplier_info && res.supplier_info.name, res.supplier_info && res.supplier_info.legal_name].filter(Boolean);
+    for (var n = 0; n < names.length; n++) {
+      var same = function (a, b) { return a.length && a.length === b.length && a.every(function (w) { return b.indexOf(w) !== -1; }); };   // mismas palabras: ni más ni menos
+      var hits = act.filter(function (x) { var sw = supWords(names[n]), bw = supWords(x.name); return sw.length && bw.length ? same(sw, bw) : same(toks(names[n]), toks(x.name)); });
+      if (hits.length === 1) return hits[0];
+    }
+    return null;
+  }
   function readAlbaran(file, hint) {
     return shrink(file).then(function (b64) {
       return A.api('stock_settings?select=key&limit=1').catch(function () { /* solo refresca la sesión */ }).then(function () {
         var ses = A.session() || {};
-        return fetch(SCAN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify({ image: b64, media_type: 'image/jpeg', hint: hint || '' }) });
+        return fetch(SCAN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify({ image: b64, media_type: 'image/jpeg', hint: hint || '', catalog: catalogFor() }) });
       });
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
@@ -1954,28 +1974,36 @@
   function openUnplanned(res) {
     var edit = can('stock_edit'); if (!edit) { flash('No tienes permiso para registrar entradas.', 'error'); return; }
     var rl = res && res.lines ? res.lines : [], supGuess = null;
-    if (res && res.supplier) { var sn = toks(res.supplier); supGuess = S.sup.filter(function (x) { var bn = toks(x.name); return sn.some(function (w) { return bn.indexOf(w) !== -1; }); })[0] || null; }
+    supGuess = resolveSupplier(res);
+    var sinfo = (res && res.supplier_info) || {}, supNewName = String(sinfo.name || (res && res.supplier) || '').trim();
     var dup = res && res.number ? S.orders.filter(function (o) { return o.albaran_ref && String(o.albaran_ref) === String(res.number) && (!supGuess || o.supplier_id === supGuess.id); })[0] : null;
     var allItems = activeItems();
     var L = rl.map(function (l) {
       var q = +l.qty || 0, total = l.total != null ? +l.total : null, up = l.unit_price != null ? +l.unit_price : null;
       var net = q > 0 && total != null ? total / q : (up != null ? up : 0);   // precio neto por unidad (ya con el descuento)
       var cd = cleanDesc(l.description), sc = allItems.map(function (i) { return { it: i, s: nameScore(cd, i) }; }).sort(function (a, b) { return b.s - a.s; });
-      var match = sc.length && sc[0].s >= 0.7 && !(sc[1] && sc[1].s >= sc[0].s - 0.1) ? sc[0].it : null, g = guessCat(l.description), pk = packGuess(l.description);
+      // Coincidencia: la que dice la lectura (nombre exacto de una ficha) o, si no, una muy clara y única. Ante la duda se crea la ficha nueva.
+      var aiM = l.match ? allItems.filter(function (i) { return norm(i.name).trim() === norm(l.match).trim(); })[0] : null;
+      var match = aiM || (sc.length && sc[0].s >= 0.9 && !(sc[1] && sc[1].s >= sc[0].s - 0.1) ? sc[0].it : null), g = guessCat(l.description), pk = packGuess(l.description);
       var ag = null, ab = 0; S.agP.forEach(function (p) { var v = nameScore(cd, { name: p.name }); if (v > ab) { ab = v; ag = p; } });
-      return { desc: l.description, qty: q, unit: l.unit || '', up: up, total: total, net: net, gift: !(net > 0), item: match ? match.id : '', packs: q, pack: 1, price: net, ag: ab >= 0.7 ? ag : null, hintPack: pk,
-        p: { name: niceName(l.description), cat: g[0], unit: 'ud', loc: g[1], fmt: /\b3\/4\b|0[.,]75/.test(l.description) ? 'botella' : 'ud', approved: false } };
+      var ap = l.product && l.product.name ? l.product : null, apk = +l.units_per_pack > 0 ? +l.units_per_pack : 0, npk = +l.packs > 0 ? +l.packs : 0;
+      var lineTot = total != null ? total : (up != null ? up * q : null), packs = npk || q, pack = apk || 1, price = npk && lineTot != null ? lineTot / npk : net;
+      var unit = ap && /^(ud|kg|l)$/.test(ap.base_unit) ? ap.base_unit : 'ud', loc = ap && LOC[ap.location] ? ap.location : g[1];
+      return { desc: l.description, qty: q, unit: l.unit || '', up: up, total: total, net: net, gift: l.gift === true || !(net > 0), item: match ? match.id : '', packs: packs, pack: pack, price: price, ag: ab >= 0.7 ? ag : null, hintPack: pk,
+        ai: !!ap,   // la ficha nueva la propone la lectura del albarán: se crea sin pedir aprobación una a una (se puede corregir antes de confirmar)
+        p: ap ? { name: String(ap.name).trim(), cat: String(ap.category || '').trim(), unit: unit, loc: loc, fmt: String(ap.format || '').trim() || 'ud', approved: true }
+              : { name: niceName(l.description), cat: g[0], unit: 'ud', loc: g[1], fmt: /\b3\/4\b|0[.,]75/.test(l.description) ? 'botella' : 'ud', approved: false } };
     });
     if (!L.length) L.push({ desc: '', qty: 1, unit: '', up: null, total: null, net: 0, gift: false, item: '', packs: 1, pack: 1, price: 0, ag: null, hintPack: 1, p: { name: '', cat: '', unit: 'ud', loc: 'almacen', fmt: 'ud', approved: false }, manual: true });
     function key(l) { return norm(l.p.name).trim(); }
     function firstNew(i) { for (var j = 0; j < i; j++) if (!L[j].item && key(L[j]) && key(L[j]) === key(L[i])) return j; return -1; }
     var cats = dedupe(S.items.map(function (i) { return String(i.category || '').trim(); }).filter(Boolean)).sort();
     var HEAD = '<h2>Entrada sin pedido' + (res && res.supplier ? ' · ' + esc(res.supplier) : '') + '</h2><p class="ad-msg is-error" id="unMsg" hidden></p>' +
-      '<div class="ad-msg is-error"><b>Este albarán no estaba pedido.</b> Ninguna de sus líneas tenía un pedido previo, así que se registra como entrada sin pedido (quedará marcada en Pedidos). Revisa cada línea; los productos que no están en el almacén los apruebas tú uno a uno.</div>' +
+      '<div class="ad-msg is-error"><b>Este albarán no estaba pedido.</b> No encaja con ningún pedido pendiente, así que se registra como entrada sin pedido (quedará marcada en Pedidos). El proveedor y los productos que no existen se crean con lo que dice el albarán: revísalo y corrige lo que no sea.</div>' +
       (dup ? '<div class="ad-msg is-error"><b>Ojo: este albarán ya está registrado</b> (nº ' + esc(res.number) + ', pedido del ' + fmtD(dup.ordered_on) + '). Si es la misma entrega, cancela para no duplicarla.</div>' : '') +
       (res ? '<p class="ad-meta"><b>Albarán leído</b>' + (res.number ? ' nº ' + esc(res.number) : '') + (res.date ? ' · ' + esc(res.date) : '') + (res.total != null ? ' · total ' + eurN(+res.total) : '') + '. Lo leído es una propuesta: tú confirmas.</p>' + (res.notes ? '<p class="ad-msg">Anotación en el albarán: ' + esc(res.notes) + '</p>' : '') : '<p class="ad-meta">Entrada manual: añade cada producto que ha llegado.</p>') +
-      '<div class="ad-grid"><label class="ad-field"><span>Proveedor</span><select id="unSup">' + S.sup.filter(function (x) { return x.active; }).map(function (x) { return '<option value="' + x.id + '"' + (supGuess && supGuess.id === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '<option value=""' + (supGuess ? '' : ' selected') + '>➕ Proveedor nuevo…</option></select></label>' +
-      '<label class="ad-field" id="unSupNewW"' + (supGuess ? ' hidden' : '') + '><span>Nombre del proveedor nuevo</span><input id="unSupNew" value="' + esc(supGuess ? '' : (res && res.supplier) || '') + '"></label>' +
+      '<div class="ad-grid"><label class="ad-field"><span>Proveedor</span><select id="unSup">' + S.sup.filter(function (x) { return x.active; }).map(function (x) { return '<option value="' + x.id + '"' + (supGuess && supGuess.id === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '<option value=""' + (supGuess ? '' : ' selected') + '>➕ Proveedor nuevo' + (!supGuess && supNewName ? ' (' + esc(supNewName) + ')' : '…') + '</option></select></label>' +
+      '<label class="ad-field" id="unSupNewW"' + (supGuess ? ' hidden' : '') + '><span>Nombre del proveedor nuevo</span><input id="unSupNew" value="' + esc(supGuess ? '' : supNewName) + '"></label>' +
       '<label class="ad-field"><span>Fecha</span><input id="unDate" type="date" value="' + esc(res && /^\d{4}-\d{2}-\d{2}$/.test(res.date || '') ? res.date : today()) + '"></label>' +
       '<label class="ad-field"><span>Nº de albarán</span><input id="unNo" value="' + esc((res && res.number) || '') + '"></label></div>';
     function lineH(l, i) {
@@ -1993,7 +2021,7 @@
       }
       if (fn >= 0) return '<div class="sk-ul is-ok" data-i="' + i + '">' + top + selH + '<p class="ad-meta">Es el mismo producto nuevo que la línea ' + (fn + 1) + ' (' + esc(L[fn].p.name) + '): se aprueba allí.</p>' + nums + '</div>';
       var p = l.p;
-      return '<div class="sk-ul ' + (p.approved ? 'is-ok' : 'is-new') + '" data-i="' + i + '">' + top + selH + '<p class="ad-msg ' + (p.approved ? '' : 'is-error') + '">' + (p.approved ? '✔ Producto nuevo aprobado.' : 'Producto nuevo: no hay ficha. Revisa lo propuesto, corrige lo que haga falta y pulsa «Aprobar producto».') + '</p>' + agH +
+      return '<div class="sk-ul ' + (p.approved ? 'is-ok' : 'is-new') + '" data-i="' + i + '">' + top + selH + '<p class="ad-msg ' + (p.approved ? '' : 'is-error') + '">' + (p.approved ? (l.ai ? '✔ Producto nuevo: se creará con lo que dice el albarán. Corrígelo aquí si algo no es.' : '✔ Producto nuevo aprobado.') : 'Producto nuevo: no hay ficha. Revisa lo propuesto, corrige lo que haga falta y pulsa «Aprobar producto».') + '</p>' + agH +
         '<div class="ad-grid"><label class="ad-field"><span>Nombre</span><input class="ul-name" value="' + esc(p.name) + '"></label>' +
         '<label class="ad-field"><span>Categoría</span><input class="ul-cat" list="unCats" value="' + esc(p.cat) + '" placeholder="Vinos, Espumosos…"></label>' +
         '<label class="ad-field"><span>Se cuenta en</span><select class="ul-unit"><option value="ud"' + (p.unit === 'ud' ? ' selected' : '') + '>unidades</option><option value="kg"' + (p.unit === 'kg' ? ' selected' : '') + '>kg</option><option value="l"' + (p.unit === 'l' ? ' selected' : '') + '>L</option></select></label>' +
@@ -2037,7 +2065,7 @@
         if (lines.some(function (l) { return !l.item && !l.p.name; })) { err('Hay un producto nuevo sin nombre.'); return; }
         if (lines.some(function (l) { return !(l.pack > 0); })) { err('Cada línea necesita las unidades por envase (1 si es suelto).'); return; }
         self.disabled = true;
-        var supP = supId ? Promise.resolve(supId) : api('stock_suppliers', { method: 'POST', body: { name: supName, notes: 'Creado al registrar una entrada sin pedido' + (res && res.supplier ? ' (albarán de «' + res.supplier + '»)' : '') + '. Faltan los datos de contacto.' }, prefer: 'return=representation' }).then(function (r) { return r[0].id; });
+        var supP = supId ? Promise.resolve(supId) : api('stock_suppliers', { method: 'POST', body: { name: supName, email: validMail(sinfo.email) ? String(sinfo.email).trim() : '', phone: String(sinfo.phone || '').trim().slice(0, 40), notes: ('Creado al registrar una entrada sin pedido a partir del albarán' + (sinfo.legal_name ? ' · ' + sinfo.legal_name : '') + (sinfo.tax_id ? ' · CIF ' + sinfo.tax_id : '') + (sinfo.address ? ' · ' + sinfo.address : '') + '. Revisa los días de reparto y el plazo de pago.').slice(0, 500) }, prefer: 'return=representation' }).then(function (r) { return r[0].id; });
         supP.then(function (sid) {
           // productos nuevos (uno por nombre) y sus tarifas; el precio de la tarifa es el de la línea con cargo
           var news = {}, order = [];
