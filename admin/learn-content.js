@@ -136,6 +136,7 @@ window.ROCE_LEARN = {
         ['steps', ['Pulsa [[+ Nueva reserva]].', 'Escribe nombre, teléfono, email y **cuántos son**.', 'Elige hora y mesa (o deja que se asigne sola).', 'Guarda. Si hace falta fianza, el cliente recibe el enlace para pagar.']],
         ['h', 'Cuando llega el cliente'],
         ['steps', ['Pulsa su reserva (en la barra, en el mapa o en «Reservas del día»).', 'Pulsa [[Ha llegado]] y luego [[Sentar]].', 'Cuando pidan la cuenta, pulsa [[Cuenta pedida]].', 'Cuando se vayan, [[Terminada]] y después [[Limpiar mesa]] / [[Mesa limpia]].']],
+        ['tip', 'Más rápido: **pincha la mesa** en el mapa y, en la ventana que se abre, usa el desplegable **Estado de la reserva**: [[Ha llegado]], [[Sentado]], [[Postre]], [[Cuenta pedida]] o [[Liberar mesa]]. Se aplica al elegirlo. **Liberar mesa** sirve cuando alguien entra de paso y se va sin tomar nada: la reserva se marca como terminada y la mesa queda libre al momento.'],
         ['h', 'Otros botones útiles'],
         ['list', ['[[Editar / ampliar]]: cambia la reserva o une más mesas si son muchos.', '[[Anular]]: cancela la reserva.', '[[No vino]]: marca que no se presentó. Puede cobrarse la fianza (si tienes permiso). [[Perdonar: no cobrar]] la devuelve.', '[[Bloquear mesa]]: la quita un rato (rota, reservada para alguien…).', '[[Llamar]] y [[Escribir email]]: contactan con el cliente.', '[[Imprimir día]]: saca el listado en papel.', '[[Personalizar franjas]]: elige qué horas se ven en el mapa.']],
         ['warn', 'Cobrar una fianza por «No vino» es dinero del cliente. Solo se hace con el permiso de **Cobrar tarjetas**. Si dudas, pregunta antes.'],
@@ -271,7 +272,7 @@ window.ROCE_LEARN = {
       parts: [
         ['img', 'st-inv', 'Inventario con buscador y filtros.'],
         ['h', 'Buscar'],
-        ['p', 'Usa el buscador y el filtro de **ubicación** (cámara, almacén…). **En riesgo** te enseña solo lo que se está acabando o caduca. Cada fila dice cuánto hay, para **cuántos días** te llega (**Cobertura**), el **mínimo**, el valor y un **Estado** (Cubierto, Reponer, Rotura próxima…). [[Exportar CSV]] lo baja a Excel.'],
+        ['p', 'Usa el buscador y el filtro de **ubicación** (cámara, almacén…). **En riesgo** te enseña solo lo que se está acabando o caduca. Además puedes filtrar por **categoría**, **con o sin stock**, **estado** y **proveedor**, y **ordenar** (por ejemplo, *Más stock primero*) con el desplegable «Ordenar» o **pinchando la cabecera** de Producto, Stock, Cobertura o Valor (un segundo clic invierte el orden). [[Quitar filtros]] lo deja todo como estaba. Cada fila dice cuánto hay, para **cuántos días** te llega (**Cobertura**), el **mínimo**, el valor y un **Estado** (Cubierto, Reponer, Rotura próxima…). [[Exportar CSV]] lo baja a Excel.'],
         ['h', 'La ficha de un producto'],
         ['p', 'Pulsa el **nombre** del producto. Verás cuánto hay, cuánto cuesta, a qué proveedores se compra, el **consumo real** y la **previsión**, y **en qué artículos se usa**. Con las pastillas **1 día / 1 semana / 1 mes / personalizado** eliges el periodo.'],
         ['img', 'st-ficha', 'La ficha de un producto con el periodo a elegir.'],
@@ -431,7 +432,7 @@ window.ROCE_LEARN = {
       lead: '**ROCE Crew** (**roce.es/crew**) es la web donde cada persona del equipo ve **solo lo suyo**: sus turnos, sus vacaciones, su documentación y su nómina, y puede **pedir ausencias**. Desde aquí se le da acceso y se le sube lo que toca.',
       parts: [
         ['h', 'Dar acceso a una persona'],
-        ['steps', ['Ve a **Personal → Portal del equipo → Acceso**.', 'Escribe el **email** de la persona y pulsa [[Invitar]].', 'Le llega un email con un enlace para **crear su contraseña**. Desde entonces entra con su email y esa contraseña.', 'En la lista ves si **ya ha entrado** o si sigue **sin entrar** (puedes [[Reenviar invitación]]).']],
+        ['steps', ['Ve a **Personal → Portal del equipo → Acceso**.', 'Escribe el **email** de la persona y pulsa [[Invitar]].', 'Le llega un email con un enlace para **crear su contraseña**. Ese enlace **no caduca**: puede usarlo cuando quiera, hasta que elija su contraseña. Después entra con su email y esa contraseña.', 'En la lista ves si **ya ha entrado** o si sigue **sin entrar** (puedes [[Reenviar invitación]]).']],
         ['tip', 'Si alguien olvida la contraseña, en roce.es/crew pulsa **«He olvidado mi contraseña»** y recibe un enlace nuevo. No hace falta que se lo pidas a nadie.'],
         ['p', 'Con [[Quitar acceso]] la persona deja de poder entrar al momento. Sus nóminas y documentos siguen guardados. Quien deja la empresa (con fecha de baja en su ficha) pierde el acceso solo.'],
         ['h', 'Lo que ve cada persona'],
