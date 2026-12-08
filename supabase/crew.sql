@@ -10,6 +10,7 @@
 alter table public.hr_employees add column if not exists crew_email     text;          -- email con el que entra al portal
 alter table public.hr_employees add column if not exists crew_invited_at timestamptz;   -- cuándo se le invitó
 alter table public.hr_employees add column if not exists crew_link_at    timestamptz;   -- último enlace de acceso enviado (para no repetir en bucle)
+alter table public.hr_employees add column if not exists crew_setup_at   timestamptz;   -- cuándo eligió su contraseña (hasta entonces el enlace de la invitación no caduca)
 create unique index if not exists hr_employees_crew_email_uk on public.hr_employees (lower(crew_email)) where crew_email is not null and crew_email <> '';
 
 -- Ficha de la persona conectada: la de su email del portal o, si tiene cuenta del panel, la de su email del panel. Solo personal en activo.
@@ -205,3 +206,11 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.crew_access_status() from public, anon;
 grant execute on function public.crew_access_status() to authenticated;
+
+-- Al elegir su contraseña con el enlace de la invitación, la persona marca que ya ha terminado: el enlace deja de valer.
+create or replace function public.crew_setup_done() returns void
+language sql security definer set search_path = public as $$
+  update public.hr_employees set crew_setup_at = now() where id = public.crew_emp() and crew_setup_at is null;
+$$;
+revoke all on function public.crew_setup_done() from public, anon;
+grant execute on function public.crew_setup_done() to authenticated;
