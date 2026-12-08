@@ -79,7 +79,7 @@
   .ad-bar-cap i { display: block; height: 100%; background: var(--fg); }
 
   /* Imagen del evento */
-  .ad-img { width: 10rem; aspect-ratio: 4 / 5; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--fg); background: var(--line); }
+  .ad-img { width: 8rem; aspect-ratio: 9 / 16; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--fg); background: var(--line); }
   .ad-img img { width: 100%; height: 100%; object-fit: contain; }
   .ad-img em { font-size: 0.85rem; opacity: 0.6; }
   .ad-img-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
@@ -89,7 +89,7 @@
   .ad-modal.ie-modal { z-index: 150; align-items: center; }
   .ie-sheet { max-width: 28rem; padding: 1rem; }
   .ie-sheet h2 { font-size: 1.4rem; margin-bottom: 0.7rem; }
-  .ie-stage { position: relative; width: min(100%, 22rem, 42vh); margin: 0 auto; aspect-ratio: 4 / 5; border: 1px solid var(--fg); background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 50% / 16px 16px; touch-action: none; cursor: grab; overflow: hidden; }
+  .ie-stage { position: relative; width: min(100%, 22rem, 34vh); margin: 0 auto; aspect-ratio: 9 / 16; border: 1px solid var(--fg); background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 50% / 16px 16px; touch-action: none; cursor: grab; overflow: hidden; }
   .ie-stage.is-drag { cursor: grabbing; }
   .ie-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .ie-zoom { display: flex; align-items: center; gap: 0.75rem; margin: 0.9rem 0 0.6rem; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -465,7 +465,7 @@
           <button type="button" class="ad-btn is-ghost is-small" id="imgEdit" hidden>Encuadrar</button>
           <button type="button" class="ad-btn is-ghost is-small" id="imgRemove" hidden>Quitar</button>
         </div>
-        <p class="ad-hint">Se muestra como un cuadrado pequeño (el cartel). Con “Encuadrar” lo mueves y le haces zoom; se comprime sola, da igual lo que pese la foto.</p>
+        <p class="ad-hint">Se muestra pequeño y vertical (formato historia de Instagram, 1080×1920). Con “Encuadrar” lo mueves y le haces zoom; se comprime sola, da igual lo que pese la foto.</p>
       </div>
       <label class="ad-field full"><span>Texto del precio (opcional)</span><input type="text" id="fLabelEs" placeholder="p. ej. 10 € · incluye primera copa"><p class="ad-hint">Si lo dejas vacío sale “Entrada libre” o “X € por persona”.</p></label>
       <label class="ad-field full"><span>Identificador en la dirección</span><input type="text" id="fId" pattern="[a-z0-9-]{3,60}" required><p class="ad-hint">Solo minúsculas, números y guiones. No se puede cambiar después.</p></label>
@@ -800,8 +800,8 @@
     $('imgEdit').hidden = !src;
   }
   // ─── Editor de encuadre ─────────────────────────────────────────────
-  // Se mueve y se hace zoom a la imagen dentro de un rectángulo vertical 4:5 (formato cartel); al aplicar
-  // se exporta a 1080×1350 en JPG (comprimido solo, pese lo que pese el original).
+  // Se mueve y se hace zoom a la imagen dentro de un rectángulo vertical 9:16 (el mismo formato que las historias de Instagram); al aplicar
+  // se exporta a 1080×1920 en JPG (comprimido solo, pese lo que pese el original).
   var ie = { img: null, W: 0, H: 0, s: 1, ox: 0, oy: 0, fit: 1, fill: 1, max: 4, bg: '#ffffff', pts: {}, pinch: 0 };
   function ieClamp() {
     var w = ie.img.naturalWidth * ie.s, h = ie.img.naturalHeight * ie.s;
@@ -1872,7 +1872,7 @@
 <script src="/admin/mesas-stats.js?v=2"></script>
 <script src="/admin/stock.js?v=17"></script>
 <script src="/admin/hr.js?v=4"></script>
-<script src="/admin/learn-content.js?v=3"></script>
+<script src="/admin/learn-content.js?v=4"></script>
 <script src="/admin/learn.js?v=1"></script>
 </body>
 </html>

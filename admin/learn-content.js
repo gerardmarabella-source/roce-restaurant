@@ -74,7 +74,7 @@ window.ROCE_LEARN = {
       parts: [
         ['img', 'eventos', 'La lista de eventos. Cada fila tiene sus botones.'],
         ['h', 'Crear un evento'],
-        ['steps', ['Pulsa [[+ Nuevo evento]] (arriba a la derecha).', 'Rellena el **título** en español y en inglés, y una descripción corta.', 'Elige el **ambiente** (Restaurant & Cocktails o Coffee, Bakery & Kitchen), la **fecha y hora** y la **duración**.', 'Pon el **precio**, el **IVA** y las **plazas** (cuánta gente cabe).', 'Sube una **imagen de cabecera** y pulsa **Encuadrar** para elegir qué parte se ve.', 'Deja marcado **Publicado** solo cuando esté todo listo.', 'Pulsa [[Guardar]].']],
+        ['steps', ['Pulsa [[+ Nuevo evento]] (arriba a la derecha).', 'Rellena el **título** en español y en inglés, y una descripción corta.', 'Elige el **ambiente** (Restaurant & Cocktails o Coffee, Bakery & Kitchen), la **fecha y hora** y la **duración**.', 'Pon el **precio**, el **IVA** y las **plazas** (cuánta gente cabe).', 'Sube el **cartel** y pulsa **Encuadrar** para elegir qué parte se ve. Es **vertical, 1080×1920** (el mismo formato que las historias de Instagram): puedes subir el mismo archivo.', 'Deja marcado **Publicado** solo cuando esté todo listo.', 'Pulsa [[Guardar]].']],
         ['h', 'Los botones de cada evento'],
         ['list', ['[[Ver reservas]]: te lleva a quién ha comprado.', '[[Editar]]: cambiar cualquier dato.', '[[Duplicar]]: copia un evento (muy útil si lo repites cada semana). Solo cambia la fecha.', '[[Publicar]] / [[Despublicar]]: lo muestra o lo esconde de la web, sin borrarlo.', '[[Borrar]]: lo elimina del todo. Si ya tiene reservas o listas, el panel **no te deja** y te dice qué hacer antes.']],
         ['h', 'Opciones que pueden confundir'],
