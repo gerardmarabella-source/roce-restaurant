@@ -170,3 +170,11 @@ Cada compra tiene un **código secreto** (`bookings.ticket_token`, 32 caracteres
 - Aviso a ROCE: email de Web3Forms (respaldo, se puede quitar cuando todo esté probado).
 - Hay que reflejarlo en la **política de privacidad** (encargados del tratamiento:
   Supabase y Brevo) antes de abrir las reservas al público.
+
+## Portal del equipo (roce.es/crew)
+Cada empleado entra con su email y su contraseña y ve **solo lo suyo**: turnos, vacaciones (y pide ausencias), documentos y nóminas.
+- **Una vez**: ejecuta `supabase/crew.sql` en el SQL Editor (después de `hr.sql` y `hr_ausencias_solicitud.sql`). Crea el almacén privado `crew-docs`, las tablas `hr_documents` y `hr_payslips` y las funciones `crew_*`.
+- **Funciones** (Edge Functions): publica `crew-invite` y `crew-payslips` (nuevas) y vuelve a publicar `hr-absence-email` (ahora acepta solicitudes hechas desde el portal). Necesitan `BREVO_API_KEY` (avisos por email) y, para leer las nóminas con IA, `ANTHROPIC_API_KEY` (opcional `PAYSLIP_MODEL`).
+- **Invitar**: Panel → Personal → Portal del equipo → Acceso. El email lleva un enlace de un solo uso a `roce.es/crew/?t=…` para crear la contraseña (no hace falta tocar las «URL permitidas» de Supabase Auth).
+- **Nóminas**: un solo PDF al mes (Portal del equipo → Nóminas). Se reparte por personas, se publica y el PDF original se borra.
+- **Seguridad**: los usuarios del portal no están en `admins`, así que ninguna regla del panel (`has_tab`) les da acceso; reciben los datos solo por funciones que filtran por su ficha (`crew_emp()`, que exige el email confirmado). Los archivos son privados y se abren con enlaces temporales (5 min). «Confirm email» debe seguir activado en Supabase Auth.

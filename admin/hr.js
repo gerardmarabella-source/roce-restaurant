@@ -14,7 +14,7 @@
   var KINDS = { indefinido: 'Indefinido', temporal: 'Temporal', fijo_discontinuo: 'Fijo discontinuo', practicas: 'Prácticas', formacion: 'Formación', obra: 'Obra o servicio', otro: 'Otro' };
   var AUS = { vacaciones: 'Vacaciones', baja: 'Baja médica', permiso: 'Permiso retribuido', asuntos: 'Asuntos propios', otro: 'Otra' };
   var AUC = { vacaciones: '#3b82c4', baja: '#d23b2f', permiso: '#8a63c8', asuntos: '#d98a0b', otro: '#888' };
-  var VIEWS = [['hoy', 'Hoy'], ['eq', 'Personas'], ['tur', 'Turnos'], ['aus', 'Vacaciones y ausencias'], ['fic', 'Fichajes'], ['cos', 'Coste de personal']];
+  var VIEWS = [['hoy', 'Hoy'], ['eq', 'Personas'], ['tur', 'Turnos'], ['aus', 'Vacaciones y ausencias'], ['fic', 'Fichajes'], ['cos', 'Coste de personal'], ['por', 'Portal del equipo']];
   var H = { view: 'hoy', loaded: false, emp: [], priv: {}, con: [], terms: [], pay: [], ms: [], hol: [], shifts: [], abs: [], punches: [], pins: {}, wh: {}, set: {}, sec: {}, week: null, month: null, pr: null, fq: '', showOff: false, fArea: '', fEmp: '', logged: {}, q: '' };
 
   // ─── Utilidades ─────────────────────────────────────────────────────
@@ -184,7 +184,9 @@
   function render() {
     var b = document.getElementById('hrBody'); if (!b) return;
     root.querySelectorAll('[data-hv]').forEach(function (c) { c.setAttribute('aria-pressed', String(c.dataset.hv === H.view)); });
-    ({ hoy: vHoy, eq: vEq, tur: vTur, aus: vAus, fic: vFic, cos: vCos })[H.view](b); badges();
+    var ext = (A.hrExt || {})[H.view];
+    if (ext) ext(b, { emp: H.emp, reload: reload, modal: modal }); else ({ hoy: vHoy, eq: vEq, tur: vTur, aus: vAus, fic: vFic, cos: vCos })[H.view](b);
+    badges();
   }
   function enter() {
     shell(); var b = document.getElementById('hrBody'); if (!H.loaded) b.innerHTML = '<div class="sk-skel" aria-busy="true"><i></i><i></i><i></i></div>';
