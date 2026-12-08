@@ -43,6 +43,10 @@
 .hr-row:hover td { background: var(--pro-fill); }
 .hr-row.is-off td { opacity: 0.55; }
 .hr-over { color: var(--sk-red); font-weight: 700; }
+.hr-ot { display: flex; flex-direction: column; gap: 0.2rem; margin: 0.6rem 0; padding: 0.6rem 0.85rem; border-radius: 10px; border-left: 4px solid var(--sk-red); background: rgba(210, 59, 47, 0.08); font-size: 0.92rem; line-height: 1.45; }
+.hr-ot b { color: var(--sk-red); }
+.hr-ot small { color: var(--pro-soft); }
+.hr-ot.is-ok { border-left-color: #1f8f4e; background: rgba(31, 143, 78, 0.08); }
 .hr-pin { font-size: 3rem; letter-spacing: 0.3em; text-align: center; font-variant-numeric: tabular-nums; margin: 1rem 0; font-family: var(--display); }
 .hr-url { width: 100%; max-width: 38rem; padding: 0.55rem 0.7rem; border: 1px solid var(--pro-line); border-radius: 8px; background: transparent; font: inherit; font-size: 0.88rem; }
 .hr-sheet { max-width: 46rem; }

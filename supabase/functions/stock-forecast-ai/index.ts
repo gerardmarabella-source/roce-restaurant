@@ -75,7 +75,7 @@ async function ask(tool: { name: string }, prompt: string, maxTokens: number) {
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, tools: [tool], tool_choice: { type: 'tool', name: tool.name }, messages: [{ role: 'user', content: prompt }] }),
+    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, tools: [tool], tool_choice: { type: 'auto' }, messages: [{ role: 'user', content: prompt + '\n\nResponde SOLO llamando a la herramienta ' + tool.name + '.' }] }),
   });
   if (!r.ok) { console.error('anthropic', r.status, (await r.text()).slice(0, 300)); return { error: 'read_failed', status: r.status }; }
   const out = await r.json();

@@ -75,12 +75,12 @@ Deno.serve(async (req) => {
       model: MODEL,
       max_tokens: 3000,
       tools: [TOOL],
-      tool_choice: { type: 'tool', name: 'registrar_albaran' },
+      tool_choice: { type: 'auto' },   // este modelo no admite forzar la herramienta: se le pide en el texto
       messages: [{
         role: 'user',
         content: [
           { type: 'image', source: { type: 'base64', media_type: media, data: image } },
-          { type: 'text', text: 'Esto es la foto de un albarán de entrega de un proveedor de un restaurante en España. Lee todas las líneas de producto con su cantidad entregada y, si constan, unidad y precio. No inventes nada: si un dato no se lee con claridad, déjalo vacío o null. Los números van con punto decimal (1,5 → 1.5).' + (hint ? '\nPedido que se espera (solo como ayuda para interpretar abreviaturas, no copies de aquí lo que no esté en el albarán):\n' + hint : '') },
+          { type: 'text', text: 'Esto es la foto de un albarán de entrega de un proveedor de un restaurante en España. Lee todas las líneas de producto con su cantidad entregada y, si constan, unidad y precio. No inventes nada: si un dato no se lee con claridad, déjalo vacío o null. Los números van con punto decimal (1,5 → 1.5). Responde SOLO llamando a la herramienta registrar_albaran.' + (hint ? '\nPedido que se espera (solo como ayuda para interpretar abreviaturas, no copies de aquí lo que no esté en el albarán):\n' + hint : '') },
         ],
       }],
     }),
