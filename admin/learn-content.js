@@ -276,6 +276,7 @@ window.ROCE_LEARN = {
         ['h', 'La ficha de un producto'],
         ['p', 'Pulsa el **nombre** del producto. Verás cuánto hay, cuánto cuesta, a qué proveedores se compra, el **consumo real** y la **previsión**, y **en qué artículos se usa**. Con las pastillas **1 día / 1 semana / 1 mes / personalizado** eliges el periodo.'],
         ['img', 'st-ficha', 'La ficha de un producto con el periodo a elegir.'],
+        ['p', 'Abajo de la ficha, [[Crear escandallo Ágora]] sirve para colgar el producto de lo que vendes en el TPV (una copa, un chupito, un plato). El panel **propone** los productos de Ágora que se parecen por el nombre y deja el escandallo ya montado (este producto como ingrediente, con la cantidad según el formato: una copa = 0,1 botella). Si ninguno sirve, **búscalo a mano** por nombre o familia. Antes de guardar puedes cambiar cantidades y añadir más ingredientes.'],
         ['h', 'Contar lo que hay (recuento)'],
         ['steps', ['Cuenta con las manos lo que hay.', 'Pulsa [[Recuento]] y escribe la cantidad real de cada producto.', 'Pulsa [[Guardar recuento]]. Si no coincide con el panel, queda como **ajuste** y se ve quién lo hizo.']],
         ['warn', 'Los **recuentos, mermas y ajustes** necesitan un permiso aparte (**Recuento y ajustes**). Si no lo tienes, pídeselo a quien administra el equipo.'],

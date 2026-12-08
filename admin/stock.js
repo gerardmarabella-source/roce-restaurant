@@ -1089,8 +1089,9 @@
         var s = sup[o.supplier_id];
         return '<tr><td>' + esc(s ? s.name : '—') + (i === 0 && offs.length > 1 ? ' <span class="sk-tag sk-grn">más barato</span>' : '') + '</td><td>' + esc(o.format || '') + '</td><td class="nowrap">' + eur(+o.price_cents) + '</td><td class="nowrap">' + eurU(offCost(o)) + '</td><td>' + (+o.rrp_cents ? eur(+o.rrp_cents) : '—') + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<p class="ad-meta">Sin tarifa de ningún proveedor.</p>') + (hist.length ? '<p class="ad-meta" style="margin-top:.6rem"><b>Cambios de precio:</b> ' + hist.slice(0, 6).map(function (e) { return fmtD(e.d) + ' ' + eurU(e.c) + '/' + unit(it) + (sup[e.sup] ? ' (' + esc(sup[e.sup].name) + ')' : ''); }).join(' · ') + '</p>' : '') + '</div>' +
-      '<div class="sk-act">' + (can('stock_edit') ? '<button type="button" class="ad-btn is-small" data-edit>Editar producto</button>' : '') + '<button type="button" class="ad-btn is-small is-ghost" data-close>Cerrar</button></div>', function (m) {
+      '<div class="sk-act">' + (can('stock_edit') ? '<button type="button" class="ad-btn is-small" data-edit>Editar producto</button>' : '') + (can('stock_edit') && agUnits().list.length ? '<button type="button" class="ad-btn is-small is-ghost" data-agsc>Crear escandallo Ágora</button>' : '') + '<button type="button" class="ad-btn is-small is-ghost" data-close>Cerrar</button></div>', function (m) {
       var ed = m.querySelector('[data-edit]'); if (ed) ed.addEventListener('click', function () { m.remove(); openItem(it); });
+      var ags = m.querySelector('[data-agsc]'); if (ags) ags.addEventListener('click', function () { m.remove(); openAgPick(it); });
     });
     var rids = dedupe(uses.map(function (x) { return x.r.id; }));
     // Los movimientos y las ventas se piden para el tramo pasado que haga falta; solo se vuelve a pedir si se amplía hacia atrás.
@@ -1640,8 +1641,51 @@
     return '<label class="ad-field"><span>Producto de Ágora (enlaza el precio)</span><select id="rcAg"><option value="|">Sin enlazar</option>' + (known ? '' : '<option value="' + esc(cur) + '" selected>Código ' + esc(cur.replace(/\|$/, '')) + ' (ya no está en el catálogo)</option>') +
       Object.keys(by).sort().map(function (f) { return '<optgroup label="' + esc(f) + '">' + by[f].map(function (u) { var k = u.pid + '|' + u.fmt; return '<option value="' + esc(k) + '" data-p="' + u.price + '" data-l="' + esc(u.label) + '"' + (k === cur ? ' selected' : '') + '>' + esc(u.label) + ' · ' + eur(u.price) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select></label>';
   }
+  // Desde la ficha de un producto: «Crear escandallo Ágora». Se proponen los productos de Ágora que parecen ser este (por el nombre) con el
+  // escandallo ya montado (este producto como ingrediente, la cantidad según el formato: una copa = 0,1 botella…); si ninguno sirve, se busca a mano.
+  function openAgPick(it) {
+    var U = agUnits().list;
+    function toks(t) { return norm(t).replace(/[^a-z0-9ñ ]/g, ' ').split(/\s+/).filter(function (w) { return w.length >= 3 && !/^\d/.test(w) && !/^(los|las|del|con|sin|para|por|cl|ml|ltr|lt)$/.test(w); }); }
+    function lineFor(u) {   // cantidad del producto en una venta de esta unidad (en la unidad base del producto)
+      var q = +u.ratio > 0 ? +u.ratio : 1;
+      if (it.unit === 'ud') return { item_id: it.id, qty: q };
+      var m = /(\d+(?:[.,]\d+)?)\s*(cl|ml|l|lt|litros?)\b/i.exec(it.name || '');   // «70 cl» → litros del envase
+      if (m && it.unit === 'l') { var v = parseFloat(m[1].replace(',', '.')), k = m[2].toLowerCase(); return { item_id: it.id, qty: q * (k === 'cl' ? v / 100 : k === 'ml' ? v / 1000 : v) }; }
+      return { item_id: it.id, qty: '' };
+    }
+    var pt = toks(it.name), df = {};
+    pt.forEach(function (w) { df[w] = U.filter(function (u) { return toks(u.label + ' ' + u.fam).indexOf(w) !== -1; }).length; });
+    var tot = pt.reduce(function (n, w) { return n + (df[w] ? 1 / df[w] : 0); }, 0);
+    var sug = U.map(function (u) { var ut = toks(u.label + ' ' + u.fam), sc = 0; pt.forEach(function (w) { if (ut.indexOf(w) !== -1) sc += 1 / df[w]; }); return { u: u, sc: sc }; })
+      .filter(function (x) { return x.sc > 0; }).sort(function (a, b2) { return b2.sc - a.sc; }).slice(0, 6);
+    var mine = {}; S.lines.forEach(function (l) { if (l.item_id === it.id) mine[l.recipe_id] = 1; });
+    function rowH(u, top) {
+      var rs = recipesOf(u), has = rs.length, withMe = rs.some(function (r) { return mine[r.id]; });
+      return '<tr><td><b>' + esc(u.label) + '</b><br><span class="ad-meta">' + esc(u.fam) + '</span></td><td class="nowrap">' + (u.price ? eur(u.price) : '—') + '</td><td>' + (top ? '<span class="sk-tag sk-grn">Sugerido</span> ' : '') + (has ? '<span class="sk-tag sk-gry">' + (withMe ? 'Ya lleva este producto' : 'Ya tiene escandallo') + '</span>' : '') + '</td><td class="nowrap">' +
+        (has ? btn('data-ap="edit" data-key="' + esc(u.pid + '|' + u.fmt) + '"', 'Editar el existente', 'is-ghost') : btn('data-ap="new" data-key="' + esc(u.pid + '|' + u.fmt) + '"', 'Crear escandallo')) + '</td></tr>';
+    }
+    var m = modal('<h2 class="ad-sub">Crear escandallo en Ágora</h2><p class="ad-meta">Producto: <b>' + esc(it.name) + '</b>. Elige a qué producto de Ágora corresponde; el escandallo se monta con este producto como ingrediente y tú lo revisas antes de guardar.</p>' +
+      '<div class="st-card"><h3>Propuestos</h3>' + (sug.length ? '<div class="ad-table-wrap"><table class="ad-table"><tbody>' + sug.map(function (x, i) { return rowH(x.u, i === 0 && tot > 0 && x.sc >= tot / 2); }).join('') + '</tbody></table></div>' : '<p class="ad-meta">No hay ningún producto de Ágora que se parezca por el nombre. Búscalo a mano aquí abajo.</p>') + '</div>' +
+      '<div class="st-card"><h3>Buscar a mano</h3><input type="search" id="apQ" class="sk-in" style="width:100%" placeholder="Nombre del producto o la familia en Ágora…" autocomplete="off"><div id="apRes" class="ad-table-wrap"></div></div>' +
+      '<div class="sk-act"><button type="button" class="ad-btn is-small is-ghost" data-close>Cerrar</button></div>', function (m) {
+      var res = m.querySelector('#apRes');
+      m.querySelector('#apQ').addEventListener('input', function () {
+        var w = norm(this.value).trim().split(/\s+/).filter(Boolean);
+        if (!w.length) { res.innerHTML = ''; return; }
+        var hit = U.filter(function (u) { var k = norm(u.label + ' ' + u.fam); return w.every(function (x) { return k.indexOf(x) !== -1; }); });
+        res.innerHTML = hit.length ? '<table class="ad-table"><tbody>' + hit.slice(0, 15).map(function (u) { return rowH(u, false); }).join('') + '</tbody></table>' + (hit.length > 15 ? '<p class="ad-meta">Hay ' + hit.length + ' resultados; escribe más para afinar.</p>' : '') : '<p class="ad-empty">Nada coincide.</p>';
+      });
+      m.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-ap]'); if (!b) return;
+        var u = agUnits().map[b.dataset.key]; if (!u) return;
+        m.remove();
+        if (b.dataset.ap === 'edit') { var r = recipesOf(u)[0]; if (r) openRecipe(r); return; }
+        var pre = {}; Object.keys(u).forEach(function (k) { pre[k] = u[k]; }); pre.line = lineFor(u); openRecipe(null, pre);
+      });
+    });
+  }
   function openRecipe(r, pre) {
-    var ls = r ? S.lines.filter(function (l) { return l.recipe_id === r.id; }) : [];
+    var ls = r ? S.lines.filter(function (l) { return l.recipe_id === r.id; }) : pre && pre.line ? [pre.line] : [];
     function row(l) {
       l = l || {}; var it = byId(S.items, l.item_id), mult = it && it.unit !== 'ud' ? 1000 : 1;
       return '<tr><td><select class="rl-it">' + activeItems().map(function (i) { return '<option value="' + i.id + '" data-u="' + i.unit + '"' + (l.item_id === i.id ? ' selected' : '') + '>' + esc(i.name) + ' (' + unit(i) + ')</option>'; }).join('') + '</select></td><td><input class="rl-q sk-in" type="number" step="any" min="0" value="' + (l.qty ? +l.qty * mult : '') + '"> <span class="rl-u ad-meta">' + (it ? (it.unit === 'kg' ? 'g' : it.unit === 'l' ? 'ml' : 'ud') : 'g/ml/ud') + '</span></td><td><button type="button" class="ad-btn is-small is-ghost is-danger" data-delrow>×</button></td></tr>';
