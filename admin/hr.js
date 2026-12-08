@@ -110,7 +110,13 @@
   }
   function activeEmps(date) { date = date || today(); return H.emp.filter(function (e) { return e.active && (!e.ended_on || e.ended_on >= date); }); }
   function contractAt(id, d) { var c = H.con.filter(function (x) { return x.employee_id === id && x.starts_on <= d && (!x.ends_on || x.ends_on >= d); }); return c.length ? c[c.length - 1] : (H.con.filter(function (x) { return x.employee_id === id; }).pop() || null); }
-  function termsAt(id, d) { var t = H.terms.filter(function (x) { return x.employee_id === id && x.from_date <= d; }); return t.length ? t[t.length - 1] : null; }
+  // Condiciones de pago vigentes en la fecha. Con soon=true y sin ninguna vigente (alta futura, p. ej. mañana) devuelve las primeras que tenga,
+  // para no mostrar «sin sueldo»; los cálculos por mes pasado NO lo usan (no deben contar a quien aún no había entrado).
+  function termsAt(id, d, soon) {
+    var all = H.terms.filter(function (x) { return x.employee_id === id; }), t = all.filter(function (x) { return x.from_date <= d; });
+    if (t.length) return t[t.length - 1];
+    return soon && all.length ? all.slice().sort(function (x, y) { return x.from_date < y.from_date ? -1 : 1; })[0] : null;
+  }
   function weeklyH(id) { var c = contractAt(id, today()); if (c) return +c.weekly_hours; return H.wh[id] ? +H.wh[id].weekly_hours : null; }
   function vacDays(id) { var c = contractAt(id, today()); if (c) return +c.vacation_days; return H.wh[id] ? +H.wh[id].vacation_days : 30; }
   // Vacaciones generadas en el año: los 30 días del contrato son de un año entero y se van generando con el tiempo trabajado.
@@ -138,7 +144,7 @@
   }
   // Coste por hora trabajada = coste anual para la empresa ÷ horas reales al año.
   function costHour(id, d) {
-    var t = termsAt(id, d || today()); if (!t) return null;
+    var t = termsAt(id, d || today(), !d); if (!t) return null;
     var hy = hoursYear(id, (d || today()).slice(0, 4)); if (!hy || hy.h <= 0) return null;
     var ey = employerYear(t); return { perHour: ey / hy.h, year: ey, hours: hy.h, est: hy.est, terms: t };
   }
@@ -292,7 +298,7 @@
     return '<label class="ad-field"><span>Reporta a</span><select id="fMgr">' + (all ? '<option value="">Nadie (Dirección)</option>' : '') + H.emp.filter(function (x) { return x.id !== e.id && (x.active || x.id === cur); }).map(function (x) { return '<option value="' + x.id + '"' + (x.id === cur ? ' selected' : '') + '>' + esc(ename(x)) + (x.job_title ? ' · ' + esc(x.job_title) : '') + '</option>'; }).join('') + '</select></label>';
   }
   function empForm(e) {
-    var p = e && H.priv[e.id] || {}, c = e && contractAt(e.id, today()) || {}, t = e && termsAt(e.id, today()) || {}, isNew = !e; e = e || { active: true, area: 'sala', color: '#' + ('00000' + Math.floor(Math.random() * 0xcccccc).toString(16)).slice(-6), started_on: today() };
+    var p = e && H.priv[e.id] || {}, c = e && contractAt(e.id, today()) || {}, t = e && termsAt(e.id, today(), true) || {}, isNew = !e; e = e || { active: true, area: 'sala', color: '#' + ('00000' + Math.floor(Math.random() * 0xcccccc).toString(16)).slice(-6), started_on: today() };
     function f(id, label, val, type, extra) { return '<label class="ad-field"><span>' + label + '</span><input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(val == null ? '' : val) + '" ' + (extra || '') + '></label>'; }
     function sel(id, label, opts, val) { return '<label class="ad-field"><span>' + label + '</span><select id="' + id + '">' + Object.keys(opts).map(function (k) { return '<option value="' + k + '"' + (k === val ? ' selected' : '') + '>' + esc(opts[k]) + '</option>'; }).join('') + '</select></label>'; }
     var h = '<h2 class="ad-sub">' + (isNew ? 'Nueva persona' : esc(ename(e))) + '</h2><div class="ad-grid">' +
