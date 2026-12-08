@@ -420,7 +420,7 @@ window.ROCE_LEARN = {
       lead: 'Muestra el coste del equipo y el porcentaje que representa sobre lo que vendemos. Es **información muy delicada**.',
       parts: [
         ['img', 'hr-cos', 'Coste de personal (datos de ejemplo).'],
-        ['steps', ['Cada mes, la gestoría manda el archivo de **costes** (Coste.xls).', 'Pulsa [[Importar nóminas (Excel)]] y elige el archivo. El panel lo lee en tu ordenador; no se sube.', 'Escribe las **ventas netas del mes**.', 'Mira el **% de coste sobre ventas**, mes a mes (últimos 6 meses).']],
+        ['steps', ['Cada mes, la gestoría manda el archivo de **costes** (Coste.xls).', 'Pulsa [[Importar nóminas (Excel)]] y elige el archivo. El panel lo lee en tu ordenador; no se sube.', 'Si tienes el **PDF con todas las nóminas** del mes, añádelo en el mismo paso (campo «PDF con las nóminas»). Al importar, el panel lo **reparte por persona** y te lo enseña para que lo compruebes.', 'Revisa a quién va cada nómina y pulsa [[Publicar]]: cada persona la ve en su ROCE Crew y recibe un **email** diciendo que su nómina del mes ya está disponible.', 'Escribe las **ventas netas del mes**.', 'Mira el **% de coste sobre ventas**, mes a mes (últimos 6 meses).']],
         ['p', 'A final de mes llega un **email recordatorio** a Gerard para que se suba el coste. No avisa si ya está todo hecho.'],
         ['red', 'No saques capturas de esta pantalla ni la compartas. Son sueldos reales.']
       ]
