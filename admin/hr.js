@@ -157,7 +157,16 @@
     return out;
   }
   function shiftMin(s) { return s.end_min - s.start_min; }
-  function weekHours(id, wk) { var n = 0; for (var i = 0; i < 7; i++) H.shifts.forEach(function (s) { if (s.employee_id === id && s.day === addDays(wk, i)) n += shiftMin(s); }); return n; }
+  function weekHours(id, wk, skip) { var n = 0; for (var i = 0; i < 7; i++) H.shifts.forEach(function (s) { if (s.employee_id === id && s.day === addDays(wk, i) && s.id !== skip) n += shiftMin(s); }); return n; }
+  // Horas por encima del contrato en una semana (lunes–domingo) y lo que cuestan. El coste solo se calcula con permiso de sueldos (hr_pay).
+  // Se paga como mínimo igual que la hora normal (Estatuto de los Trabajadores, art. 35); el recargo de la empresa se ajusta en «Recargo».
+  function otFactor() { var v = +H.set.overtime_factor; return v >= 1 && v <= 3 ? v : 1; }
+  function otInfo(id, wk, plusMin, skip) {
+    var w = weeklyH(id); if (!w) return null;
+    var wm = weekHours(id, wk, skip) + (plusMin || 0), over = Math.max(0, wm - w * 60), ch = can('hr_pay') ? costHour(id, wk) : null;
+    return { w: w, wm: wm, over: over, part: w < 40, per: ch ? ch.perHour * otFactor() : null, cost: ch ? over / 60 * ch.perHour * otFactor() : null };
+  }
+  function otWord(o) { return o.part ? 'por encima del contrato (horas complementarias)' : 'de horas extra'; }
   function absOn(id, d) { return H.abs.filter(function (a) { return a.employee_id === id && a.status !== 'rechazada' && a.starts_on <= d && a.ends_on >= d; })[0] || null; }
   function absDaysIn(id, kind, y) { var n = 0; H.abs.forEach(function (a) { if (a.employee_id !== id || a.kind !== kind || a.status !== 'aprobada') return; var s = a.starts_on < y + '-01-01' ? y + '-01-01' : a.starts_on, e = a.ends_on > y + '-12-31' ? y + '-12-31' : a.ends_on; if (e >= s) n += inclusiveDays(s, e); }); return n; }
   function payMonth(m) { return H.pay.filter(function (p) { return monthOf(p.period_start) === m; }); }
@@ -333,7 +342,10 @@
     var head = '<div class="ad-bar hr-bar"><button class="ad-btn is-small is-ghost" data-hr="wk" data-n="-1" type="button">←</button><b class="hr-wk">' + fmtD(wk) + ' – ' + fmtD(addDays(wk, 6)) + '</b><button class="ad-btn is-small is-ghost" data-hr="wk" data-n="1" type="button">→</button><button class="ad-btn is-small is-ghost" data-hr="wk" data-n="0" type="button">Hoy</button><span class="sk-sp"></span>' +
       (edit ? '<button class="ad-btn is-small is-ghost" data-hr="wk-copy" type="button">Copiar semana anterior</button>' : '') + '<button class="ad-btn is-small is-ghost" data-hr="print" type="button">Imprimir</button></div>';
     if (!E.length) { b.innerHTML = head + none('No hay personas activas. Añádelas en «Personas».'); return; }
-    b.innerHTML = head + '<div class="ad-table-wrap"><table class="ad-table hr-grid"><thead><tr><th>Persona</th>' + days.map(function (d) { return '<th class="' + (d === today() ? 'is-today' : '') + '">' + fmtD(d) + '</th>'; }).join('') + '<th>Total</th></tr></thead><tbody>' +
+    var ots = E.map(function (e) { var o = otInfo(e.id, wk); return o && o.over > 0 ? { e: e, o: o } : null; }).filter(Boolean), otTot = ots.reduce(function (n, x) { return n + x.o.over; }, 0), otCost = ots.reduce(function (n, x) { return n + (x.o.cost || 0); }, 0);
+    var otBox = ots.length ? '<div class="hr-ot"><b>' + hrs(otTot) + ' de horas extra esta semana' + (cost && otCost ? ' · ≈ ' + eur0(Math.round(otCost)) + ' de coste' : '') + '</b><span>' + ots.map(function (x) { return esc(x.e.first_name) + ' +' + hrs(x.o.over) + (cost && x.o.cost ? ' (≈ ' + eur0(Math.round(x.o.cost)) + ')' : ''); }).join(' · ') + '</span>' +
+      (cost ? '<small>Se valora a ' + (otFactor() === 1 ? 'lo que cuesta la hora normal' : 'la hora normal × ' + dec(otFactor(), 2).replace(',00', '')) + '.' + (can('hr_edit') ? ' <button type="button" class="ad-btn is-small is-ghost" data-hr="ot-factor">Cambiar recargo</button>' : '') + '</small>' : '') + '</div>' : '';
+    b.innerHTML = head + otBox + '<div class="ad-table-wrap"><table class="ad-table hr-grid"><thead><tr><th>Persona</th>' + days.map(function (d) { return '<th class="' + (d === today() ? 'is-today' : '') + '">' + fmtD(d) + '</th>'; }).join('') + '<th>Total</th></tr></thead><tbody>' +
       E.map(function (e) {
         var wm = weekHours(e.id, wk), w = weeklyH(e.id);
         return '<tr><th class="hr-who">' + dot(e) + esc(ename(e)) + '</th>' + days.map(function (d) {
@@ -341,7 +353,7 @@
           return '<td class="hr-cell' + (a ? ' is-abs' : '') + '"' + (edit ? ' data-hr="shift-add" data-emp="' + e.id + '" data-day="' + d + '"' : '') + '>' + (a ? '<span class="hr-abs" style="background:' + AUC[a.kind] + '">' + esc(AUS[a.kind]) + '</span>' : '') + S.map(function (s) {
             return '<button type="button" class="hr-shift" data-hr="shift-edit" data-id="' + s.id + '">' + mins(s.start_min) + '–' + mins(s.end_min) + (s.area ? '<small>' + esc(s.area) + '</small>' : '') + '</button>';
           }).join('') + '</td>';
-        }).join('') + '<td class="nowrap"><b>' + hrs(wm) + '</b>' + (w ? '<br><small class="' + (wm / 60 > w + 0.01 ? 'hr-over' : '') + '">de ' + dec(w, 1) + ' h</small>' : '') + '</td></tr>';
+        }).join('') + '<td class="nowrap"><b>' + hrs(wm) + '</b>' + (w ? '<br><small class="' + (wm / 60 > w + 0.01 ? 'hr-over' : '') + '">de ' + dec(w, 1) + ' h' + (wm / 60 > w + 0.01 ? ' · +' + hrs(wm - w * 60) : '') + '</small>' : '') + '</td></tr>';
       }).join('') + '</tbody><tfoot><tr><th>Total</th>' + tot.map(function (x) { return '<td><b>' + hrs(x.m) + '</b><br><small>' + x.n + (x.n === 1 ? ' turno' : ' turnos') + '</small>' + (cost && x.c ? '<br><small>' + eur0(Math.round(x.c)) + '</small>' : '') + '</td>'; }).join('') + '<td><b>' + hrs(tot.reduce(function (n, x) { return n + x.m; }, 0)) + '</b>' + (cost ? '<br><small>' + eur0(Math.round(tot.reduce(function (n, x) { return n + x.c; }, 0))) + '</small>' : '') + '</td></tr></tfoot></table></div>' +
       '<p class="ad-meta hr-note">' + (edit ? 'Pulsa en un día para añadir un turno, o en un turno para cambiarlo. ' : '') + 'El aviso en rojo marca más horas de las del contrato.' + (cost ? ' Bajo los totales se ve el coste previsto de personal.' : '') + '</p>';
   }
@@ -353,6 +365,10 @@
     var next = H.shifts.filter(function (x) { return x.employee_id === emp && x.day === addDays(day, 1) && x.id !== skipId; }).reduce(function (n, x) { return Math.min(n, x.start_min + 1440); }, 99999);
     if (next < 99999 && next - e < 720) w.push('Descansa menos de 12 horas hasta el turno del día siguiente.');
     var a = absOn(emp, day); if (a) w.push('Está de ' + AUS[a.kind].toLowerCase() + ' ese día.');
+    var dayMin = same.reduce(function (n, x) { return n + shiftMin(x); }, 0) + (e - s);
+    if (dayMin > 540) w.push('Trabajaría ' + hrs(dayMin) + ' ese día: el máximo de jornada diaria es de 9 horas (salvo lo que diga el convenio).');
+    var o = otInfo(emp, monday(day), e - s, skipId);
+    if (o && o.over > 0) w.push('Con este turno llegaría a ' + hrs(o.wm) + ' esta semana (contrato: ' + dec(o.w, 1) + ' h): ' + hrs(o.over) + ' ' + otWord(o) + (o.cost != null ? ', ≈ ' + eur(Math.round(o.cost)) + ' de coste' : '') + '.');
     return w;
   }
   function openShift(id, emp, day) {
@@ -361,9 +377,16 @@
     function tm(m) { m = m % 1440; return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
     modal('<h2 class="ad-sub">' + (s ? 'Cambiar turno' : 'Nuevo turno') + '</h2><div class="ad-grid"><label class="ad-field"><span>Persona</span><select id="shEmp">' + E.map(function (e) { return '<option value="' + e.id + '"' + (e.id === (s ? s.employee_id : emp) ? ' selected' : '') + '>' + esc(ename(e)) + '</option>'; }).join('') + '</select></label>' +
       '<label class="ad-field"><span>Día</span><input id="shDay" type="date" value="' + (s ? s.day : day) + '"></label><label class="ad-field"><span>Entrada</span><input id="shS" type="time" value="' + tm(st) + '"></label><label class="ad-field"><span>Salida</span><input id="shE" type="time" value="' + tm(en) + '"></label>' +
-      '<label class="ad-field"><span>Zona / función</span><input id="shArea" value="' + esc(s ? s.area : '') + '" placeholder="p. ej. Terraza, Barra"></label><label class="ad-field"><span>Nota</span><input id="shNote" value="' + esc(s ? s.note : '') + '"></label></div><p class="ad-meta">Si la salida es antes que la entrada, el turno acaba al día siguiente.</p>' +
+      '<label class="ad-field"><span>Zona / función</span><input id="shArea" value="' + esc(s ? s.area : '') + '" placeholder="p. ej. Terraza, Barra"></label><label class="ad-field"><span>Nota</span><input id="shNote" value="' + esc(s ? s.note : '') + '"></label></div><p class="ad-meta">Si la salida es antes que la entrada, el turno acaba al día siguiente.</p><div id="shOt" class="hr-ot" hidden></div>' +
       '<div class="sk-act"><button type="button" class="ad-btn" data-save>Guardar</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button>' + (s ? '<button type="button" class="ad-btn is-danger" data-del>Quitar turno</button>' : '') + '</div>', function (m) {
       var g = function (k) { return m.querySelector('#' + k).value; }, toM = function (v) { var p = v.split(':'); return +p[0] * 60 + +p[1]; };
+      function liveOt() {
+        var box = m.querySelector('#shOt'), a = toM(g('shS')), z = toM(g('shE')), d = g('shDay'); if (isNaN(a) || isNaN(z) || !d) { box.hidden = true; return; } if (z <= a) z += 1440;
+        var o = otInfo(g('shEmp'), monday(d), z - a, s && s.id); if (!o) { box.hidden = true; return; }
+        box.hidden = false; box.className = 'hr-ot' + (o.over > 0 ? '' : ' is-ok');
+        box.innerHTML = o.over > 0 ? '<b>' + hrs(o.over) + ' ' + esc(otWord(o)) + ' esta semana</b><span>Con este turno llegaría a ' + hrs(o.wm) + ' (contrato: ' + dec(o.w, 1) + ' h)' + (o.cost != null ? ' · coste ≈ ' + eur(Math.round(o.cost)) + ' (' + eur(Math.round(o.per)) + ' por hora)' : '') + '.</span>' : '<span>Esta semana: ' + hrs(o.wm) + ' de ' + dec(o.w, 1) + ' h de contrato.</span>';
+      }
+      ['shEmp', 'shDay', 'shS', 'shE'].forEach(function (k) { m.querySelector('#' + k).addEventListener('input', liveOt); m.querySelector('#' + k).addEventListener('change', liveOt); }); liveOt();
       if (s) m.querySelector('[data-del]').addEventListener('click', function () { api('hr_shifts?id=eq.' + s.id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { m.remove(); return reload('Turno quitado.'); }).catch(fail); });
       m.querySelector('[data-save]').addEventListener('click', function () {
         var a = toM(g('shS')), z = toM(g('shE')); if (isNaN(a) || isNaN(z) || !g('shDay')) { flash('Revisa las horas.', 'error'); return; } if (z <= a) z += 1440;
@@ -545,6 +568,10 @@
     var c = toCents(v); if (!(c >= 0)) return;
     api('hr_month_sales?on_conflict=month', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { month: m + '-01', sales_cents: c, updated_at: new Date().toISOString() } }).then(function () { return reload('Ventas guardadas.'); }).catch(fail);
   }
+  function editOtFactor() {
+    var v = prompt('Recargo de las horas extra: 1 = se pagan igual que la hora normal (mínimo legal); 1,25 = un 25 % más:', String(otFactor()).replace('.', ',')); if (v == null) return; var n = tonum(v); if (!(n >= 1 && n <= 3)) { flash('Indica un número entre 1 y 3.', 'error'); return; }
+    api('hr_settings?on_conflict=key', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { key: 'overtime_factor', value: n } }).then(function () { return reload('Recargo guardado.'); }).catch(fail);
+  }
   function editTarget() {
     var v = prompt('Objetivo de personal sobre ventas (%):', targetPct()); if (v == null) return; var n = tonum(v); if (!(n > 0 && n < 100)) return;
     api('hr_settings?on_conflict=key', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { key: 'labor_target_pct', value: n } }).then(function () { return reload('Objetivo guardado.'); }).catch(fail);
@@ -624,6 +651,7 @@
     else if (a === 'wk') { H.week = +x.dataset.n === 0 ? monday(today()) : addDays(H.week, 7 * +x.dataset.n); render(); }
     else if (a === 'wk-copy') copyWeek();
     else if (a === 'print') window.print();
+    else if (a === 'ot-factor') editOtFactor();
     else if (a === 'shift-edit') { e.stopPropagation(); openShift(x.dataset.id); }
     else if (a === 'shift-add') openShift(null, x.dataset.emp, x.dataset.day);
     else if (a === 'mo') { H.month = monthAdd(H.month, +x.dataset.n); render(); }
