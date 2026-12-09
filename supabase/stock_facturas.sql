@@ -91,8 +91,14 @@ begin
   if i.supplier_id is null then
     v_note := 'Proveedor sin identificar: elige cuál es para poder cotejarla.';
   else
+    -- 0) una entrada con el mismo número que la factura (el proveedor usa un solo número para albarán y factura)
+    if btrim(i.number) <> '' then
+      select array_agg(o.id) into v_ids from public.stock_orders o
+       where o.supplier_id = i.supplier_id and o.status = 'recibido' and lower(btrim(o.albaran_ref)) = lower(btrim(i.number));
+      if v_ids is not null then v_status := 'con_entrada'; v_note := 'La entrada lleva el mismo número que la factura.'; end if;
+    end if;
     -- 1) albaranes citados en la factura
-    if cardinality(i.albaran_refs) > 0 then
+    if v_status <> 'con_entrada' and cardinality(i.albaran_refs) > 0 then
       select array_agg(o.id), coalesce(sum(coalesce(o.albaran_cents, o.total_cents)), 0)
         into v_ids, v_sum from public.stock_orders o
        where o.supplier_id = i.supplier_id and o.status = 'recibido' and btrim(o.albaran_ref) <> ''
@@ -111,7 +117,7 @@ begin
     if v_status <> 'con_entrada' and (i.base_cents is not null or i.total_cents is not null) then
       select array[o.id] into v_ids from public.stock_orders o
        where o.supplier_id = i.supplier_id and o.status = 'recibido'
-         and coalesce(o.received_at::date, o.ordered_on) between v_day - 62 and v_day + 5
+         and coalesce(o.received_at::date, o.ordered_on) between v_day - 62 and v_day + 45
          and not exists (select 1 from public.stock_invoice_orders k where k.order_id = o.id)
          and (abs(coalesce(o.albaran_cents, o.total_cents) - coalesce(i.base_cents, -999999)) <= v_tol
               or abs(coalesce(o.albaran_cents, o.total_cents) - coalesce(i.total_cents, -999999)) <= v_tol)
@@ -122,7 +128,7 @@ begin
         select array_agg(o.id), coalesce(sum(coalesce(o.albaran_cents, o.total_cents)), 0) into v_ids, v_sum
           from public.stock_orders o
          where o.supplier_id = i.supplier_id and o.status = 'recibido'
-           and coalesce(o.received_at::date, o.ordered_on) between v_day - 35 and v_day + 5
+           and coalesce(o.received_at::date, o.ordered_on) between v_day - 35 and v_day + 45
            and not exists (select 1 from public.stock_invoice_orders k where k.order_id = o.id);
         if v_ids is not null and cardinality(v_ids) > 1
            and (abs(v_sum - coalesce(i.base_cents, -999999)) <= v_tol or abs(v_sum - coalesce(i.total_cents, -999999)) <= v_tol) then
