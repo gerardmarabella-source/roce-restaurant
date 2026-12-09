@@ -1990,7 +1990,7 @@
     var w = window.open('', '_blank'), ses = A.session() || {};
     return api('stock_settings?select=key&limit=1').catch(function () {}).then(function () { ses = A.session() || {}; return fetch(A.cfg.url + '/storage/v1/object/authenticated/stock-facturas/' + f.file_path, { headers: { apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token } }); })
       .then(function (r) { if (!r.ok) throw new Error('No se ha podido abrir el PDF.'); return r.blob(); })
-      .then(function (b) { var u = URL.createObjectURL(b); if (w) w.location = u; else window.location = u; setTimeout(function () { URL.revokeObjectURL(u); }, 120000); })
+      .then(function (b) { var u = URL.createObjectURL(b); if (w) w.location = u; else { var a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.download = f.file_name || 'factura.pdf'; document.body.appendChild(a); a.click(); a.remove(); } setTimeout(function () { URL.revokeObjectURL(u); }, 120000); })
       .catch(function (x) { if (w) w.close(); flash(x.message, 'error'); });
   }
   function vFac(b) {
