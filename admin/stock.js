@@ -909,9 +909,11 @@
     b.innerHTML = demoBar() + cashCard() + '<div class="st-kpis">' + kpi('Pagos comprometidos', eur(open), 'pedidos sin pagar') + kpi('Compra recomendada', eur(recT), 'si apruebas hoy todo') + kpi('Capital en inventario', eurN(val), 'a coste medio') + kpi('Coste del dinero', num(r * 100, 1) + ' %', 'anual · fijo') + '</div>' +
       '<div class="st-grid"><div class="st-card"><h3>Calendario de pagos</h3>' + (pay.length ? '<table class="ad-table"><tbody>' + pay.slice(0, 14).map(function (p) { return '<tr><td class="nowrap">' + (p.on < t ? '<span class="sk-tag sk-red">vencido</span> ' : '') + fmtD(p.on) + '</td><td>' + esc(p.name) + (p.rec ? ' <span class="ad-tag">recomendado</span>' : '') + '</td><td class="nowrap">' + eur(p.cents) + '</td><td>' + (p.id && p.on < t && p.st === 'recibido' ? '<span class="sk-tag sk-amb">falta comprobar</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="ad-meta">No hay pagos pendientes.</p>') + '</div>' +
       '<div class="st-card"><h3>Salida de caja por semana</h3>' + (Object.keys(weeks).length ? '<table class="ad-table"><tbody>' + Object.keys(weeks).sort().map(function (w) { return '<tr><td>Semana del ' + fmtD(w) + '</td><td class="nowrap"><b>' + eur(weeks[w]) + '</b></td></tr>'; }).join('') + '</tbody></table>' : '<p class="ad-meta">Sin salidas previstas.</p>') + '</div></div>' +
-      stmtCard() + simulator(r);
-    simCalc();
+      stmtCard() + (SHOW_SIM ? simulator(r) : '');
+    if (SHOW_SIM) simCalc();
   }
+  // El simulador «¿compensa aplazar el pago?» está oculto a propósito (revisar antes de volver a mostrarlo).
+  var SHOW_SIM = false;
   function simulator(r) {
     var ex = S.sim || { rate: r * 100, pa: 0, pb: 30, ma: 100, mb: 40, rows: [['Tomate (kg)', 30, 1.8, 2.0], ['Patata (kg)', 20, 1.2, 1.1]] };
     S.sim = ex;
