@@ -34,8 +34,10 @@
 
   .gl-rules { margin: 1.5rem 0 0; padding: 1rem 1.1rem; border: 1px solid var(--line); font-size: 0.95rem; line-height: 1.5; }
   .gl-rules b { font-family: var(--display); font-weight: 400; font-size: 1.15rem; }
-  .gl-night { margin-top: 0.7rem; color: var(--red); font-weight: 600; }
-  .gl-note { margin-top: 0.7rem; white-space: pre-line; }
+  .gl-sub { margin-top: 0.9rem; font-weight: 600; }
+  .gl-info { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+  .gl-info li { margin: 0.15rem 0; }
+  .gl-fine { margin-top: 0.9rem; opacity: 0.75; }
 
   .gl-h { margin: 2rem 0 0.75rem; font-family: var(--display); font-weight: 400; font-size: 1.4rem; text-transform: uppercase; line-height: 1; }
   .gl-field { display: block; margin-bottom: 0.9rem; }
@@ -86,8 +88,9 @@
     <div class="gl-rules">
       <b id="glLabel"></b>
       <p id="glRule" style="margin-top:0.4rem"></p>
-      <p class="gl-night" id="glNight" hidden data-i18n="gl_night">Restaurant & Cocktails es un espacio +18: todos los invitados deben ser mayores de 18 años.</p>
-      <p class="gl-note" id="glNote" hidden></p>
+      <p class="gl-sub" data-i18n="gl_info">Información y condiciones de acceso:</p>
+      <ul class="gl-info" id="glInfo"></ul>
+      <p class="gl-fine" data-i18n="gl_terms">El acceso estará sujeto al cumplimiento de las condiciones del establecimiento.</p>
     </div>
 
     <p class="gl-msg" id="glClosed" hidden data-i18n="gl_closed">Esta lista ya está cerrada. Si necesitas cambiar algo, escríbenos a reservas@roce.es.</p>
@@ -131,7 +134,7 @@
   </div>
 </div>
 <script src="/cookies.js?v=6"></script>
-<script src="/i18n.js?v=128"></script>
+<script src="/i18n.js?v=129"></script>
 <script src="/eventos/config.js?v=3"></script>
 <script>
   (function () {
@@ -168,9 +171,15 @@
       $('glEvent').textContent = title;
       $('glWhen').textContent = fmt(ev.starts_at, { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' + fmt(ev.starts_at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' – ' + fmt(end, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + (place ? ' · ' + place : '');
       $('glLabel').textContent = data.label;
-      var rule = t('gl_rule').replace('{n}', MAX);
-      if (!data.closed) rule += ' ' + t('gl_until').replace('{date}', fmt(data.closes_at, { weekday: 'long', day: 'numeric', month: 'long' }) + ' ' + fmt(data.closes_at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
-      $('glRule').textContent = rule;
+      $('glRule').textContent = t('gl_rule').replace('{n}', MAX);
+      var hm = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, info = [
+        t('gl_i_date').replace('{v}', fmt(ev.starts_at, { weekday: 'long', day: 'numeric', month: 'long' })),
+        t('gl_i_hours').replace('{a}', fmt(ev.starts_at, hm)).replace('{b}', fmt(end, hm))];
+      // La hora límite de entrada la escribe quien crea la lista en su nota («Entrada hasta las 23:59h»); si no hay hora, la nota se muestra tal cual.
+      var tm = data.note ? String(data.note).match(/(^|\D)(([01]?\d|2[0-3]):[0-5]\d)/) : null;
+      if (tm) info.push(t('gl_i_door').replace('{v}', tm[2])); else if (data.note) info.push(data.note);
+      if (ev.env === 'night') info.push(t('gl_i_age'));
+      $('glInfo').innerHTML = info.map(function (x) { return '<li>' + x.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }) + '</li>'; }).join('');
       paintCount();
       var save = $('glSave'); if (!save.disabled) save.textContent = t(data.names.length ? 'gl_update' : 'gl_save');
     }
@@ -210,8 +219,6 @@
       document.documentElement.setAttribute('data-env', d.event.env);
       $('glLoading').hidden = true; $('glApp').hidden = false;
       $('glHost').value = d.host_name; $('glContact').value = d.host_contact;
-      $('glNight').hidden = d.event.env !== 'night';
-      if (d.note) { $('glNote').textContent = d.note; $('glNote').hidden = false; }
       if (d.event.image_url) { $('glPoster').src = d.event.image_url; $('glPoster').hidden = false; }
       $('glClosed').hidden = !d.closed;
       if (d.validated) { $('glClosed').textContent = t('gl_validated'); }
