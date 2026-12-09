@@ -18,7 +18,7 @@ const json = (body: unknown, status = 200) =>
 
 const KEY = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
 const MODEL = Deno.env.get('ALBARAN_MODEL') ?? 'claude-sonnet-5-5';
-const MEDIA = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const MEDIA = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];   // fotos y PDF (albarán o factura)
 const MAX_B64 = 7_000_000;   // ~5 MB de imagen
 
 const TOOL = {
@@ -87,12 +87,15 @@ Deno.serve(async (req) => {
   const { data: ok } = await caller.rpc('has_tab', { t: 'stock_edit' });
   if (ok !== true) return json({ error: 'forbidden' }, 403);
 
-  let body: { image?: string; images?: string[]; media_type?: string; hint?: string; catalog?: { suppliers?: string[]; items?: string[]; categories?: string[] } };
+  let body: { docs?: { media_type?: string; data?: string }[]; image?: string; images?: string[]; media_type?: string; hint?: string; catalog?: { suppliers?: string[]; items?: string[]; categories?: string[] } };
   try { body = await req.json(); } catch { return json({ error: 'bad_request' }, 400); }
   // Una o varias fotos (páginas o tomas del MISMO albarán): hasta 6, 7 MB de base64 cada una y 14 MB en total.
-  const imgs = (Array.isArray(body.images) && body.images.length ? body.images : [body.image]).slice(0, 6).map((x) => String(x ?? '').replace(/^data:[^,]*,/, '')).filter(Boolean);
-  const media = String(body.media_type ?? 'image/jpeg');
-  if (!imgs.length || !MEDIA.includes(media)) return json({ error: 'bad_image' }, 400);
+  // Cada archivo lleva su tipo (foto o PDF). Se admite también el formato antiguo: images + media_type.
+  const media0 = String(body.media_type ?? 'image/jpeg');
+  const files = (Array.isArray(body.docs) && body.docs.length ? body.docs : (Array.isArray(body.images) && body.images.length ? body.images : [body.image]).map((x) => ({ media_type: media0, data: x })))
+    .slice(0, 6).map((x) => ({ media: String(x?.media_type ?? 'image/jpeg'), data: String(x?.data ?? '').replace(/^data:[^,]*,/, '') })).filter((x) => x.data);
+  const imgs = files.map((x) => x.data);
+  if (!files.length || files.some((x) => !MEDIA.includes(x.media))) return json({ error: 'bad_image' }, 400);
   if (imgs.some((x) => x.length > MAX_B64) || imgs.reduce((n, x) => n + x.length, 0) > 2 * MAX_B64) return json({ error: 'too_big' }, 413);
   const hint = String(body.hint ?? '').slice(0, 800);
   const cat = body.catalog ?? {};
@@ -113,8 +116,8 @@ Deno.serve(async (req) => {
       messages: [{
         role: 'user',
         content: [
-          ...imgs.map((data) => ({ type: 'image', source: { type: 'base64', media_type: media, data } })),
-          { type: 'text', text: (imgs.length > 1 ? `Son ${imgs.length} fotos del MISMO albarán (páginas o tomas distintas, pueden solaparse): léelas juntas y no repitas líneas. ` : '') + 'Esto es un albarán de entrega de un proveedor de un restaurante en España (puede estar fotografiado torcido, con sombras o sobre una pantalla). Lee todas las líneas de producto con su cantidad entregada y, si constan, unidad y precio. Lo que no es un producto (portes, «servir el día…», «de pedido nº…», avisos) NO es una línea: va en notes. Una línea a 0,00 o de promoción es un regalo (gift). Si el albarán tiene columnas separadas de «Cajas» y «Unidades», la cantidad es la de la columna que tenga cifra; «C/6» en la descripción indica cómo se presenta el producto, no que la cantidad sean cajas: razona con el precio (si el precio unitario es el de una sola botella o pieza, son unidades sueltas y units_per_pack = 1). El importe de la línea ya lleva el descuento aplicado. No inventes nada: si un dato no se lee con claridad, déjalo vacío o null. Los números van con punto decimal (1,5 → 1.5). Responde SOLO llamando a la herramienta registrar_albaran.' + catalogTxt + (hint ? '\nPedido que se espera (solo como ayuda para interpretar abreviaturas, no copies de aquí lo que no esté en el albarán):\n' + hint : '') },
+          ...files.map((f) => (f.media === 'application/pdf' ? { type: 'document', source: { type: 'base64', media_type: f.media, data: f.data } } : { type: 'image', source: { type: 'base64', media_type: f.media, data: f.data } })),
+          { type: 'text', text: (imgs.length > 1 ? `Son ${imgs.length} archivos del MISMO albarán (páginas o tomas distintas, pueden solaparse): léelos juntos y no repitas líneas. ` : '') + 'Esto es un albarán de entrega (o, a veces, una factura) de un proveedor de un restaurante en España (puede ser una foto torcida, con sombras, una pantalla o un PDF). Si es una factura, léela igual: las líneas de producto con su cantidad y su precio unitario sin IVA, y anota en notes que es una factura. Lee todas las líneas de producto con su cantidad entregada y, si constan, unidad y precio. Lo que no es un producto (portes, «servir el día…», «de pedido nº…», avisos) NO es una línea: va en notes. Una línea a 0,00 o de promoción es un regalo (gift). Si el albarán tiene columnas separadas de «Cajas» y «Unidades», la cantidad es la de la columna que tenga cifra; «C/6» en la descripción indica cómo se presenta el producto, no que la cantidad sean cajas: razona con el precio (si el precio unitario es el de una sola botella o pieza, son unidades sueltas y units_per_pack = 1). El importe de la línea ya lleva el descuento aplicado. No inventes nada: si un dato no se lee con claridad, déjalo vacío o null. Los números van con punto decimal (1,5 → 1.5). Responde SOLO llamando a la herramienta registrar_albaran.' + catalogTxt + (hint ? '\nPedido que se espera (solo como ayuda para interpretar abreviaturas, no copies de aquí lo que no esté en el albarán):\n' + hint : '') },
         ],
       }],
     }),

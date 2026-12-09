@@ -1482,7 +1482,7 @@
     else if (act === 'clearDemo') { ask('¿Borrar los datos de ejemplo (proveedores, productos, escandallos, ventas y pedidos de ejemplo)? Lo que hayas creado tú no se toca.', 'Borrar ejemplos', true).then(function (ok) { if (ok) api('rpc/stock_clear_demo', { method: 'POST', body: {} }).then(function () { return reload('Datos de ejemplo borrados.'); }).catch(fail); }); }
     else if (act === 'scan') scanAlbaran(null);
     else if (act === 'manualIn') {
-      var mm = modal('<h2>Entrada sin pedido</h2><p class="ad-meta">Para un albarán que no estaba pedido. Haz una o varias fotos y el panel rellena proveedor, productos, envases y precios; tú solo validas.</p><div class="ad-actions" style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:1rem"><button type="button" class="ad-btn" id="niScan">Escanear albarán (una o varias fotos)</button><button type="button" class="ad-btn is-ghost" id="niMan">Escribirla a mano</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button></div>');
+      var mm = modal('<h2>Entrada sin pedido</h2><p class="ad-meta">Para un albarán que no estaba pedido. Haz una o varias fotos, o sube el PDF (también vale una factura), y el panel rellena proveedor, productos, envases y precios; tú solo validas.</p><div class="ad-actions" style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:1rem"><button type="button" class="ad-btn" id="niScan">Escanear albarán (fotos o PDF)</button><button type="button" class="ad-btn is-ghost" id="niMan">Escribirla a mano</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button></div>');
       mm.querySelector('#niScan').addEventListener('click', function () { scanAlbaran(null, mm, true); });
       mm.querySelector('#niMan').addEventListener('click', function () { mm.remove(); openUnplanned(null); });
     }
@@ -1878,28 +1878,36 @@
     }
     return null;
   }
-  function readAlbaran(files, hint) {   // una foto o varias (páginas o fotos del MISMO albarán)
+  // Un PDF (albarán o factura del proveedor) se envía tal cual; una foto se reduce antes.
+  function isPdf(f) { return f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''); }
+  function prepDoc(file) {
+    if (!isPdf(file)) return shrink(file).then(function (b) { return { media_type: 'image/jpeg', data: b }; });
+    if (file.size > 5 * 1024 * 1024) return Promise.reject(new Error('El PDF «' + file.name + '» pasa de 5 MB. Prueba a exportarlo con menos calidad o hazle una foto.'));
+    return new Promise(function (ok, ko) { var r = new FileReader(); r.onload = function () { ok({ media_type: 'application/pdf', data: String(r.result).split(',')[1] }); }; r.onerror = function () { ko(new Error('No se ha podido abrir el PDF.')); }; r.readAsDataURL(file); });
+  }
+  function readAlbaran(files, hint) {   // una foto/PDF o varios (páginas o fotos del MISMO albarán o factura)
     files = (Array.isArray(files) ? files : [files]).slice(0, 6);
-    return Promise.all(files.map(shrink)).then(function (b64s) {
+    return Promise.all(files.map(prepDoc)).then(function (docs) {
+      var b64s = docs.map(function (d) { return d.data; });
       return A.api('stock_settings?select=key&limit=1').catch(function () { /* solo refresca la sesión */ }).then(function () {
         var ses = A.session() || {};
-        return fetch(SCAN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify({ image: b64s[0], images: b64s, media_type: 'image/jpeg', hint: hint || '', catalog: catalogFor() }) });
+        return fetch(SCAN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify({ docs: docs, image: b64s[0], images: b64s, media_type: docs[0].media_type, hint: hint || '', catalog: catalogFor() }) });
       });
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
         if (r.ok && d.ok) return d;
-        var m = d.error === 'not_configured' ? 'El escáner de albaranes aún no está activado (falta la clave del servicio de lectura).' : d.error === 'forbidden' ? 'No tienes permiso para escanear albaranes.' : d.error === 'too_big' ? 'La foto es demasiado grande.' : d.error === 'unreadable' || d.error === 'read_failed' ? 'No se ha podido leer el albarán. Prueba con otra foto, más recta y con buena luz.' : r.status === 404 ? 'El escáner de albaranes aún no está instalado en el servidor.' : 'No se ha podido leer el albarán (' + r.status + ').';
+        var m = d.error === 'not_configured' ? 'El escáner de albaranes aún no está activado (falta la clave del servicio de lectura).' : d.error === 'forbidden' ? 'No tienes permiso para escanear albaranes.' : d.error === 'too_big' ? 'El archivo es demasiado grande.' : d.error === 'unreadable' || d.error === 'read_failed' ? 'No se ha podido leer el albarán. Prueba con otra foto, más recta y con buena luz.' : r.status === 404 ? 'El escáner de albaranes aún no está instalado en el servidor.' : 'No se ha podido leer el albarán (' + r.status + ').';
         throw new Error(m);
       });
     });
   }
   // Abre la cámara o el selector de fotos. Con un pedido concreto lo precarga; sin él, busca el pedido pendiente que encaje.
   function scanAlbaran(order, fromModal, noOrder) {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf,.pdf'; inp.multiple = true;
     inp.addEventListener('change', function () {
       var f = inp.files && inp.files.length ? Array.prototype.slice.call(inp.files, 0, 6) : null; if (!f) return;
       var open = noOrder ? [] : S.orders.filter(function (o) { return o.status === 'aprobado' || o.status === 'enviado'; });
-      var wait = modal('<h2>Leyendo albarán…</h2><p class="ad-meta">Unos segundos' + (f.length > 1 ? ' (' + f.length + ' fotos, se leen como un solo albarán)' : '') + '. Las fotos solo se usan para leerlas y no se guardan.</p>');
+      var wait = modal('<h2>Leyendo albarán…</h2><p class="ad-meta">Unos segundos' + (f.length > 1 ? ' (' + f.length + ' archivos, se leen como un solo albarán)' : '') + '. Las fotos y los PDF solo se usan para leerlos y no se guardan.</p>');
       var hint = (order ? [order] : open).slice(0, 6).map(function (o) { var s = byId(S.sup, o.supplier_id); return (s ? s.name : '') + ': ' + (o.stock_order_lines || []).map(function (l) { var it = byId(S.items, l.item_id); return it ? it.name : ''; }).join(', '); }).join('\n');
       readAlbaran(f, hint).then(function (res) {
         wait.remove();
@@ -1954,7 +1962,7 @@
     var ep = b.querySelector('#entPer'); if (ep) ep.addEventListener('change', function () { S.entPer = this.value; render(); });
   }
   function pickPhoto(cb) {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf,.pdf'; inp.multiple = true;
     inp.addEventListener('change', function () { var f = inp.files && inp.files.length ? Array.prototype.slice.call(inp.files, 0, 6) : null; if (f) cb(f); });
     inp.click();
   }

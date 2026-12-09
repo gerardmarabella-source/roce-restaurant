@@ -237,7 +237,7 @@ window.ROCE_LEARN = {
         ['steps', ['Mira **Pedidos recomendados**.', 'Si quieres, cambia las **cantidades** con **−** y **+**, o quita una línea con la **×**.', 'Pulsa [[Revisar pedido]] y luego [[Revisar y aprobar]]. (Hace falta permiso de editar.)', 'Se envía el pedido por email al proveedor, si tiene email en su ficha. Si no, usa [[Copiar texto]] o [[WhatsApp]].']],
         ['h', 'Recibir un pedido'],
         ['steps', ['Cuando llegue el repartidor, ve a **Pedidos por recibir**.', 'Compara con el **albarán** (el papel).', 'Corrige las cantidades si falta algo o ha venido de más.', 'Pulsa [[Confirmar recepción]]. El almacén sube solo.']],
-        ['tip', 'Puedes **fotografiar el albarán** y el panel lee los datos. Si ocupa más de una hoja o sale mejor en varias fotos, **elige varias fotos a la vez** (hasta 6): se leen como un solo albarán. Revisa lo que ha leído antes de confirmar.'],
+        ['tip', 'Puedes **fotografiar el albarán** y el panel lee los datos. También puedes **subir el PDF** del albarán o de la factura (hasta 5 MB). Si ocupa más de una hoja o sale mejor en varias fotos, **elige varios archivos a la vez** (hasta 6): se leen como un solo albarán. Revisa lo que ha leído antes de confirmar.'],
         ['p', '**Pospuestos para agrupar**: cosas que no urgen y se piden junto con otras para llegar al **mínimo** del proveedor.'],
         ['warn', 'Confirmar una recepción **cambia el stock**. Cuenta bien antes de pulsar.'],
         ['h', 'Filtrar los pedidos por familia'],
