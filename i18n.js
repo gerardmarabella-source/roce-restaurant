@@ -47,6 +47,7 @@
     gl_err_none: { es: 'Apunta al menos un invitado (nombre y apellido).', en: 'Add at least one guest (full name).' },
     gl_err_consent: { es: 'Marca la casilla para confirmar que tus invitados lo autorizan.', en: 'Tick the box to confirm your guests authorise this.' },
     gl_err_many: { es: 'Has superado el máximo de personas de esta lista.', en: 'You have gone over this list\'s maximum.' },
+    gl_err_changed: { es: 'Otra persona ha cambiado esta lista mientras la editabas. La hemos recargado con sus cambios y tus invitados nuevos: revísala y pulsa Guardar otra vez.', en: 'Someone else changed this list while you were editing. We reloaded it with their changes and your new guests: check it and press Save again.' },
     gl_err_sold: { es: 'Ya no quedan plazas para tantas personas. Escríbenos a reservas@roce.es.', en: 'There are no longer enough spots. Write to reservas@roce.es.' },
     gl_err_data: { es: 'Revisa tus datos y los nombres.', en: 'Check your details and the names.' },
     gl_err_net: { es: 'No se ha podido guardar. Inténtalo de nuevo.', en: 'Could not save. Please try again.' },

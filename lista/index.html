@@ -134,7 +134,7 @@
   </div>
 </div>
 <script src="/cookies.js?v=6"></script>
-<script src="/i18n.js?v=129"></script>
+<script src="/i18n.js?v=130"></script>
 <script src="/eventos/config.js?v=3"></script>
 <script>
   (function () {
@@ -155,7 +155,7 @@
         body: JSON.stringify(body)
       }).then(function (r) {
         return r.json().then(function (d) {
-          if (!r.ok) { var m = (d && (d.message || '')) + ''; var code = ['list_closed', 'too_many', 'sold_out', 'bad_data', 'list_not_found'].filter(function (c) { return m.indexOf(c) !== -1; })[0]; throw new Error(code || 'network'); }
+          if (!r.ok) { var m = (d && (d.message || '')) + ''; var code = ['list_closed', 'list_changed', 'too_many', 'sold_out', 'bad_data', 'list_not_found'].filter(function (c) { return m.indexOf(c) !== -1; })[0]; throw new Error(code || 'network'); }
           return d;
         });
       }, function () { throw new Error('network'); });
@@ -247,18 +247,35 @@
     function refreshAfterSave(r) {
       // Se vuelve a leer lo guardado (el servidor quita repetidos y recorta espacios).
       return rpc('guest_list_get', { p_token: TOKEN }).then(function (d) {
-        data.names = d.names; data.guests = d.guests; data.host_name = d.host_name; data.host_contact = d.host_contact;
+        data.rev = d.rev; data.names = d.names; data.guests = d.guests; data.host_name = d.host_name; data.host_contact = d.host_contact;
         guests = toGuests(d); paintGuests();
         $('glValidate').hidden = data.closed || !d.names.length;
         return r;
       });
     }
     function saveList(rows) {
-      return rpc('guest_list_save', { p_token: TOKEN, p_host_name: $('glHost').value, p_host_contact: $('glContact').value, p_guests: rows }).then(refreshAfterSave);
+      return rpc('guest_list_save', { p_token: TOKEN, p_host_name: $('glHost').value, p_host_contact: $('glContact').value, p_guests: rows, p_rev: data.rev == null ? null : data.rev }).then(refreshAfterSave);
+    }
+    // Otra persona cambió la lista mientras esta página estaba abierta: se carga lo último y se añaden encima los invitados
+    // que esta persona acababa de escribir (nunca se pierde nada de nadie). Hay que revisar y guardar otra vez.
+    function mergeLatest() {
+      var mine = guests.filter(function (g) { return g.name.trim().length >= 2; });
+      return rpc('guest_list_get', { p_token: TOKEN }).then(function (d) {
+        if (d.closed) return location.reload();
+        data.rev = d.rev; data.names = d.names; data.guests = d.guests;
+        var theirs = toGuests(d), have = {};
+        if (d.names.length) theirs.forEach(function (g) { have[g.name.trim().toLowerCase()] = 1; }); else theirs = [];
+        mine.forEach(function (g) { var k = g.name.trim().toLowerCase(); if (!have[k]) { have[k] = 1; theirs.push({ name: g.name, email: g.email }); } });
+        guests = theirs.length ? theirs : [{ name: '', email: '' }];
+        $('glHost').value = d.host_name || $('glHost').value; $('glContact').value = d.host_contact || $('glContact').value;
+        paintGuests(); $('glValidate').hidden = data.closed || !d.names.length;
+        fail('gl_err_changed');
+      });
     }
     function saveError(x) {
       var key = { list_closed: 'gl_closed', too_many: 'gl_err_many', sold_out: 'gl_err_sold', bad_data: 'gl_err_data' }[x.message] || 'gl_err_net';
       if (x.message === 'list_closed') { data.closed = true; return location.reload(); }
+      if (x.message === 'list_changed') return mergeLatest();
       fail(key);
     }
     $('glForm').addEventListener('submit', function (e) {
