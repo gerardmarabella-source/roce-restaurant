@@ -83,10 +83,12 @@
       api('stock_waste_sheets?select=*&order=created_at.desc&limit=30').catch(function () { return []; }),
       api('stock_movements?select=*,stock_items(*)&sheet_id=not.is.null&order=moved_at.desc&limit=400').catch(function () { return []; }),
       api('stock_price_log?select=item_id,offer_id,supplier_id,unit_cost,noted_at&order=noted_at.desc&limit=1000').catch(function () { return []; }),
-      api('stock_item_locs?select=*').catch(function () { return []; })
+      api('stock_item_locs?select=*').catch(function () { return []; }),
+      api('stock_invoices?select=*&order=created_at.desc&limit=400').catch(function () { return []; }),
+      api('stock_invoice_orders?select=*&limit=1500').catch(function () { return []; })
     ]).then(function (r) {
       S.sup = r[0] || []; S.items = r[1] || []; S.offers = r[2] || []; S.recipes = r[3] || []; S.lines = r[4] || []; S.orders = r[5] || []; S.sales = r[6] || [];
-      S.cons = r[7] || {}; S.set = {}; (r[8] || []).forEach(function (x) { S.set[x.key] = x.value; }); S.moves = r[9] || []; S.upl = r[10] || []; S.agF = r[11] || []; S.agP = r[12] || []; S.clos = r[13] || []; S.lots = r[14] || []; S.sheets = r[15] || []; S.sheetLines = r[16] || []; S.plog = r[17] || []; S.locs = r[18] || []; S.pl = null; S.mg = null; S.exp = null; S.agU = null; S.loaded = true; S.dm = {}; S.pr = {};
+      S.cons = r[7] || {}; S.set = {}; (r[8] || []).forEach(function (x) { S.set[x.key] = x.value; }); S.moves = r[9] || []; S.upl = r[10] || []; S.agF = r[11] || []; S.agP = r[12] || []; S.clos = r[13] || []; S.lots = r[14] || []; S.sheets = r[15] || []; S.sheetLines = r[16] || []; S.plog = r[17] || []; S.locs = r[18] || []; S.inv = r[19] || []; S.invOrd = r[20] || []; S.pl = null; S.mg = null; S.exp = null; S.agU = null; S.loaded = true; S.dm = {}; S.pr = {};
     });
   }
   // Coste del dinero: fijo en un 10 % anual. Sirve para valorar cuánto «vale» pagar más tarde a un proveedor (un pago a 30 o 60 días se descuenta con este porcentaje).
@@ -296,25 +298,27 @@
     panel: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', buy: 'M3 4h2l2.4 11h10.2L20 7H6M9 20a1 1 0 100-2 1 1 0 000 2zm9 0a1 1 0 100-2 1 1 0 000 2z',
     inv: 'M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10', sup: 'M3 17h2m0 0a2 2 0 104 0m-4 0a2 2 0 114 0m0 0h6m0 0a2 2 0 104 0m-4 0a2 2 0 114 0m0 0h2V9l-3-4h-4v12M3 6h10v11',
     rec: 'M6 3h9l4 4v14H6V3zM14 3v5h5M9 13h7M9 17h7', ag: 'M4 5h16M4 12h16M4 19h10', fc: 'M3 20h18M6 16v-5m4 5V6m4 10v-8m4 8v-3', fin: 'M12 3v18M16 7.5c0-1.7-1.8-3-4-3s-4 1.1-4 2.8 1.6 2.4 4 3 4 1.2 4 3-1.8 2.8-4 2.8-4-1.3-4-3',
+    fac: 'M6 3h12v18l-3-2-3 2-3-2-3 2V3zM9 8h6M9 12h6',
     ent: 'M4 8l8-4 8 4v10l-8 4-8-4V8zM4 8l8 4 8-4M12 12v10M8 15l3 2 5-4',
     cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 14l2 2 4-4', mar: 'M19 5L5 19M7.5 9a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM16.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',
   };
   function ico(k) { return '<svg class="sk-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="' + IC[k] + '"/></svg>'; }
-  var VIEWS = [['panel', 'Hoy'], ['buy', 'Compras'], ['ent', 'Entradas'], ['inv', 'Inventario'], ['mar', 'Márgenes'], ['fin', 'Caja'], ['sup', 'Proveedores'], ['cal', 'Calendario'], ['rec', 'Escandallos'], ['ag', 'Carta Ágora'], ['fc', 'Previsión']], SEP = { inv: 1, fin: 1, cal: 1, fc: 1 };
+  var VIEWS = [['panel', 'Hoy'], ['buy', 'Compras'], ['ent', 'Entradas'], ['fac', 'Facturas'], ['inv', 'Inventario'], ['mar', 'Márgenes'], ['fin', 'Caja'], ['sup', 'Proveedores'], ['cal', 'Calendario'], ['rec', 'Escandallos'], ['ag', 'Carta Ágora'], ['fc', 'Previsión']], SEP = { inv: 1, fin: 1, cal: 1, fc: 1 };
   function shell() {
     root.innerHTML = '<div class="mt-nav sk-nav" role="group" aria-label="Trastienda">' + VIEWS.map(function (v) { return '<button type="button" class="ck-chip" data-sk="' + v[0] + '" aria-pressed="' + (S.view === v[0]) + '">' + ico(v[0]) + '<span>' + v[1] + '</span><em class="sk-n" data-n="' + v[0] + '" hidden></em></button>' + (SEP[v[0]] ? '<i class="sk-sep" aria-hidden="true"></i>' : ''); }).join('') + '</div><div id="skBody"></div>';
   }
   // Contadores en las pestañas: pedidos por hacer (Compras) y productos en riesgo (Inventario).
   function badges() {
-    var buy = 0, risk = 0, ma = 0, mred = false, cn = 0;
+    var buy = 0, risk = 0, ma = 0, mred = false, cn = 0, fp = 0;
     if (S.loaded && !noData()) { buy = reco().groups.length; risk = activeItems().filter(function (i) { var t = status(i); return t === 'critico' || t === 'reponer'; }).length; var M = mgn(), cp = cashPlan(8); ma = M.acts.length; mred = M.acts.some(function (x) { return x.st === 'bad'; }); cn = (cp.overdue > 0 ? 1 : 0) + (cp.hasBal && cp.minBal < 0 ? 1 : 0); }
-    [['buy', buy, ''], ['inv', risk, 'is-red'], ['mar', ma, mred ? 'is-red' : ''], ['fin', cn, 'is-red']].forEach(function (x) { var e = root.querySelector('[data-n="' + x[0] + '"]'); if (e) { e.hidden = !x[1]; e.textContent = x[1]; e.className = 'sk-n ' + x[2]; } });
+    if (S.loaded) fp = (S.inv || []).filter(function (f) { return f.status === 'sin_entrada'; }).length;
+    [['buy', buy, ''], ['fac', fp, 'is-red'], ['inv', risk, 'is-red'], ['mar', ma, mred ? 'is-red' : ''], ['fin', cn, 'is-red']].forEach(function (x) { var e = root.querySelector('[data-n="' + x[0] + '"]'); if (e) { e.hidden = !x[1]; e.textContent = x[1]; e.className = 'sk-n ' + x[2]; } });
   }
   function render() {
     var b = document.getElementById('skBody'); if (!b) return;
     S.dm = {}; S.pr = {}; S.rec = null; S.exp = null; S.mg = null;
     root.querySelectorAll('[data-sk]').forEach(function (c) { c.setAttribute('aria-pressed', String(c.dataset.sk === S.view)); });
-    ({ panel: vPanel, inv: vInv, buy: vBuy, ent: vEnt, mar: vMar, sup: vSup, cal: vCal, ag: vAg, rec: vRec, fc: vFc, fin: vFin })[S.view](b);
+    ({ panel: vPanel, inv: vInv, buy: vBuy, ent: vEnt, fac: vFac, mar: vMar, sup: vSup, cal: vCal, ag: vAg, rec: vRec, fc: vFc, fin: vFin })[S.view](b);
     badges();
   }
   function enter() {
@@ -1487,6 +1491,13 @@
       mm.querySelector('#niMan').addEventListener('click', function () { mm.remove(); openUnplanned(null); });
     }
     else if (act === 'entOpen') openEntry(byId(S.orders, id));
+    else if (act === 'facG') { S.facG = el.dataset.g; render(); }
+    else if (act === 'facPdf') facPdf(byId(S.inv, id));
+    else if (act === 'facEdit') facEdit(byId(S.inv, id));
+    else if (act === 'facSetup') facSetup();
+    else if (act === 'facApprove') { var fx = byId(S.inv, id); ask('¿Aprobar la factura ' + (fx && fx.number ? esc(fx.number) + ' ' : '') + 'de ' + (fx ? esc(facSup(fx)) : '') + (fx && fx.status === 'sin_entrada' ? ' aunque no tiene albarán ni entrada?' : '?') + ' Se subirá a la carpeta de la gestoría.', 'Aprobar', false).then(function (ok) { if (ok) facAct(id, "approve", {}, 'Factura aprobada: se subirá a la gestoría.'); }); }
+    else if (act === 'facReopen') facAct(id, 'reopen', {}, 'Factura reabierta.');
+    else if (act === 'facRestore') facAct(id, 'restore', {}, 'Factura recuperada.');
     else if (act === 'entVoid') voidEntry(byId(S.orders, id));
     else if (act === 'entAnul') { S.entAnul = !S.entAnul; render(); }
     else if (act === 'ordG') { S.ordG = el.dataset.g || ''; render(); }
@@ -1961,6 +1972,158 @@
     var es = b.querySelector('#entSup'); if (es) es.addEventListener('change', function () { S.entSup = this.value; render(); });
     var ep = b.querySelector('#entPer'); if (ep) ep.addEventListener('change', function () { S.entPer = this.value; render(); });
   }
+  // ─── Facturas del buzón (bill@roce.es) ───────────────────────────────
+  // Un script de Google que corre como bill@ manda cada PDF a la función stock-facturas, que lo lee y lo coteja con las entradas.
+  var FST = { sin_entrada: ['Sin albarán ni entrada', 'sk-amb'], con_entrada: ['Con entrada', 'sk-grn'], aprobada: ['Aprobada · falta subir', 'sk-amb'], subida: ['En la gestoría', 'sk-grn'], descartada: ['Descartada', 'sk-gry'] };
+  var FGROUPS = [['pend', 'Pendientes', ['sin_entrada']], ['ok', 'Con entrada', ['con_entrada']], ['apr', 'Aprobadas', ['aprobada']], ['sub', 'En la gestoría', ['subida']], ['desc', 'Descartadas', ['descartada']]];
+  function facMonth(d) { var m = String(d || '').slice(0, 7); if (!m) return 'Sin fecha'; var x = m.split('-'); return ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][+x[1] - 1] + ' ' + x[0]; }
+  function facSup(f) { var sp = byId(S.sup, f.supplier_id); return sp ? sp.name : (f.supplier_name || 'Proveedor sin identificar'); }
+  function facErr(x) {
+    var m = String((x && x.message) || x || '');
+    return /forbidden/.test(m) ? 'No tienes permiso para esto.' : /Solo la administración/.test(m) ? m : /bad_state|ya está aprobada/.test(m) ? 'La factura ya ha cambiado de estado. Recarga la pantalla.' : /bad_order/.test(m) ? 'Esa entrada no está recibida.' : m;
+  }
+  function facAct(id, action, extra, msg) {
+    var body = { p_id: id, p_action: action }; Object.keys(extra || {}).forEach(function (k) { body[k] = extra[k]; });
+    return api('rpc/stock_invoice_action', { method: 'POST', body: body }).then(function () { return reload(msg); }).catch(function (x) { flash(facErr(x), 'error'); });
+  }
+  function facPdf(f) {
+    var w = window.open('', '_blank'), ses = A.session() || {};
+    return api('stock_settings?select=key&limit=1').catch(function () {}).then(function () { ses = A.session() || {}; return fetch(A.cfg.url + '/storage/v1/object/authenticated/stock-facturas/' + f.file_path, { headers: { apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token } }); })
+      .then(function (r) { if (!r.ok) throw new Error('No se ha podido abrir el PDF.'); return r.blob(); })
+      .then(function (b) { var u = URL.createObjectURL(b); if (w) w.location = u; else window.location = u; setTimeout(function () { URL.revokeObjectURL(u); }, 120000); })
+      .catch(function (x) { if (w) w.close(); flash(x.message, 'error'); });
+  }
+  function vFac(b) {
+    var all = S.inv || [], q = norm(S.facQ || ''), g = S.facG || 'pend', t = today();
+    var cnt = {}; FGROUPS.forEach(function (x) { cnt[x[0]] = all.filter(function (f) { return x[2].indexOf(f.status) !== -1; }).length; });
+    var grp = FGROUPS.filter(function (x) { return x[0] === g; })[0] || FGROUPS[0];
+    var shown = all.filter(function (f) { return grp[2].indexOf(f.status) !== -1 && (!q || q.split(/\s+/).every(function (w) { return norm([facSup(f), f.number, f.file_name, f.subject].join(' ')).indexOf(w) !== -1; })); });
+    var adm = !!(A.isAdmin && A.isAdmin()), by = {}, order = [];
+    shown.sort(function (a, c) { return String(c.invoice_date || c.created_at).localeCompare(String(a.invoice_date || a.created_at)); });
+    shown.forEach(function (f) { var k = facSup(f); if (!by[k]) { by[k] = []; order.push(k); } by[k].push(f); });
+    order.sort(function (a, c) { return a.localeCompare(c, 'es'); });
+    var drive = (S.set && S.set.invoice_drive && S.set.invoice_drive.folder_id) || '';
+    b.innerHTML = '<div class="sk-head"><h2 class="ad-sub">Facturas de proveedores</h2></div>' +
+      '<p class="ad-meta st-help">Las facturas en PDF que llegan a <b>bill@roce.es</b> se leen solas y se cotejan con los albaranes y las entradas de mercancía. Las que <b>no tienen albarán ni entrada</b> quedan como pendientes para comprobarlas. Cuando la administración aprueba una, se sube sola a la carpeta de la gestoría.</p>' +
+      '<div class="ad-bar sk-bar">' + FGROUPS.map(function (x) { return '<button type="button" class="ck-chip" data-act="facG" data-g="' + x[0] + '" aria-pressed="' + (x[0] === g) + '"><span>' + x[1] + '</span>' + (cnt[x[0]] ? '<em class="sk-n' + (x[0] === 'pend' ? ' is-red' : '') + '">' + cnt[x[0]] + '</em>' : '') + '</button>'; }).join('') +
+      '<input type="search" id="facQ" class="sk-in w" style="width:13rem" placeholder="Buscar proveedor o nº…" value="' + esc(S.facQ || '') + '" aria-label="Buscar facturas"><span class="sk-sp"></span>' +
+      (adm ? '<button type="button" class="ad-btn is-small is-ghost" data-act="facSetup">Conectar buzón y gestoría</button>' : '') + '</div>' +
+      (adm && !drive ? '<p class="ad-meta">⚠ Falta la carpeta de Drive de la gestoría: las facturas aprobadas se quedarán esperando hasta que la pongas en «Conectar buzón y gestoría».</p>' : '') +
+      (order.length ? order.map(function (k) {
+        var rows = by[k], tot = rows.reduce(function (n, f) { return n + (f.total_cents || 0); }, 0), lastM = '';
+        return '<div class="st-card"><h3>' + esc(k) + ' <span class="ad-meta">· ' + rows.length + (rows.length === 1 ? ' factura' : ' facturas') + ' · ' + eur(tot) + ' con IVA</span></h3><div class="ad-table-wrap"><table class="ad-table sk-rt"><thead><tr><th>Fecha</th><th>Nº</th><th>Base</th><th>Total</th><th>Estado</th><th></th></tr></thead><tbody>' + rows.map(function (f) {
+          var m = facMonth(f.invoice_date), head = m !== lastM ? '<tr class="sk-subhead"><td colspan="6"><b>' + m + '</b></td></tr>' : ''; lastM = m;
+          var st = FST[f.status] || FST.sin_entrada, ords = (S.invOrd || []).filter(function (o) { return o.invoice_id === f.id; });
+          var late = f.status === 'sin_entrada' && f.created_at && diff(String(f.created_at).slice(0, 10), t) >= 7;
+          return head + '<tr><td data-l="Fecha" class="nowrap">' + (f.invoice_date ? fmtD(f.invoice_date) : '—') + '</td><td data-l="Nº">' + (f.number ? esc(f.number) : '<span class="ad-meta">—</span>') + '</td>' +
+            '<td data-l="Base" class="nowrap">' + (f.base_cents != null ? eur(f.base_cents) : '—') + '</td><td data-l="Total" class="nowrap">' + (f.total_cents != null ? eur(f.total_cents) : '—') + '</td>' +
+            '<td data-l="Estado"><span class="sk-tag ' + st[1] + '">' + st[0] + '</span>' + (late ? ' <span class="sk-tag sk-red">+7 días</span>' : '') + (f.match_note ? '<br><span class="ad-meta">' + esc(f.match_note) + '</span>' : '') + (ords.length ? '<br><span class="ad-meta">' + ords.length + (ords.length === 1 ? ' entrada vinculada' : ' entradas vinculadas') + '</span>' : '') + (f.status === 'subida' && f.drive_url ? '<br><a class="ad-meta" href="' + esc(f.drive_url) + '" target="_blank" rel="noopener">Abrir en Drive</a>' : '') + '</td>' +
+            '<td data-l=""><div class="sk-act"><button type="button" class="ad-btn is-small is-ghost" data-act="facPdf" data-id="' + f.id + '">Ver PDF</button>' +
+            (can('stock_edit') && (f.status === 'sin_entrada' || f.status === 'con_entrada') ? '<button type="button" class="ad-btn is-small is-ghost" data-act="facEdit" data-id="' + f.id + '">Corregir</button>' : '') +
+            (adm && (f.status === 'sin_entrada' || f.status === 'con_entrada') ? '<button type="button" class="ad-btn is-small" data-act="facApprove" data-id="' + f.id + '">Aprobar</button>' : '') +
+            (adm && f.status === 'aprobada' ? '<button type="button" class="ad-btn is-small is-ghost" data-act="facReopen" data-id="' + f.id + '">Reabrir</button>' : '') +
+            (can('stock_edit') && f.status === 'descartada' ? '<button type="button" class="ad-btn is-small is-ghost" data-act="facRestore" data-id="' + f.id + '">Recuperar</button>' : '') + '</div></td></tr>';
+        }).join('') + '</tbody></table></div></div>';
+      }).join('') : '<div class="sk-none"><b>' + (all.length ? 'No hay facturas en este grupo.' : 'Aún no ha llegado ninguna factura.') + '</b><span class="ad-meta">' + (all.length ? '' : (adm ? 'Conecta el buzón desde «Conectar buzón y gestoría».' : 'Cuando la administración conecte el buzón, aparecerán aquí.')) + '</span></div>');
+    var qi = b.querySelector('#facQ');
+    if (qi) qi.addEventListener('input', function () { S.facQ = this.value; clearTimeout(S._fqT); S._fqT = setTimeout(function () { render(); var n = document.getElementById('facQ'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); });
+  }
+  function facEdit(f) {
+    if (!f) return;
+    var cand = S.orders.filter(function (o) { return o.status === 'recibido' && f.supplier_id && o.supplier_id === f.supplier_id; }).sort(function (a, c) { return entDay(c).localeCompare(entDay(a)); }).slice(0, 40);
+    var linked = (S.invOrd || []).filter(function (o) { return o.invoice_id === f.id; }).map(function (o) { return o.order_id; });
+    var m = modal('<h2>Corregir factura</h2><p class="ad-meta">' + esc(f.file_name) + ' · ' + esc(f.from_email || '') + '</p>' +
+      '<div class="ad-field"><label for="fcSup">Proveedor</label><select id="fcSup" class="sk-in w"><option value="">— Sin identificar —</option>' + S.sup.filter(function (x) { return x.active; }).map(function (x) { return '<option value="' + x.id + '"' + (f.supplier_id === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="ad-field"><label for="fcNum">Nº de factura</label><input id="fcNum" class="sk-in w" value="' + esc(f.number || '') + '"></div>' +
+      '<div class="ad-field"><label for="fcDate">Fecha</label><input id="fcDate" type="date" class="sk-in w" value="' + esc(f.invoice_date || '') + '"></div>' +
+      '<div class="ad-field"><label for="fcBase">Base sin IVA (€)</label><input id="fcBase" class="sk-in w" inputmode="decimal" value="' + (f.base_cents != null ? (f.base_cents / 100).toFixed(2) : '') + '"></div>' +
+      '<div class="ad-field"><label for="fcTot">Total con IVA (€)</label><input id="fcTot" class="sk-in w" inputmode="decimal" value="' + (f.total_cents != null ? (f.total_cents / 100).toFixed(2) : '') + '"></div>' +
+      '<p><button type="button" class="ad-btn" id="fcSave">Guardar y volver a cotejar</button></p>' +
+      (cand.length ? '<h3>Vincular a una entrada</h3><p class="ad-meta">Si el cotejo automático no la encuentra, elige a mano la entrada que cubre esta factura.</p><div class="ad-table-wrap"><table class="ad-table"><tbody>' + cand.map(function (o) { return '<tr><td>' + fmtD(entDay(o)) + '</td><td>' + (o.albaran_ref ? esc(o.albaran_ref) : '—') + '</td><td class="nowrap">' + eur(o.albaran_cents != null ? o.albaran_cents : (o.total_cents || 0)) + '</td><td>' + (linked.indexOf(o.id) !== -1 ? '<span class="sk-tag sk-grn">Vinculada</span>' : '<button type="button" class="ad-btn is-small is-ghost" data-link="' + o.id + '">Vincular</button>') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="ad-meta">Elige el proveedor y guarda para ver sus entradas.</p>') +
+      (linked.length ? '<p><button type="button" class="ad-btn is-small is-ghost" id="fcUnlink">Quitar vínculos</button></p>' : '') +
+      '<h3>No es una factura que haya que llevar</h3><div class="ad-field"><label for="fcWhy">Motivo (opcional)</label><input id="fcWhy" class="sk-in w" placeholder="Duplicada, de otra empresa…"></div><p><button type="button" class="ad-btn is-small is-ghost" id="fcDisc">Descartar factura</button></p>');
+    function num2(v) { v = String(v || '').trim().replace(/\s/g, '').replace(',', '.'); return v === '' ? '' : Math.round(parseFloat(v) * 100); }
+    m.querySelector('#fcSave').addEventListener('click', function () {
+      var sup = m.querySelector('#fcSup').value, fields = { number: m.querySelector('#fcNum').value, invoice_date: m.querySelector('#fcDate').value, base_cents: String(num2(m.querySelector('#fcBase').value)), total_cents: String(num2(m.querySelector('#fcTot').value)) };
+      if (/NaN/.test(fields.base_cents + fields.total_cents)) { flash('Revisa los importes.', 'error'); return; }
+      m.remove();
+      (sup !== (f.supplier_id || '') ? api('rpc/stock_invoice_action', { method: 'POST', body: { p_id: f.id, p_action: 'supplier', p_supplier: sup || null } }) : Promise.resolve())
+        .then(function () { return facAct(f.id, 'edit', { p_fields: fields }, 'Factura guardada y cotejada.'); }).catch(function (x) { flash(facErr(x), 'error'); });
+    });
+    [].forEach.call(m.querySelectorAll('[data-link]'), function (x) { x.addEventListener('click', function () { m.remove(); facAct(f.id, 'link', { p_order: x.dataset.link }, 'Factura vinculada a la entrada.'); }); });
+    var un = m.querySelector('#fcUnlink'); if (un) un.addEventListener('click', function () { m.remove(); facAct(f.id, 'unlink', {}, 'Vínculos quitados.'); });
+    m.querySelector('#fcDisc').addEventListener('click', function () { var why = m.querySelector('#fcWhy').value; m.remove(); facAct(f.id, 'discard', { p_note: why }, 'Factura descartada.'); });
+  }
+  var FAC_SCRIPT = String.raw`/** ROCE · facturas de bill@roce.es → Trastienda + Drive de la gestoría.
+ *  Pégalo en script.google.com (con la sesión de bill@roce.es), pon la CLAVE y ejecuta una vez «instalar». */
+var URL = 'https://lhwmtknmjmhktpkcngyz.supabase.co/functions/v1/stock-facturas';
+var CLAVE = 'PEGA_AQUI_LA_CLAVE';
+var ETIQUETA = 'trastienda';           // etiqueta que se pone a lo ya procesado
+
+function instalar() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('ciclo').timeBased().everyMinutes(15).create();
+  ciclo();
+}
+function llamar(cuerpo) {
+  var r = UrlFetchApp.fetch(URL, { method: 'post', contentType: 'application/json', headers: { 'x-ingest-token': CLAVE }, payload: JSON.stringify(cuerpo), muteHttpExceptions: true });
+  return { code: r.getResponseCode(), json: (function () { try { return JSON.parse(r.getContentText()); } catch (e) { return {}; } })() };
+}
+function ciclo() { entrada(); subida(); }
+
+// 1) Correos con PDF → Trastienda (se ignoran los de no-reply@roce.es y los ya procesados)
+function entrada() {
+  var etiqueta = GmailApp.getUserLabelByName(ETIQUETA) || GmailApp.createLabel(ETIQUETA);
+  var hilos = GmailApp.search('has:attachment filename:pdf -label:' + ETIQUETA + ' -from:no-reply@roce.es newer_than:60d', 0, 25);
+  hilos.forEach(function (h) {
+    var ok = true;
+    h.getMessages().forEach(function (m) {
+      if (m.getFrom().indexOf('no-reply@roce.es') !== -1) return;
+      m.getAttachments().forEach(function (a) {
+        if (!/pdf/i.test(a.getContentType()) && !/\.pdf$/i.test(a.getName())) return;
+        if (a.getSize() > 6500000) return;
+        var r = llamar({ action: 'ingest', message_id: m.getId(), from: m.getFrom(), subject: m.getSubject(), mail_at: m.getDate().toISOString(), file_name: a.getName(), pdf_b64: Utilities.base64Encode(a.getBytes()) });
+        if (r.code >= 500 || r.code === 403) ok = false;       // se reintenta en el siguiente ciclo
+      });
+    });
+    if (ok) h.addLabel(etiqueta);
+  });
+}
+
+// 2) Facturas aprobadas en el panel → carpeta de la gestoría (año / mes / proveedor)
+function subida() {
+  var q = llamar({ action: 'queue' });
+  if (q.code !== 200 || !q.json.config || !q.json.config.folder_id) return;
+  var raiz = DriveApp.getFolderById(q.json.config.folder_id);
+  (q.json.items || []).forEach(function (f) {
+    var d = f.date || Utilities.formatDate(new Date(), 'Europe/Madrid', 'yyyy-MM-dd');
+    var carpeta = sub(sub(sub(raiz, d.slice(0, 4)), d.slice(0, 7)), f.supplier.replace(/[\\/]/g, '-'));
+    var pdf = UrlFetchApp.fetch(f.url).getBlob().setName(d + ' ' + f.supplier + (f.number ? ' ' + f.number : '') + '.pdf');
+    var arch = carpeta.createFile(pdf);
+    llamar({ action: 'done', id: f.id, drive_file_id: arch.getId(), drive_url: arch.getUrl() });
+  });
+}
+function sub(padre, nombre) { var it = padre.getFoldersByName(nombre); return it.hasNext() ? it.next() : padre.createFolder(nombre); }
+`;
+  function facSetup() {
+    var drive = (S.set && S.set.invoice_drive && S.set.invoice_drive.folder_id) || '';
+    var m = modal('<h2>Conectar buzón y gestoría</h2>' +
+      '<h3>1 · Carpeta de la gestoría en Drive</h3><p class="ad-meta">Abre la carpeta en Drive (compartida con bill@roce.es con permiso de editar) y pega aquí su enlace.</p>' +
+      '<div class="ad-field"><label for="fsDrive">Enlace de la carpeta</label><input id="fsDrive" class="sk-in w" placeholder="https://drive.google.com/drive/folders/…" value="' + (drive ? 'https://drive.google.com/drive/folders/' + esc(drive) : '') + '"></div><p><button type="button" class="ad-btn is-small" id="fsSave">Guardar carpeta</button></p>' +
+      '<h3>2 · Script del buzón</h3><ol class="ad-meta"><li>Entra en <b>script.google.com</b> con la sesión de <b>bill@roce.es</b> → <b>Nuevo proyecto</b>.</li><li>Pulsa <b>Copiar clave</b> y <b>Copiar script</b>; pega el script y sustituye <code>PEGA_AQUI_LA_CLAVE</code> por la clave.</li><li>En el menú de funciones elige <b>instalar</b> y pulsa <b>Ejecutar</b>; acepta los permisos de Gmail y Drive (una sola vez).</li></ol>' +
+      '<p class="sk-act"><button type="button" class="ad-btn is-small" id="fsKey">Copiar clave</button><button type="button" class="ad-btn is-small is-ghost" id="fsScript">Copiar script</button><button type="button" class="ad-btn is-small is-ghost" id="fsReset">Cambiar la clave</button></p>' +
+      '<p class="ad-meta">Cada 15 minutos el script lee los correos nuevos con PDF, ignora los de no-reply@roce.es, y sube a la carpeta las facturas que apruebes aquí. Cambiar la clave desconecta el script hasta que pegues la nueva.</p>');
+    function copy(txt, ok) { (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { flash(ok, 'ok'); }).catch(function () { window.prompt('Copia con Cmd/Ctrl+C', txt); }); }
+    function tok(reset) { return api('rpc/stock_invoice_token', { method: 'POST', body: { p_reset: !!reset } }); }
+    m.querySelector('#fsKey').addEventListener('click', function () { tok(false).then(function (t) { copy(t, 'Clave copiada.'); }).catch(fail); });
+    m.querySelector('#fsScript').addEventListener('click', function () { copy(FAC_SCRIPT, 'Script copiado.'); });
+    m.querySelector('#fsReset').addEventListener('click', function () { ask('¿Cambiar la clave? El script actual dejará de funcionar hasta que pegues la nueva.', 'Cambiar clave', true).then(function (ok) { if (ok) tok(true).then(function () { flash('Clave nueva creada. Pulsa «Copiar clave».', 'ok'); }).catch(fail); }); });
+    m.querySelector('#fsSave').addEventListener('click', function () {
+      var v = m.querySelector('#fsDrive').value.trim(), id = (v.match(/folders\/([A-Za-z0-9_-]{10,})/) || v.match(/^([A-Za-z0-9_-]{15,})$/) || [])[1];
+      if (!id) { flash('No reconozco ese enlace de carpeta de Drive.', 'error'); return; }
+      m.remove(); saveSettings([{ key: 'invoice_drive', value: { folder_id: id } }], 'Carpeta de la gestoría guardada.');
+    });
+  }
   function pickPhoto(cb) {
     var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf,.pdf'; inp.multiple = true;
     inp.addEventListener('change', function () { var f = inp.files && inp.files.length ? Array.prototype.slice.call(inp.files, 0, 6) : null; if (f) cb(f); });
@@ -2282,8 +2445,8 @@
   if (A.live) A.live.on(LIVE_T, function () {
     if (!S.loaded || !document.getElementById('skBody') || !root.offsetParent) return;
     if (busy()) return false;
-    var before = JSON.stringify([S.sup, S.items, S.offers, S.recipes, S.lines, S.orders, S.sales, S.upl, S.set, S.agP, S.cons, S.clos, S.plog]);
-    return load().then(function () { if (busy()) return false; if (JSON.stringify([S.sup, S.items, S.offers, S.recipes, S.lines, S.orders, S.sales, S.upl, S.set, S.agP, S.cons, S.clos, S.plog]) !== before) render(); });
+    var before = JSON.stringify([S.sup, S.items, S.offers, S.recipes, S.lines, S.orders, S.sales, S.upl, S.set, S.agP, S.cons, S.clos, S.plog, S.inv]);
+    return load().then(function () { if (busy()) return false; if (JSON.stringify([S.sup, S.items, S.offers, S.recipes, S.lines, S.orders, S.sales, S.upl, S.set, S.agP, S.cons, S.clos, S.plog, S.inv]) !== before) render(); });
   }, { poll: 30000 });
   A.stockEngine = { runStatement: runStatement, readAlbaran: readAlbaran, matchAlbaran: matchAlbaran, openReceive: openReceive, openUnplanned: openUnplanned, upliftFor: upliftFor, rate: rate, recommend: recommend, state: function () { return S; }, deliveries: deliveries, coverage: coverage };
 })();

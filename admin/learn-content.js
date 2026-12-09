@@ -268,6 +268,23 @@ window.ROCE_LEARN = {
       ]
     },
     {
+      id: 'st-facturas', g: 'stock', t: 'Facturas: del buzón de bill@ a la gestoría', s: 'Las facturas en PDF que llegan a bill@roce.es se leen solas, se cotejan con los albaranes y se suben a la gestoría al aprobarlas.', at: 'Trastienda → Facturas', perm: 'stock',
+      lead: 'Cada PDF que llega a **bill@roce.es** se lee solo y se **agrupa por proveedor y mes**. El panel mira si ese proveedor tiene un **albarán o una entrada de mercancía** que cuadre: si la tiene, queda **«Con entrada»**; si no, queda **«Sin albarán ni entrada»** y hay que comprobarla.',
+      parts: [
+        ['h', 'Qué ves'],
+        ['p', 'Cinco grupos arriba: **Pendientes** (sin albarán ni entrada, con un número rojo), **Con entrada**, **Aprobadas** (esperando subir a la gestoría), **En la gestoría** y **Descartadas**. Una factura pendiente de más de 7 días lleva la etiqueta roja **+7 días**.'],
+        ['h', 'Cómo se coteja'],
+        ['p', 'Primero por el **número de albarán** que cita la factura; si no lo cita, por el **importe** (±1 €): una entrada del proveedor o la suma de las de las últimas 5 semanas. Si el proveedor no se reconoce, sale como «Proveedor sin identificar».'],
+        ['h', 'Comprobar una factura'],
+        ['steps', ['Pulsa [[Ver PDF]] y compárala con la mercancía.', 'Si algún dato se leyó mal, pulsa [[Corregir]]: cambia proveedor, nº, fecha o importes y se vuelve a cotejar. Ahí también puedes **vincularla a mano** a una entrada.', 'Si no hay que llevarla (duplicada, de otra empresa), [[Descartar factura]].', 'La administración pulsa [[Aprobar]]. Se puede aprobar aunque no tenga entrada, pero el panel pide confirmación.']],
+        ['p', 'Al aprobar, el script del buzón la **sube a la carpeta de Drive de la gestoría** (año → mes → proveedor) en menos de 15 minutos y pasa a **En la gestoría**, con enlace a Drive. [[Reabrir]] deshace una aprobación que aún no se ha subido.'],
+        ['h', 'Conectar el buzón (solo administración)'],
+        ['steps', ['Pulsa [[Conectar buzón y gestoría]].', 'Pega el enlace de la carpeta de Drive de la gestoría (compartida con bill@ con permiso de editar) y guarda.', 'Pulsa [[Copiar clave]] y [[Copiar script]]; en script.google.com, con la sesión de bill@, pega el script, sustituye la clave y ejecuta **instalar** una vez.']],
+        ['tip', 'El script ignora los correos de no-reply@roce.es y marca con la etiqueta «trastienda» los hilos ya leídos, así que ninguna factura entra dos veces (tampoco si llega repetida: se reconoce por el archivo).'],
+        ['warn', 'Si cambias la clave, el script deja de funcionar hasta que pegues la nueva.']
+      ]
+    },
+    {
       id: 'st-inv', g: 'stock', t: 'Inventario: lo que hay en el almacén', s: 'Buscar productos, ficha, contar, mermas y ajustes.', at: 'Trastienda → Inventario', perm: 'stock',
       lead: 'Es la lista de todo lo que tenemos: cuánto hay, dónde está y cuánto vale.',
       parts: [
