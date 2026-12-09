@@ -299,7 +299,7 @@ window.ROCE_LEARN = {
         ['tip', 'Si un ingrediente sube de precio, el margen de los platos que lo llevan baja. Aquí lo ves antes de que sea un problema.'],
         ['warn', 'Los **objetivos de margen y las alertas** («Objetivos y alertas», al final de Márgenes) **solo los puede cambiar la administración**. El resto del equipo los ve pero no los puede tocar.'],
                 ['p', 'Si un suplemento **sustituye** a otro producto (el **extra de Red Bull** cambia el botellín de refresco por una lata de 250 ml), en su escandallo pon el producto nuevo con cantidad **1** y el que sustituye con cantidad **−1**. Así su coste es solo la diferencia y el stock queda bien.'],
-['p', 'A veces un margen «malo» no es un problema: por ejemplo, el **extra de Red Bull** se suma a un cubata que ya lleva su refresco, así que su precio solo cubre la diferencia. Pulsa [[Aceptar margen]] en ese producto (en «Qué precios revisar en Ágora» o en la tabla) y deja de avisar de él y de contar en la media. Sigue visible con la etiqueta **Margen aceptado** y con el filtro [[Aceptados]]; [[Quitar aceptación]] lo devuelve a los avisos.'],
+['p', 'A veces un margen «malo» no es un problema: por ejemplo, el **extra de Red Bull** se suma a un cubata que ya lleva su refresco, así que su precio solo cubre la diferencia. Pulsa [[Mantener precio actual]] en ese producto (en «Qué precios revisar en Ágora» o en la tabla) y deja de avisar de él y de contar en la media. Sigue visible con la etiqueta **Margen aceptado** y con el filtro [[Aceptados]]; [[Volver a avisar]] lo devuelve a los avisos.'],
         ['p', 'Si sale «Todavía no hay márgenes que calcular», crea primero los **escandallos** (siguiente tema).']
       ]
     },
