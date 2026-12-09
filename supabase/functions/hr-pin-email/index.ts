@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
   const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const { data: p } = await db.from('hr_pins').select('salt, pin_hash, updated_at').eq('employee_id', id).maybeSingle();
   if (!p) return json({ error: 'no_pin' }, 409);
-  const h = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${p.salt}:${pin}`)));
+  const h = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(p.salt + ':' + pin)));
   if (h !== p.pin_hash) return json({ error: 'pin_mismatch' }, 409);
   if (Date.now() - Date.parse(p.updated_at) > 30 * 60_000) return json({ error: 'too_old' }, 409);   // solo el PIN recién creado (30 min)
 
@@ -51,12 +51,12 @@ Deno.serve(async (req) => {
   if (!EMAIL.test(to)) return json({ error: 'no_email' }, 422);
 
   const name = String(emp.first_name ?? '').trim();
-  const html = `<div style="font-family:Helvetica,Arial,sans-serif;max-width:480px;color:#111;line-height:1.5">
-<p style="margin:0 0 12px">Hola${name ? ' ' + esc(name) : ''},</p>
-<p style="margin:0 0 10px">Este es tu <b>PIN para fichar</b> en ROCE:</p>
-<p style="margin:0 0 16px;font-size:34px;letter-spacing:8px;font-weight:700">${esc(pin)}</p>
-<p style="margin:0 0 10px">Úsalo en el dispositivo de fichar del local al entrar y al salir. Memorízalo y <b>borra este email</b>: es personal, no se lo des a nadie.</p>
-<p style="margin:0;color:#777;font-size:12px">Con 5 fallos seguidos el PIN se bloquea unos minutos. Si lo olvidas, pídele uno nuevo a tu responsable. Aviso automático de ROCE · Personal.</p></div>`;
+  const html = '<div style="font-family:Helvetica,Arial,sans-serif;max-width:480px;color:#111;line-height:1.5">' +
+    '<p style="margin:0 0 12px">Hola' + (name ? ' ' + esc(name) : '') + ',</p>' +
+    '<p style="margin:0 0 10px">Este es tu <b>PIN para fichar</b> en ROCE:</p>' +
+    '<p style="margin:0 0 16px;font-size:34px;letter-spacing:8px;font-weight:700">' + esc(pin) + '</p>' +
+    '<p style="margin:0 0 10px">Úsalo en el dispositivo de fichar del local al entrar y al salir. Memorízalo y <b>borra este email</b>: es personal, no se lo des a nadie.</p>' +
+    '<p style="margin:0;color:#777;font-size:12px">Con 5 fallos seguidos el PIN se bloquea unos minutos. Si lo olvidas, pídele uno nuevo a tu responsable. Aviso automático de ROCE · Personal.</p></div>';
   const from = (Deno.env.get('STOCK_MAIL_FROM') ?? 'no-reply@roce.es').trim();
   const res = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
