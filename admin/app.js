@@ -1,6 +1,7 @@
 /* Panel ROCE · núcleo: sesión, API, pestañas de Eventos, Reservas, Asistencia, Listas y Equipo (antes dentro de index.html). */
 (function () {
   var cfg = window.ROCE_BACKEND || {};
+  var A_ui = (window.ROCE_ADMIN || {}).ui;   // ventanas y formularios compartidos (admin/ui.js)
   var TZ = 'Europe/Madrid';
   var SESSION_KEY = 'roce_admin_session';
   function $(id) { return document.getElementById(id); }
@@ -572,10 +573,12 @@
     var b = bookings.filter(function (x) { return x.id === btn.dataset.id; })[0]; if (!b) return;
     if (btn.dataset.act === 'refund') return doRefund(b, false, false);
     if (btn.dataset.act === 'email') {
-      var ne = (prompt('Email correcto para ' + b.name + ' (' + b.ref + '):\n\nLos avisos y el abono que se envíen a partir de ahora irán a este email.', b.email) || '').trim().toLowerCase();
+      return A_ui.ask('Cambiar email de ' + b.name, b.email, { label: 'Email correcto', text: 'Reserva ' + b.ref + '. Los avisos y el abono que se envíen a partir de ahora irán a este email.' }).then(function (v) {
+      var ne = (v || '').trim().toLowerCase();
       if (!ne || ne === b.email) return;
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(ne)) { flash('Ese email no es válido.', 'error'); return; }
       return api('bookings?id=eq.' + b.id, { method: 'PATCH', body: { email: ne } }).then(function () { b.email = ne; renderBookings(); flash('Email actualizado a ' + ne + '.', 'ok'); }).catch(function (x) { flash(x.message, 'error'); });
+      });
     }
     var patch;
     if (btn.dataset.act === 'cancel') { if (!confirm('¿Cancelar la reserva ' + b.ref + ' de ' + b.name + '? Se liberan sus plazas.')) return; patch = { status: 'cancelled' }; }
@@ -1284,11 +1287,13 @@
         .then(function () { btn.disabled = false; });
     }
     if (btn.dataset.act === 'name') {
-      var nm = prompt('Nombre y apellidos de ' + email + ':', btn.dataset.name || ''); if (nm == null) return;
-      nm = nm.trim().replace(/\s+/g, ' '); var sp = nm.indexOf(' ');
-      api('admins?email=eq.' + encodeURIComponent(email), { method: 'PATCH', body: { first_name: sp < 0 ? nm : nm.slice(0, sp), last_name: sp < 0 ? '' : nm.slice(sp + 1) } })
-        .then(function () { flash('Nombre guardado.', 'ok'); return loadTeam(); })
-        .catch(function () { flash('No se ha podido guardar el nombre: ejecuta primero equipo_nombres.sql en Supabase.', 'error'); });
+      A_ui.ask('Nombre de ' + email, btn.dataset.name || '', { label: 'Nombre y apellidos' }).then(function (v) {
+        if (v == null) return;
+        var nm = v.trim().replace(/\s+/g, ' '), sp = nm.indexOf(' ');
+        return api('admins?email=eq.' + encodeURIComponent(email), { method: 'PATCH', body: { first_name: sp < 0 ? nm : nm.slice(0, sp), last_name: sp < 0 ? '' : nm.slice(sp + 1) } })
+          .then(function () { flash('Nombre guardado.', 'ok'); return loadTeam(); })
+          .catch(function () { flash('No se ha podido guardar el nombre: ejecuta primero equipo_nombres.sql en Supabase.', 'error'); });
+      });
     } else if (btn.dataset.act === 'role') {
       var toAdmin = btn.dataset.role === 'admin';
       if (!confirm(toAdmin ? '¿Hacer administrador a ' + email + '? Podrá crear y quitar cuentas, cambiar contraseñas del equipo y VERÁ TODO, incluidos sueldos, nóminas y datos personales de la plantilla. Para darle solo una parte, déjala en Equipo y marca sus permisos.' : '¿Pasar a ' + email + ' a Equipo? Perderá la gestión del equipo.')) return;
