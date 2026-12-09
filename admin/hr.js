@@ -551,8 +551,10 @@
     });
   }
   function voidPunches(ids) {
-    var why = prompt('Motivo de la anulación (obligatorio). Los fichajes no se borran: quedan anulados y consta quién y por qué.'); if (why == null) return; why = why.trim(); if (!why) { flash('Hace falta un motivo.', 'error'); return; }
-    Promise.all(ids.map(function (id) { return api('hr_punches?id=eq.' + id, { method: 'PATCH', body: { voided: true, void_reason: why }, prefer: 'return=minimal' }); })).then(function () { return fetchPunches(H.pr.from, H.pr.to).then(function () { render(); flash('Fichaje anulado.', 'ok'); }); }).catch(fail);
+    A.ui.ask('Anular fichaje', '', { label: 'Motivo de la anulación', text: 'Los fichajes no se borran: quedan anulados y consta quién y por qué.', textarea: true, ok: 'Anular' }).then(function (why) {
+    if (!why) return;
+    return Promise.all(ids.map(function (id) { return api('hr_punches?id=eq.' + id, { method: 'PATCH', body: { voided: true, void_reason: why }, prefer: 'return=minimal' }); })).then(function () { return fetchPunches(H.pr.from, H.pr.to).then(function () { render(); flash('Fichaje anulado.', 'ok'); }); }).catch(fail);
+    });
   }
   function csvFic() {
     var R = H.pr, w = worked(), rows = [['Persona', 'Fecha', 'Entradas', 'Salidas', 'Horas trabajadas', 'Corregido a mano', 'Incidencias']];
@@ -587,17 +589,23 @@
       '<p class="ad-meta hr-note">Coste por hora real = coste de empresa de la nómina ÷ horas fichadas del mes. Coste por hora (sueldo) = coste anual con Seguridad Social ÷ horas reales al año (descontadas vacaciones y festivos).</p>';
   }
   function editMonthSales() {
-    var m = H.cmonth, cur = monthSales(m), v = prompt('Ventas netas (sin IVA) de ' + monthLabel(m) + ', en €:', cur ? (cur / 100).toString().replace('.', ',') : ''); if (v == null) return;
-    var c = toCents(v); if (!(c >= 0)) return;
-    api('hr_month_sales?on_conflict=month', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { month: m + '-01', sales_cents: c, updated_at: new Date().toISOString() } }).then(function () { return reload('Ventas guardadas.'); }).catch(fail);
+    var m = H.cmonth, cur = monthSales(m);
+    A.ui.ask('Ventas de ' + monthLabel(m), cur ? (cur / 100).toString().replace('.', ',') : '', { label: 'Ventas netas (sin IVA), en €', decimal: true }).then(function (v) {
+      if (v == null) return; var c = toCents(v); if (!(c >= 0)) { flash('Indica un importe válido.', 'error'); return; }
+      return api('hr_month_sales?on_conflict=month', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { month: m + '-01', sales_cents: c, updated_at: new Date().toISOString() } }).then(function () { return reload('Ventas guardadas.'); });
+    }).catch(fail);
   }
   function editOtFactor() {
-    var v = prompt('Recargo de las horas extra: 1 = se pagan igual que la hora normal (mínimo legal); 1,25 = un 25 % más:', String(otFactor()).replace('.', ',')); if (v == null) return; var n = tonum(v); if (!(n >= 1 && n <= 3)) { flash('Indica un número entre 1 y 3.', 'error'); return; }
-    api('hr_settings?on_conflict=key', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { key: 'overtime_factor', value: n } }).then(function () { return reload('Recargo guardado.'); }).catch(fail);
+    A.ui.ask('Recargo de las horas extra', String(otFactor()).replace('.', ','), { label: 'Recargo', text: '1 = se pagan igual que la hora normal (mínimo legal); 1,25 = un 25 % más.', decimal: true }).then(function (v) {
+      if (v == null) return; var n = tonum(v); if (!(n >= 1 && n <= 3)) { flash('Indica un número entre 1 y 3.', 'error'); return; }
+      return api('hr_settings?on_conflict=key', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { key: 'overtime_factor', value: n } }).then(function () { return reload('Recargo guardado.'); });
+    }).catch(fail);
   }
   function editTarget() {
-    var v = prompt('Objetivo de personal sobre ventas (%):', targetPct()); if (v == null) return; var n = tonum(v); if (!(n > 0 && n < 100)) return;
-    api('hr_settings?on_conflict=key', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { key: 'labor_target_pct', value: n } }).then(function () { return reload('Objetivo guardado.'); }).catch(fail);
+    A.ui.ask('Objetivo de personal sobre ventas', String(targetPct()), { label: 'Porcentaje (%)', decimal: true }).then(function (v) {
+      if (v == null) return; var n = tonum(v); if (!(n > 0 && n < 100)) { flash('Indica un porcentaje entre 0 y 100.', 'error'); return; }
+      return api('hr_settings?on_conflict=key', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { key: 'labor_target_pct', value: n } }).then(function () { return reload('Objetivo guardado.'); });
+    }).catch(fail);
   }
 
   // ─── Importar nóminas (Excel de la gestoría) ────────────────────────
@@ -689,7 +697,12 @@
     else if (a === 'abs-req') openRequest();
     else if (a === 'abs-ok') { var ab = byId(H.abs, x.dataset.id), ov = ab ? vacOver(ab) : 0; if (ov && !confirm('Esta persona entraría en negativo: pide ' + dec(ov, 1).replace(',0', '') + (ov === 1 ? ' día' : ' días') + ' más de los que lleva generados.\n\n¿Aprobar igualmente?')) return; resolveAbs(x.dataset.id, 'aprobada'); }
     else if (a === 'abs-no') { if (confirm('¿Rechazar esta solicitud?')) resolveAbs(x.dataset.id, 'rechazada'); }
-    else if (a === 'hol-add') { var d = prompt('Día del festivo (AAAA-MM-DD):', today()); if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return; var n = prompt('Nombre del festivo:', '') || ''; api('hr_holidays?on_conflict=day', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { day: d, name: n } }).then(function () { return reload(); }).catch(fail); }
+    else if (a === 'hol-add') {
+      A.ui.form({ title: 'Añadir festivo', ok: 'Añadir', fields: [{ key: 'day', label: 'Día', type: 'date', value: today(), required: true }, { key: 'name', label: 'Nombre', placeholder: 'Navidad, San Vicente…' }] }).then(function (v) {
+        if (!v) return;
+        return api('hr_holidays?on_conflict=day', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { day: v.day, name: v.name } }).then(function () { return reload('Festivo añadido.'); });
+      }).catch(fail);
+    }
     else if (a === 'hol-del') api('hr_holidays?day=eq.' + x.dataset.id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { return reload(); }).catch(fail);
     else if (a === 'punch-add') openPunch();
     else if (a === 'punch-void') voidPunches(x.dataset.ids.split(','));

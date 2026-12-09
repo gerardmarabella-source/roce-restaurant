@@ -127,20 +127,19 @@
     var v = el.value; if (v !== '__new' && v.indexOf('team:') !== 0) return;
     var job;
     if (v === '__new') {
-      var nm = prompt('Nombre del prescriptor (persona, hotel, agencia…):'); nm = nm && nm.trim();
-      if (!nm) { el.value = ''; return; }
-      job = addPrescriber(nm, '');
+      job = A.ui.ask('Nuevo prescriptor', '', { label: 'Nombre (persona, hotel, agencia…)' }).then(function (nm) { if (!nm) { el.value = ''; return null; } return addPrescriber(nm, ''); });
     } else {
       var email = v.slice(5), m = (S.team || []).filter(function (x) { return String(x.email).toLowerCase() === email.toLowerCase(); })[0];
       job = addPrescriber(m ? personName(m) : email, email);
     }
-    job.then(function (code) { el.innerHTML = presOptions(code); el.value = code; flash('Prescriptor añadido.', 'ok'); }).catch(function () { el.value = ''; flash('No se ha podido crear el prescriptor (¿ya existe?).', 'error'); });
+    job.then(function (code) { if (!code) return; el.innerHTML = presOptions(code); el.value = code; flash('Prescriptor añadido.', 'ok'); }).catch(function () { el.value = ''; flash('No se ha podido crear el prescriptor (¿ya existe?).', 'error'); });
   });
   // "＋ Nueva etiqueta" en cualquier lista de etiquetas: se crea al momento y queda marcada.
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-newtag]'); if (!b) return;
     e.preventDefault();
-    var nm = prompt('Nombre de la etiqueta nueva (p. ej. VIP, Prensa, Amigo de la casa):'); nm = nm && nm.trim(); if (!nm) return;
+    A.ui.ask('Nueva etiqueta', '', { label: 'Nombre', placeholder: 'VIP, Prensa, Amigo de la casa…' }).then(function (nm) {
+    if (!nm) return;
     var base = slugCode(nm); if (base.length < 2) return flash('Ese nombre no es válido.', 'error');
     var existing = (S.tags || []).filter(function (t) { return t.code === base; })[0];
     var code = base, name = nm, job = Promise.resolve();
@@ -151,6 +150,7 @@
       if (on.indexOf(code) === -1) on.push(code);
       var tmp = document.createElement('div'); tmp.innerHTML = chips(nameAttr, on); list.replaceWith(tmp.firstChild);
     }).catch(function () { flash('No se ha podido crear la etiqueta: ejecuta primero mesas_etiquetas.sql en Supabase.', 'error'); });
+    });
   });
   // ─── Cuentas de empresa / grupo (saldo) ───
   // El saldo solo cuenta lo validado: un ingreso «pendiente» (esperando que la propietaria valide el justificante) o «rechazado» no suma.
@@ -965,12 +965,17 @@
     var b = e.target.closest && e.target.closest('[data-apprefund]'); if (!b) return;
     var id = b.dataset.id, open = +b.dataset.open, ref = b.dataset.ref, amount = open;
     if (b.dataset.apprefund === 'part') {
-      var v = prompt('¿Cuántos euros devuelves del pedido ' + ref + '? (máximo ' + (open / 100).toFixed(2).replace('.', ',') + ')', '');
-      if (v == null) return;
-      var n = Math.round(parseFloat(String(v).replace(',', '.')) * 100);
-      if (!n || n < 1 || n > open) { flash('El importe no es válido.', 'error'); return; }
-      amount = n;
+      A.ui.ask('Devolución parcial · pedido ' + ref, '', { label: 'Euros a devolver', text: 'Máximo ' + (open / 100).toFixed(2).replace('.', ',') + ' €.', decimal: true, ok: 'Continuar' }).then(function (v) {
+        if (v == null) return;
+        var n = Math.round(parseFloat(String(v).replace(',', '.')) * 100);
+        if (!n || n < 1 || n > open) { flash('El importe no es válido.', 'error'); return; }
+        doAppRefund(b, id, n, ref);
+      });
+      return;
     }
+    doAppRefund(b, id, amount, ref);
+  });
+  function doAppRefund(b, id, amount, ref) {
     if (!confirm('¿Devolver ' + eur(amount) + ' del pedido ' + ref + ' a la tarjeta del cliente? Se hace por Redsys y no se puede deshacer.')) return;
     b.disabled = true;
     refundApp(id, amount, false).then(function () { flash('Devuelto ' + eur(amount) + ' del pedido ' + ref + '.', 'ok'); S.appDayRows = null; return (S.view === 'orders' ? loadOrdersView() : loadDay()).then(function () { render(); }); })
@@ -982,7 +987,7 @@
           }
         } else flash('No se ha podido devolver: ' + x.message, 'error');
       });
-  });
+  }
   // ─── En directo: cada pantalla se actualiza sola al instante, con el canal compartido (admin/directo.js) ─────────
   // El canal avisa de cada cambio; aquí solo se pide lo que cambió para la pantalla abierta, y no se repinta si no hay diferencias.
   // No toca nada si estás editando (plano, ventana abierta, escribiendo en un campo, arrastrando) ni si la pestaña no se ve:
@@ -1820,11 +1825,13 @@
     if (t.dataset.accToggle) return void api('dining_accounts?id=eq.' + id, { method: 'PATCH', body: { active: !a.active }, prefer: 'return=minimal' }).then(function () { return loadConfig(true); }).then(render).catch(fail);
     if (t.dataset.accTop) return void topupModal(a);
     // Un ajuste solo puede restar: sumar saldo es «Ingresar saldo», con el justificante (también lo exige la base de datos).
-    var amt = prompt('Ajuste de saldo de ' + a.name + ' (€; solo negativo para restar. Para sumar usa «Ingresar saldo» con el justificante):'); if (amt == null || !String(amt).trim()) return;
-    var c = cents(amt); if (!c) return flash('Importe no válido.', 'error');
-    if (c > 0) return flash(TOPUP_NEED + 'Un ajuste solo puede restar saldo.', 'error');
-    var note = prompt('Motivo del ajuste:', ''); if (note == null) return;
-    addMove(id, c, 'adjust', note.trim()).then(function () { return loadConfig(true); }).then(function () { flash('Ajuste aplicado: ' + eur(c) + '. Saldo ahora: ' + eur(accBal(id)) + '.', 'ok'); render(); }).catch(fail);
+    A.ui.form({ title: 'Ajuste de saldo · ' + a.name, text: 'Solo puede restar saldo (importe negativo). Para sumar usa «Ingresar saldo» con el justificante.', ok: 'Aplicar ajuste', fields: [
+      { key: 'amt', label: 'Importe en € (negativo)', placeholder: '-25,00', required: true, decimal: true }, { key: 'note', label: 'Motivo del ajuste' }] }).then(function (v) {
+      if (!v) return;
+      var c = cents(v.amt); if (!c) return flash('Importe no válido.', 'error');
+      if (c > 0) return flash(TOPUP_NEED + 'Un ajuste solo puede restar saldo.', 'error');
+      return addMove(id, c, 'adjust', v.note).then(function () { return loadConfig(true); }).then(function () { flash('Ajuste aplicado: ' + eur(c) + '. Saldo ahora: ' + eur(accBal(id)) + '.', 'ok'); render(); });
+    }).catch(fail);
   });
 
   // ─── Bloqueos ───────────────────────────────────────────────────────
@@ -2132,9 +2139,10 @@
     }
     var a = e.target.closest('[data-addtable]'), d = e.target.closest('[data-deltable]'), c = e.target.closest('[data-delclosure]');
     if (a) {
-      var name = prompt('Nombre de la mesa nueva (p. ej. M9):'); if (!name) return;
-      var seats = +prompt('¿Cuántas personas caben como máximo?', '4'); if (!seats) return;
-      api('dining_tables', { method: 'POST', body: { zone_id: a.dataset.addtable, name: name.trim(), seats_max: seats, sort: 100 }, prefer: 'return=minimal' }).then(function () { return loadConfig(true); }).then(render).catch(fail);
+      A.ui.form({ title: 'Mesa nueva', ok: 'Crear mesa', fields: [{ key: 'name', label: 'Nombre', placeholder: 'M9', required: true }, { key: 'seats', label: 'Personas que caben como máximo', value: '4', required: true }] }).then(function (v) {
+      if (!v) return; var seats = parseInt(v.seats, 10); if (!(seats > 0)) { flash('Indica cuántas personas caben.', 'error'); return; }
+      return api('dining_tables', { method: 'POST', body: { zone_id: a.dataset.addtable, name: v.name, seats_max: seats, sort: 100 }, prefer: 'return=minimal' }).then(function () { return loadConfig(true); }).then(render).catch(fail);
+      });
     } else if (d) {
       if (!confirm('¿Borrar esta mesa? Si tiene reservas, mejor desactívala.')) return;
       api('dining_tables?id=eq.' + d.dataset.deltable, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { return loadConfig(true); }).then(render).catch(function () { flash('No se puede borrar: tiene reservas. Desactívala con la casilla “Activa”.', 'error'); });
