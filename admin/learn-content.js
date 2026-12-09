@@ -274,6 +274,7 @@ window.ROCE_LEARN = {
         ['img', 'st-inv', 'Inventario con buscador y filtros.'],
         ['h', 'Buscar'],
         ['p', 'Usa el buscador y el filtro de **ubicación** (cámara, almacén, planta 1…). **En riesgo** te enseña solo lo que se está acabando o caduca. Además puedes filtrar por **categoría**, **con o sin stock**, **estado** y **proveedor**, y **ordenar** (por ejemplo, *Más stock primero*) con el desplegable «Ordenar» o **pinchando la cabecera** de Producto, Stock, Cobertura o Valor (un segundo clic invierte el orden). [[Quitar filtros]] lo deja todo como estaba. Cada fila dice cuánto hay, para **cuántos días** te llega (**Cobertura**), el **mínimo**, el valor y un **Estado** (Cubierto, Reponer, Rotura próxima…). [[Exportar CSV]] lo baja a Excel.'],
+        ['p', 'En la columna **Valor**, el importe grande es lo que vale el stock (cantidad × coste medio) y el pequeño de debajo es el **precio de compra actual** por unidad: la tarifa activa más barata de los proveedores. Si cambias un precio en [[Editar]] → proveedores, ese precio pequeño cambia al guardar.'],
         ['h', 'La ficha de un producto'],
         ['p', 'Pulsa el **nombre** del producto. Verás cuánto hay, cuánto cuesta, a qué proveedores se compra, el **consumo real** y la **previsión**, y **en qué artículos se usa**. Con las pastillas **1 día / 1 semana / 1 mes / personalizado** eliges el periodo.'],
         ['img', 'st-ficha', 'La ficha de un producto con el periodo a elegir.'],
