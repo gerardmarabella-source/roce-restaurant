@@ -101,7 +101,7 @@
       <label class="gl-field"><span data-i18n="gl_contact">Tu teléfono o email</span><input id="glContact" type="text" autocomplete="tel" maxlength="120" required></label>
 
       <h2 class="gl-h" data-i18n="gl_guests">Tus invitados</h2>
-      <p class="gl-hint" data-i18n="gl_qr_note">Cada invitado recibe su entrada personal con QR en su email cuando la lista se cierra (a la hora indicada) o cuando tú la confirmas. Por eso necesitamos su email.</p>
+      <p class="gl-hint" data-i18n="gl_qr_note">Cada invitado recibe su entrada personal con QR en su email cuando la lista se cierra (a la hora indicada). Por eso necesitamos su email.</p>
       <div id="glGuests"></div>
       <p class="gl-count" id="glCount"></p>
       <button type="button" class="gl-btn is-ghost" id="glAdd" data-i18n="gl_add">+ Añadir invitado</button>
@@ -112,7 +112,6 @@
       <p class="gl-ok" id="glOk" role="status" hidden></p>
       <div class="gl-actions">
         <button type="submit" class="gl-btn" id="glSave" data-i18n="gl_save">Guardar lista</button>
-        <button type="button" class="gl-btn is-ghost" id="glValidate" data-i18n="gl_validate" hidden>Confirmar lista y enviar entradas</button>
       </div>
     </form>
   </div>
@@ -134,7 +133,7 @@
   </div>
 </div>
 <script src="/cookies.js?v=6"></script>
-<script src="/i18n.js?v=130"></script>
+<script src="/i18n.js?v=131"></script>
 <script src="/eventos/config.js?v=3"></script>
 <script>
   (function () {
@@ -222,8 +221,7 @@
       if (d.event.image_url) { $('glPoster').src = d.event.image_url; $('glPoster').hidden = false; }
       $('glClosed').hidden = !d.closed;
       if (d.validated) { $('glClosed').textContent = t('gl_validated'); }
-      $('glValidate').hidden = d.closed || !d.names.length;
-      if (d.closed) { $('glForm').hidden = false; $('glSave').hidden = true; $('glValidate').hidden = true; $('glAdd').hidden = true; $('glHost').disabled = true; $('glContact').disabled = true; $('glConsent').closest('label').hidden = true; }
+      if (d.closed) { $('glForm').hidden = false; $('glSave').hidden = true; $('glAdd').hidden = true; $('glHost').disabled = true; $('glContact').disabled = true; $('glConsent').closest('label').hidden = true; }
       paintGuests(); paintTexts();
     }
 
@@ -249,7 +247,6 @@
       return rpc('guest_list_get', { p_token: TOKEN }).then(function (d) {
         data.rev = d.rev; data.names = d.names; data.guests = d.guests; data.host_name = d.host_name; data.host_contact = d.host_contact;
         guests = toGuests(d); paintGuests();
-        $('glValidate').hidden = data.closed || !d.names.length;
         return r;
       });
     }
@@ -268,7 +265,7 @@
         mine.forEach(function (g) { var k = g.name.trim().toLowerCase(); if (!have[k]) { have[k] = 1; theirs.push({ name: g.name, email: g.email }); } });
         guests = theirs.length ? theirs : [{ name: '', email: '' }];
         $('glHost').value = d.host_name || $('glHost').value; $('glContact').value = d.host_contact || $('glContact').value;
-        paintGuests(); $('glValidate').hidden = data.closed || !d.names.length;
+        paintGuests();
         fail('gl_err_changed');
       });
     }
@@ -286,20 +283,7 @@
         $('glOk').textContent = t('gl_saved').replace('{n}', r.count); $('glOk').hidden = false; $('glOk').scrollIntoView({ block: 'nearest' });
       }).catch(saveError).then(function () { btn.disabled = false; btn.textContent = t(data.names.length ? 'gl_update' : 'gl_save'); });
     });
-    // El propietario confirma: se guarda, se cierra la lista y se envían las entradas con QR.
-    $('glValidate').addEventListener('click', function () {
-      var rows = collect(); if (!rows) return;
-      if (!window.confirm(t('gl_validate_confirm'))) return;
-      var btn = $('glValidate'), sv = $('glSave'); btn.disabled = true; sv.disabled = true; btn.textContent = t('gl_validating');
-      saveList(rows).then(function () { return rpc('guest_list_validate', { p_token: TOKEN }); }).then(function () {
-        // Aviso a la función de email para que envíe ya las entradas (si falla, las enviará el barrido de cada 5 minutos).
-        fetch(cfg.url + '/functions/v1/booking-email', { method: 'POST', headers: { apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'list_sweep' }) }).catch(function () {});
-        return rpc('guest_list_get', { p_token: TOKEN });
-      }).then(function (d) { show(d); $('glOk').textContent = t('gl_validated'); $('glOk').hidden = false; window.scrollTo({ top: 0, behavior: 'smooth' }); })
-        .catch(function (x) { btn.disabled = false; sv.disabled = false; btn.textContent = t('gl_validate'); saveError(x); });
-    });
-
-    document.addEventListener('roce:lang', function () { paintTexts(); if (data) paintGuests(); var v = $('glValidate'); if (!v.disabled) v.textContent = t('gl_validate'); });
+    document.addEventListener('roce:lang', function () { paintTexts(); if (data) paintGuests(); });
 
     if (!TOKEN || !cfg.url) { $('glLoading').hidden = true; $('glNotFound').hidden = false; document.documentElement.setAttribute('data-env', 'day'); return; }
     rpc('guest_list_get', { p_token: TOKEN }).then(function (d) {
