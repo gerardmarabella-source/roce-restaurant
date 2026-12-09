@@ -31,7 +31,7 @@
     gl_remove: { es: 'Quitar', en: 'Remove' },
     gl_count: { es: '{n} de {max} personas', en: '{n} of {max} people' },
     gl_consent: { es: 'Confirmo que mis invitados me han autorizado a facilitar su nombre y email a ROCE para esta lista y para enviarles su entrada con QR. Más información en la <a href="/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.', en: 'I confirm my guests have authorised me to give their name and email to ROCE for this list and to send them their QR ticket. More information in the <a href="/privacidad.html" target="_blank" rel="noopener">privacy policy</a>.' },
-    gl_qr_note: { es: 'Cada invitado recibe su entrada personal con QR en su email cuando la lista se cierra (a la hora indicada) o cuando tú la confirmas. Por eso necesitamos su email.', en: 'Each guest gets their personal QR ticket by email when the list closes (at the time shown) or when you confirm it. That is why we need their email.' },
+    gl_qr_note: { es: 'Cada invitado recibe su entrada personal con QR en su email cuando la lista se cierra (a la hora indicada). Por eso necesitamos su email.', en: 'Each guest gets their personal QR ticket by email when the list closes (at the time shown). That is why we need their email.' },
     gl_email: { es: 'Email del invitado', en: 'Guest email' },
     gl_err_guest: { es: 'Cada invitado necesita nombre y apellido y un email válido.', en: 'Each guest needs a full name and a valid email.' },
     gl_validate: { es: 'Confirmar lista y enviar entradas', en: 'Confirm list and send tickets' },

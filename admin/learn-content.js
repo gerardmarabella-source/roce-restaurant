@@ -117,7 +117,7 @@ window.ROCE_LEARN = {
       parts: [
         ['img', 'listas', 'Listas de un evento.'],
         ['steps', ['Elige el **evento**.', 'Pulsa [[+ Nueva lista]] y ponle un nombre (el de la persona).', 'Pulsa [[Copiar enlace]] y envíaselo por WhatsApp.', 'La persona apunta los nombres. Tú los ves con [[Ver nombres]].', 'Cuando quieras que ya no se apunte nadie, pulsa [[Cerrar]]. Si te arrepientes, [[Reabrir]].']],
-        ['tip', 'Una lista puede cerrarse sola en una fecha: aparece como «cierra el…».'],
+        ['tip', 'Una lista se cierra sola a la hora que le pongas («cierra el…») y **en ese momento cada invitado recibe su entrada con QR** por email (se envían en menos de 5 minutos). Quien rellena la lista ya no tiene botón de confirmar. Pon la hora de cierre **antes** de que abra el evento para que les dé tiempo a recibirla.'],
         ['warn', '[[Borrar]] una lista **borra también los nombres** que haya dentro.']
       ]
     },
