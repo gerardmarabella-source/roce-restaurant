@@ -244,8 +244,9 @@ button.sk-cd { cursor: pointer; } button.sk-cd:hover { background: var(--pro-fil
 .mg-act:first-of-type { border-top: 0; }
 .mg-act.is-bad .mg-new { color: var(--sk-red); }
 .mg-act-t b { display: block; } .mg-act-t small, .mg-act-p small { display: block; color: var(--pro-soft); font-size: 0.8rem; }
+.mg-act-b { display: flex; flex-direction: column; gap: 0.35rem; } .mg-act-b .ad-btn { white-space: nowrap; }
 .mg-act-p { text-align: right; white-space: nowrap; } .mg-old { color: var(--pro-soft); text-decoration: line-through; } .mg-new { font-size: 1.15rem; }
-@media (max-width: 640px) { .mg-act { grid-template-columns: 1fr auto; } .mg-act-p { grid-column: 1; text-align: left; } .mg-act .ad-btn { grid-column: 2; grid-row: 1 / span 2; } }
+@media (max-width: 640px) { .mg-act { grid-template-columns: 1fr auto; } .mg-act-p { grid-column: 1; text-align: left; } .mg-act-b { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; } }
 .cj-svg { width: 100%; height: auto; display: block; margin: 0.4rem 0 0.8rem; }
 .cj-axis { stroke: var(--pro-line); stroke-width: 1; } .cj-lbl { font-size: 10px; fill: var(--pro-soft); }
 .cj-svg rect.cj-in { fill: var(--sk-grn); opacity: 0.85; } .cj-svg rect.cj-out { fill: var(--sk-red); opacity: 0.75; }
