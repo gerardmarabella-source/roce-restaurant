@@ -345,10 +345,34 @@
     return m;
   }
   function setPin(e) {
-    var pin = randPin(); if (!confirm('¿' + (H.pins[e.id] ? 'Cambiar' : 'Poner') + ' el PIN de ' + ename(e) + '? Se genera uno nuevo de 5 cifras y solo se muestra ahora.')) return;
-    api('rpc/hr_set_pin', { method: 'POST', body: { p_employee: e.id, p_pin: pin } }).then(function () {
-      modal('<h2 class="ad-sub">PIN de ' + esc(ename(e)) + '</h2><p class="hr-pin">' + pin + '</p><p class="ad-meta">Díselo en persona y que lo memorice: no se vuelve a mostrar (en el sistema solo queda cifrado). Con 5 fallos seguidos se bloquea unos minutos.</p><div class="sk-act"><button type="button" class="ad-btn" data-close>Entendido</button></div>');
-      return reload();
+    var had = !!H.pins[e.id];
+    A.ui.form({ title: (had ? 'Cambiar' : 'Poner') + ' el PIN de ' + ename(e), text: 'Se genera uno nuevo de 5 cifras y solo se muestra ahora' + (had ? '; el anterior deja de valer' : '') + '.', ok: had ? 'Cambiar PIN' : 'Poner PIN', fields: [] }).then(function (ok) {
+      if (!ok) return;
+      var pin = randPin();
+      return api('rpc/hr_set_pin', { method: 'POST', body: { p_employee: e.id, p_pin: pin } }).then(function () {
+        var mail = e.crew_email || e.panel_email || (H.priv[e.id] || {}).email || '';
+        modal('<h2 class="ad-sub">PIN de ' + esc(ename(e)) + '</h2><p class="hr-pin">' + pin + '</p><p class="ad-meta">Díselo en persona y que lo memorice, o mándaselo por email aquí abajo. No se vuelve a mostrar (en el sistema solo queda cifrado). Con 5 fallos seguidos se bloquea unos minutos.</p>' +
+          '<div class="hr-pinmail"><label class="ad-field"><span>Enviárselo por email (opcional)</span><input type="email" id="pnMail" autocomplete="off" placeholder="email de la persona" value="' + esc(mail) + '"></label>' +
+          '<div class="sk-act"><button type="button" class="ad-btn is-small" id="pnSend">Enviar por email</button><span class="ad-meta" id="pnMsg" role="status"></span></div></div>' +
+          '<div class="sk-act" style="margin-top:0.8rem"><button type="button" class="ad-btn" data-close>Entendido</button></div>', function (m) {
+          var btn = m.querySelector('#pnSend'), msg = m.querySelector('#pnMsg');
+          btn.addEventListener('click', function () {
+            var to = m.querySelector('#pnMail').value.trim();
+            if (to && !/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(to)) { msg.textContent = 'Ese email no es válido.'; return; }
+            btn.disabled = true; msg.textContent = 'Enviando…';
+            api('hr_settings?select=key&limit=1').catch(function () { /* solo refresca la sesión */ }).then(function () {
+              var ses = A.session() || {};
+              return fetch(A.cfg.url + '/functions/v1/hr-pin-email', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify({ employee_id: e.id, pin: pin, to: to }) });
+            }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok && d.ok, d: d }; }); }).catch(function () { return { ok: false, d: {} }; }).then(function (r) {
+              if (r.ok) { msg.textContent = 'Enviado a ' + (r.d.to || to) + '.'; btn.textContent = 'Enviado'; return; }
+              btn.disabled = false;
+              var er = r.d && r.d.error;
+              msg.textContent = er === 'no_email' ? 'No hay email: escríbelo arriba.' : er === 'not_configured' ? 'El envío de emails no está configurado.' : er === 'too_old' || er === 'pin_mismatch' ? 'Este PIN ya no es el vigente: crea uno nuevo.' : 'No se ha podido enviar. Díselo en persona.';
+            });
+          });
+        });
+        return reload();
+      });
     }).catch(fail);
   }
 

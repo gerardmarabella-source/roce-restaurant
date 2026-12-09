@@ -388,7 +388,7 @@ window.ROCE_LEARN = {
       lead: 'Cada persona de la plantilla con su ficha. El **organigrama** (quién depende de quién) decide quién ve a quién.',
       parts: [
         ['img', 'hr-pers', 'Personas en forma de organigrama.'],
-        ['steps', ['Pulsa [[+ Añadir persona]] y rellena nombre, puesto, área y **jefe directo** (de quién depende).', 'Pulsa en una persona para abrir su ficha y cambiar lo que haga falta.', 'En su ficha, **Poner PIN** genera un número de 5 cifras para fichar. Solo se ve en ese momento: díselo en persona.']],
+        ['steps', ['Pulsa [[+ Añadir persona]] y rellena nombre, puesto, área y **jefe directo** (de quién depende).', 'Pulsa en una persona para abrir su ficha y cambiar lo que haga falta.', 'En su ficha, **Poner PIN** genera un número de 5 cifras para fichar. Solo se ve en ese momento: díselo en persona o pulsa [[Enviar por email]] (sale con el email de la persona y lo puedes cambiar). La persona lo recibe en su correo; que lo memorice y lo borre.']],
         ['p', 'Arriba tienes un buscador, un filtro **Todos los equipos** y la casilla **Ver bajas** (personas que ya no trabajan aquí).'],
         ['list', ['La **sangría** muestra el nivel: dirección, luego managers, luego sus equipos. Debajo de cada nombre pone «reporta a…».', 'La etiqueta **cuenta** significa que esa persona también tiene acceso al panel. Para eso hay que ponerle su **email del panel** en la ficha.', '**Sin PIN** (en ámbar) = todavía no puede fichar.', 'Contratos, sueldos y datos personales **solo** los ve quien tiene permiso para eso, y solo de su equipo.']],
         ['warn', 'Datos como el NIF, el IBAN o el sueldo son **muy sensibles**. No los copies en WhatsApp ni los saques en capturas.']
