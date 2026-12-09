@@ -110,8 +110,8 @@
   function render(body) {
     var r = range(), pre = [['7', '7 días'], ['30', '30 días'], ['90', '90 días'], ['month', 'Este mes'], ['year', 'Este año'], ['custom', 'Fechas']];
     var head = '<div class="ad-bar st-bar"><div class="st-presets">' + pre.map(function (p) { return '<button type="button" class="ck-chip" data-stp="' + p[0] + '" aria-pressed="' + (X.preset === p[0]) + '">' + p[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="st-dates"><input type="date" id="stFrom" value="' + r.from + '"><span>→</span><input type="date" id="stTo" value="' + r.to + '"></div>' +
-      '<select id="stAmb"><option value="all">Todo</option><option value="day"' + (X.amb === 'day' ? ' selected' : '') + '>Coffee, Bakery & Kitchen</option><option value="night"' + (X.amb === 'night' ? ' selected' : '') + '>Restaurant & Cocktails</option></select>' +
+      '<div class="st-dates"><input type="date" id="stFrom" aria-label="Desde" value="' + r.from + '"><span>→</span><input type="date" id="stTo" aria-label="Hasta" value="' + r.to + '"></div>' +
+      '<select id="stAmb" aria-label="Ambiente"><option value="all">Todo</option><option value="day"' + (X.amb === 'day' ? ' selected' : '') + '>Coffee, Bakery & Kitchen</option><option value="night"' + (X.amb === 'night' ? ' selected' : '') + '>Restaurant & Cocktails</option></select>' +
       '<button type="button" class="ad-btn is-small is-ghost" id="stCsv">Descargar CSV</button></div>';
     if (X.loading && !X.data) { body.innerHTML = head + '<p class="ad-empty">Calculando…</p>'; bind(body); return; }
     if (X.err) { body.innerHTML = head + '<p class="ad-msg is-error">No se han podido cargar los datos: ' + esc(X.err) + '</p>'; bind(body); return; }

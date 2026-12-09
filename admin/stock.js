@@ -325,12 +325,7 @@
   A.openStock = function () { shell(); enter(); };
   root.addEventListener('click', function (e) { var c = e.target.closest('[data-sk]'); if (c) { S.view = c.dataset.sk; S.count = false; render(); } });
 
-  function modal(html, onReady) {
-    var m = document.createElement('div'); m.className = 'ad-modal'; m.innerHTML = '<div class="ad-sheet sk-sheet">' + html + '</div>';
-    document.body.appendChild(m);
-    m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
-    if (onReady) onReady(m); return m;
-  }
+  function modal(html, onReady) { return A.ui.modal(html, onReady, { sheet: 'sk-sheet' }); }
   // ── Ayuda tras un icono ⓘ ──
   // Los textos explicativos no se muestran: van dentro de un globito que se abre al pulsar el icono.
   // Cualquier <p class="st-help"> que se pinte (vista o ventana) se pliega solo junto al título anterior.
@@ -530,7 +525,7 @@
     var th = function (k, label) { var on = base === k, arrow = on ? (sd === 1 ? ' ▲' : ' ▼') : ''; return '<th><button type="button" class="sk-th' + (on ? ' is-on' : '') + '" data-act="sortBy" data-k="' + k + '" title="Ordenar por ' + label.toLowerCase() + '">' + label + arrow + '</button></th>'; };
     var tot = list.reduce(function (n, i) { return n + Math.max(0, +i.stock) * +i.cost; }, 0);
     var nr = activeItems().filter(function (i) { return ['critico', 'reponer', 'bajo'].indexOf(status(i)) !== -1; }).length;
-    b.innerHTML = demoBar() + '<div class="ad-bar sk-bar"><input type="search" id="skQ" placeholder="Buscar producto o categoría" value="' + esc(S.q) + '"><select id="skLoc"><option value="">Todas las ubicaciones</option>' + Object.keys(LOC).map(function (k) { return '<option value="' + k + '"' + (S.loc === k ? ' selected' : '') + '>' + LOC[k] + '</option>'; }).join('') + '</select>' +
+    b.innerHTML = demoBar() + '<div class="ad-bar sk-bar"><input type="search" id="skQ" placeholder="Buscar producto o categoría" value="' + esc(S.q) + '"><select id="skLoc" aria-label="Filtrar por ubicación"><option value="">Todas las ubicaciones</option>' + Object.keys(LOC).map(function (k) { return '<option value="' + k + '"' + (S.loc === k ? ' selected' : '') + '>' + LOC[k] + '</option>'; }).join('') + '</select>' +
       '<label class="sk-pill' + (S.risk ? ' is-on' : '') + '"><input type="checkbox" id="skRisk"' + (S.risk ? ' checked' : '') + '> En riesgo' + (nr ? ' <b>' + nr + '</b>' : '') + '</label>' +
       '<select id="skCat" aria-label="Categoría"><option value="">Todas las categorías</option>' + cats.map(function (c) { return '<option value="' + esc(c) + '"' + (S.cat === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
       '<select id="skStf" aria-label="Stock"><option value="">Con y sin stock</option><option value="con"' + (S.stf === 'con' ? ' selected' : '') + '>Solo con stock</option><option value="sin"' + (S.stf === 'sin' ? ' selected' : '') + '>Solo sin stock</option></select>' +

@@ -195,3 +195,27 @@ button:not(.mt-t), .ad-btn, .ad-tabs, .ad-tabs .ad-tab, .ad-tabs .ad-group, .ad-
 .cfg-nav button, .mt-al-new, .mt-al span, .mt-pick, .cfg-pills span, .mt-zoom button, .sc-actions button, .ad-time, .ad-field .ad-time, .mt-sg, .ad-img-actions label,
 .mt-menu > summary, .mt-menu > div, .mt-menu > div .ad-btn, .mt-kpis div, .ad-tag { border-radius: 0 !important; }
 input:not([type="radio"]):not([type="checkbox"]), select, textarea { border-radius: 0 !important; }
+
+/* ── Capa común de accesibilidad y ergonomía (vale para todo el panel) ── */
+/* Foco visible con teclado en cualquier control (antes solo algunos campos lo tenían). */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.ad-sheet:focus { outline: none; }
+/* Quien tiene activado «reducir movimiento» no ve animaciones. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+/* Barras de filtros de Trastienda, Personal y RoceCover: todos los controles a la misma altura y pegados a la izquierda
+   (antes se repartían con huecos desiguales); el hueco flexible «.sk-sp» empuja a la derecha lo que va al final. */
+#tabStock .ad-bar, #tabHr .ad-bar, #tabTables .ad-bar { justify-content: flex-start; align-items: stretch; }
+#tabStock .ad-bar > :is(select, input, .ck-chip, .ad-btn), #tabHr .ad-bar > :is(select, input, .ck-chip, .ad-btn), #tabTables .ad-bar > :is(select, input, .ck-chip, .ad-btn) { min-height: 2.5rem; box-sizing: border-box; }
+#tabStock .ad-bar > .ck-chip, #tabHr .ad-bar > .ck-chip, #tabTables .ad-bar > .ck-chip { display: inline-flex; align-items: center; }
+/* Ningún texto por debajo de 11 px (se lee mal en el móvil). */
+.ad-tag, .sk-tag, .st-tag, small { font-size: max(0.72rem, 11px); }
+/* Pantallas táctiles y móvil: objetivos de pulsación de al menos ~40 px. */
+@media (pointer: coarse), (max-width: 640px) {
+  .ad-tab.is-sub, .mt-nav .ck-chip { min-height: 2.5rem; display: inline-flex; align-items: center; }
+  .ad-btn.is-small { min-height: 2.5rem; }
+  .ad-bar select, .ad-bar input, .ad-field input, .ad-field select { min-height: 2.6rem; }
+  .ad-top .ad-link { display: inline-block; padding: 0.5rem 0.3rem; }
+  .ck-chip { min-height: 2.4rem; }
+}

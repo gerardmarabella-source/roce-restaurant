@@ -51,12 +51,7 @@
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv;charset=utf-8' })); a.download = name + '-' + today() + '.csv'; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
-  function modal(html, onReady) {
-    var m = document.createElement('div'); m.className = 'ad-modal'; m.innerHTML = '<div class="ad-sheet hr-sheet">' + html + '</div>';
-    document.body.appendChild(m);
-    m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
-    if (onReady) onReady(m); return m;
-  }
+  function modal(html, onReady) { return A.ui.modal(html, onReady, { sheet: 'hr-sheet' }); }
   function fail(e) { flash('No se ha podido guardar: ' + (e && e.message || e), 'error'); }
   function logAccess(what) { if (H.logged[what]) return; H.logged[what] = 1; api('rpc/hr_log_access', { method: 'POST', body: { p_what: what } }).catch(function () {}); }
   function randPin() { var a = new Uint32Array(1); crypto.getRandomValues(a); return ('00000' + (a[0] % 100000)).slice(-5); }

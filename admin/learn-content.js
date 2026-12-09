@@ -38,6 +38,7 @@ window.ROCE_LEARN = {
         ['h', '«En vivo»'],
         ['p', 'Si ves un puntito con **En vivo**, significa que el panel se actualiza solo: si alguien reserva o ficha, lo ves al momento sin tener que recargar. Si pone **Sin conexión · reintentando**, es que se ha ido internet; vuelve solo cuando regrese.'],
         ['tip', 'En el móvil el panel se ve igual, pero más apretado. Si una tabla es muy ancha, desliza con el dedo hacia los lados.'],
+        ['tip', 'Las ventanas emergentes se cierran con la tecla **Esc** (en el ordenador) o pulsando fuera de ellas. Con el teclado puedes moverte con **Tab** y la ventana no te deja salir de ella hasta que la cierras; al cerrarla vuelves justo donde estabas.'],
         ['fix', [['No me deja entrar', 'Mira que el email esté bien escrito y que no haya mayúsculas raras. Si has olvidado la contraseña, pide a un administrador que te ponga una nueva (ver «Equipo y cuenta»).'], ['Dice «Esta cuenta no tiene permiso»', 'Tu email no está dado de alta en el panel. Pídeselo a un administrador.'], ['Me ha echado solo', 'La sesión caduca después de un rato. Entra otra vez, no pasa nada.']]]
       ]
     },

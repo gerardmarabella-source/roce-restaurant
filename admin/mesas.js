@@ -737,7 +737,7 @@
 
     body.innerHTML =
       '<div class="ad-bar"><div class="mt-day"><button class="ad-btn is-ghost is-small" data-dayn="-1" aria-label="Día anterior">←</button>' +
-      '<input type="date" id="mtDate" value="' + S.date + '"><button class="ad-btn is-ghost is-small" data-dayn="1" aria-label="Día siguiente">→</button>' +
+      '<input type="date" id="mtDate" aria-label="Día" value="' + S.date + '"><button class="ad-btn is-ghost is-small" data-dayn="1" aria-label="Día siguiente">→</button>' +
       '<button class="ad-btn is-ghost is-small" data-dayn="0">Hoy</button></div>' +
       '<span class="mt-topbtns">' + (can('tables_blocks') ? '<button class="ad-btn is-ghost" id="mtHold" type="button">Bloquear mesa</button>' : '') + '<button class="ad-btn is-ghost" id="mtPrint" type="button">Imprimir día</button><button class="ad-btn" id="mtNew" type="button">+ Nueva reserva</button></span></div>' +
       '<h2 class="mt-date">' + esc(dayLabel(S.date)) + '</h2><div class="mt-kpis"><div><b>' + live.length + '</b><span>' + (live.length === 1 ? 'reserva' : 'reservas') + '</span></div><div><b>' + covers + '</b><span>comensales</span></div>' + (deposits ? '<div><b>' + eur(deposits) + '</b><span>fianzas cobradas</span></div>' : '') + '</div>' +
@@ -1226,12 +1226,7 @@
       return patch(b.id, { pay_method: 'transfer', transfer_status: st, transfer_cents: Math.round(+amt * 100), transfer_proof: path || '', transfer_paid_at: st === 'paid' ? (b.transfer_paid_at || new Date().toISOString()) : null });
     });
   }
-  function modal(html, onReady) {
-    var m = document.createElement('div'); m.className = 'ad-modal'; m.innerHTML = '<div class="ad-sheet">' + html + '</div>';
-    document.body.appendChild(m);
-    m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
-    onReady(m); return m;
-  }
+  function modal(html, onReady) { return A.ui.modal(html, onReady); }
   function tablesPicker(zone, selected, busyIds) {
     var ts = S.tables.filter(function (t) { return t.zone_id === zone && t.active; });
     return ts.map(function (t) {
@@ -1664,8 +1659,8 @@
     rows = rows.slice().sort(by[S.crmSort] || by.last);
     var tot = rows.reduce(function (n, c) { return n + Number(c.spend_cents || 0); }, 0);
     body.innerHTML = '<div class="ad-bar"><input type="search" id="crmQ" placeholder="Buscar nombre, email, teléfono o nota" value="' + esc(S.crmQ) + '" style="flex:1 1 16rem">' +
-      '<select id="crmType"><option value="">Todos</option><option value="oro"' + (S.crmType === 'oro' ? ' selected' : '') + '>Nivel Oro</option><option value="plata"' + (S.crmType === 'plata' ? ' selected' : '') + '>Nivel Plata</option><option value="bronce"' + (S.crmType === 'bronce' ? ' selected' : '') + '>Nivel Bronce</option><option value="empresa"' + (S.crmType === 'empresa' ? ' selected' : '') + '>Empresas</option><option value="grupo"' + (S.crmType === 'grupo' ? ' selected' : '') + '>Grupo / consumo interno</option><option value="alergias"' + (S.crmType === 'alergias' ? ' selected' : '') + '>Con alergias</option><option value="transferencia"' + (S.crmType === 'transferencia' ? ' selected' : '') + '>Pagan por transferencia</option><option value="saldo"' + (S.crmType === 'saldo' ? ' selected' : '') + '>Con saldo pendiente</option><option value="bloqueados"' + (S.crmType === 'bloqueados' ? ' selected' : '') + '>Bloqueados</option></select>' +
-      '<select id="crmSort"><option value="last"' + (S.crmSort === 'last' ? ' selected' : '') + '>Última visita</option><option value="visits"' + (S.crmSort === 'visits' ? ' selected' : '') + '>Más visitas</option><option value="spend"' + (S.crmSort === 'spend' ? ' selected' : '') + '>Más gasto</option><option value="noshows"' + (S.crmSort === 'noshows' ? ' selected' : '') + '>Más no shows</option></select>' +
+      '<select id="crmType" aria-label="Filtrar por nivel"><option value="">Todos</option><option value="oro"' + (S.crmType === 'oro' ? ' selected' : '') + '>Nivel Oro</option><option value="plata"' + (S.crmType === 'plata' ? ' selected' : '') + '>Nivel Plata</option><option value="bronce"' + (S.crmType === 'bronce' ? ' selected' : '') + '>Nivel Bronce</option><option value="empresa"' + (S.crmType === 'empresa' ? ' selected' : '') + '>Empresas</option><option value="grupo"' + (S.crmType === 'grupo' ? ' selected' : '') + '>Grupo / consumo interno</option><option value="alergias"' + (S.crmType === 'alergias' ? ' selected' : '') + '>Con alergias</option><option value="transferencia"' + (S.crmType === 'transferencia' ? ' selected' : '') + '>Pagan por transferencia</option><option value="saldo"' + (S.crmType === 'saldo' ? ' selected' : '') + '>Con saldo pendiente</option><option value="bloqueados"' + (S.crmType === 'bloqueados' ? ' selected' : '') + '>Bloqueados</option></select>' +
+      '<select id="crmSort" aria-label="Ordenar clientes"><option value="last"' + (S.crmSort === 'last' ? ' selected' : '') + '>Última visita</option><option value="visits"' + (S.crmSort === 'visits' ? ' selected' : '') + '>Más visitas</option><option value="spend"' + (S.crmSort === 'spend' ? ' selected' : '') + '>Más gasto</option><option value="noshows"' + (S.crmSort === 'noshows' ? ' selected' : '') + '>Más no shows</option></select>' +
       '<button class="ad-btn is-ghost is-small" id="crmCsv" type="button">Descargar CSV</button></div>' +
       '<p class="ad-meta" style="margin-bottom:0.7rem">' + rows.length + ' clientes · gasto total anotado ' + eur(tot) + '. El gasto de cada visita se anota en la ficha de la reserva; cuando se conecte el TPV (Ágora) se rellenará solo.</p>' +
       '<div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Cliente</th><th>Visitas</th><th>No shows</th><th>Gasto</th><th>Última visita</th><th>Próximas</th><th>Eventos</th><th></th></tr></thead><tbody>' + rows.map(function (c) {
@@ -1778,7 +1773,7 @@
     body.innerHTML = '<p class="ad-meta" style="margin-bottom:0.9rem">Una cuenta guarda el dinero que una empresa o grupo ha entregado a cuenta (<b>bote</b>) para que sus clientes consuman contra él, o lo que se les ha consumido y toca <b>facturar</b>. Vincula a cada cliente a su cuenta en su ficha, y al editar una reserva con gasto puedes cargarlo al saldo. Saldo positivo = a favor del grupo; negativo = pendiente de facturar.</p>' +
       '<form class="ad-sheet-inline" id="acForm"><h2 class="ad-sub">Nueva cuenta</h2><p class="ad-msg is-error" id="acMsg" hidden></p><div class="ad-grid">' + accFields(null, 'ac') +
       '<label class="ad-field"><span>Saldo inicial entregado (€, opcional)</span><input type="number" id="acInit" min="0" step="0.01"></label>' +
-      '<div class="ad-field"><span>Justificante de la transferencia <b style="color:var(--red)">(obligatorio si hay saldo inicial)</b></span><input type="file" id="acFile" accept="image/jpeg,image/png,image/webp,application/pdf"></div></div>' +
+      '<div class="ad-field"><span>Justificante de la transferencia <b style="color:var(--red)">(obligatorio si hay saldo inicial)</b></span><input type="file" id="acFile" aria-label="Justificante de la transferencia" accept="image/jpeg,image/png,image/webp,application/pdf"></div></div>' +
       '<button class="ad-btn" type="submit">Crear cuenta</button></form>' +
       '<h2 class="ad-sub" style="margin-top:1.75rem">Cuentas empresa</h2><ul class="ad-list">' + (accs.length ? accs.map(function (a) {
         var bal = accBal(a.id), mv = (S.accMoves || []).filter(function (m) { return m.account_id === a.id; }), open = S.accOpen === a.id;
