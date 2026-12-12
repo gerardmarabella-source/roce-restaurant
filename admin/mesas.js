@@ -70,7 +70,7 @@
   function holds(b) { return b.status === 'confirmed' || b.status === 'seated' || (b.status === 'pending' && new Date(b.hold_until).getTime() > Date.now()); }
   function errText(e) {
     var m = String((e && e.message) || e);
-    var map = { table_busy: 'Alguna de esas mesas ya está ocupada a esa hora.', no_table: 'No hay mesa libre para ese grupo a esa hora en esa zona.', bad_data: 'Revisa los datos (nombre y personas).', email_required: 'Para pedir la fianza hace falta el email del cliente.', forbidden: 'No tienes permiso.', zone_not_found: 'Zona no válida.', not_editable: 'Esa reserva ya no se puede editar.', customer_blocked: 'Este cliente está bloqueado. Quita el bloqueo en Clientes si quieres reservarle.', amount_required: 'Pon el importe a cobrar.', service_not_found: 'Turno no válido.' };
+    var map = { table_busy: 'Alguna de esas mesas ya está ocupada a esa hora.', reason_required: 'Para liberar la tarjeta hay que escribir el motivo de la excepción.', no_table: 'No hay mesa libre para ese grupo a esa hora en esa zona.', bad_data: 'Revisa los datos (nombre y personas).', email_required: 'Para pedir la fianza hace falta el email del cliente.', forbidden: 'No tienes permiso.', zone_not_found: 'Zona no válida.', not_editable: 'Esa reserva ya no se puede editar.', customer_blocked: 'Este cliente está bloqueado. Quita el bloqueo en Clientes si quieres reservarle.', amount_required: 'Pon el importe a cobrar.', service_not_found: 'Turno no válido.' };
     var k = Object.keys(map).filter(function (x) { return m.indexOf(x) !== -1; })[0];
     return k ? map[k] : m;
   }
@@ -197,7 +197,7 @@
   var BK_KIND = { normal: 'Reserva normal', walkin: 'Walk-in', group: 'Grupo', private: 'Comida / evento privado' };
   // Historial: traduce cada cambio a una frase corta.
   var LOGK = { tables: 'Mesa', status: 'Estado', starts_at: 'Hora', ends_at: 'Fin', party: 'Personas', name: 'Nombre', phone: 'Teléfono', email: 'Email', notes: 'Notas', zone_id: 'Zona', payment_status: 'Pago', prescriber: 'Prescriptor', kind: 'Tipo',
-    arrived_at: 'Llegada', bar_at: 'Barra', dessert_at: 'Postre', bill_at: 'Cuenta pedida', finished_at: 'Terminada', cleaned_at: 'Mesa limpia', reconfirmed_at: 'Reconfirmada', spend_cents: 'Gasto', deposit_cents: 'Garantía', late_cancel: 'Anulación tardía' };
+    arrived_at: 'Llegada', bar_at: 'Barra', dessert_at: 'Postre', bill_at: 'Cuenta pedida', finished_at: 'Terminada', cleaned_at: 'Mesa limpia', reconfirmed_at: 'Reconfirmada', spend_cents: 'Gasto', deposit_cents: 'Garantía', late_cancel: 'Anulación tardía', waive_reason: 'Excepción sin coste' };
   function logVal(k, v) {
     if (v == null || v === '') return '—';
     if (/_at$/.test(k) && v) return hm(v);
@@ -820,6 +820,7 @@
       var PSL = { paid: 'pagada', pending: 'sin pagar', refunded: 'devuelta', retained: 'retenida', guaranteed: 'tarjeta guardada', charging: 'cobrando…', charged: 'cobrada', released: 'tarjeta liberada' };
       var pay = b.card_last4 && b.payment_status === 'guaranteed' ? '<span class="ad-tag is-green">Tarjeta ' + esc(b.card_brand || '') + ' ····' + esc(b.card_last4) + ' · garantía ' + eur(b.deposit_cents) + '</span>' :
         b.deposit_cents > 0 && b.payment_status !== 'free' ? '<span class="ad-tag ' + (b.payment_status === 'paid' || b.payment_status === 'charged' ? 'is-green' : b.payment_status === 'pending' ? 'is-red' : '') + '">' + eur(b.deposit_cents) + ' · ' + (PSL[b.payment_status] || b.payment_status) + (b.late_cancel && b.payment_status === 'guaranteed' ? ' · anulada tarde' : '') + '</span>' : '';
+      pay += b.waive_reason ? '<span class="ad-tag is-green" title="' + esc(b.waive_reason) + '">Sin coste (excepción): ' + esc(b.waive_reason.length > 60 ? b.waive_reason.slice(0, 57) + '…' : b.waive_reason) + '</span>' : '';
       var a = [];
       if (b.status === 'confirmed' && !b.arrived_at) a.push('<button class="ad-btn is-small is-ghost" data-act="arrive" data-id="' + b.id + '">Ha llegado</button>');
       if (b.status === 'confirmed' && !b.arrived_at && !b.bar_at) a.push('<button class="ad-btn is-small is-ghost" data-act="arrivebar" data-id="' + b.id + '">En la barra</button>');
@@ -1258,12 +1259,16 @@
       if (confirm('¿Marcar como "no vino"?' + (b.payment_status === 'paid' ? ' La fianza se queda retenida.' : ''))) patch(id, { status: 'no_show', payment_status: b.payment_status === 'paid' ? 'retained' : b.payment_status }).then(function () { return done(); }).catch(fail);
     }
     else if (act === 'noshowfree') {
-      if (!confirm('¿Marcar como "no vino" SIN cobrar nada a ' + (b.name || 'esta reserva') + '? La tarjeta queda liberada y la penalización de ' + eur(b.deposit_cents) + ' ya no se podrá cobrar.')) return;
-      patch(id, { status: 'no_show', payment_status: 'released' }).then(function () { return done('Marcada como "no vino". No se ha cobrado nada y la tarjeta queda liberada.'); }).catch(fail);
+      askWaive('No vino · sin cobrar', 'Se marca como "no vino" SIN cobrar nada a ' + (b.name || 'esta reserva') + '. La tarjeta queda liberada y la penalización de ' + eur(b.deposit_cents) + ' ya no se podrá cobrar.', 'Marcar sin cobrar').then(function (why) {
+        if (!why) return;
+        return patch(id, { status: 'no_show', payment_status: 'released', waive_reason: why }).then(function () { return done('Marcada como "no vino". No se ha cobrado nada y la tarjeta queda liberada. Excepción anotada.'); }).catch(function (x) { fail(/waive_reason|PGRST204|column/.test(String((x && x.message) || x)) ? new Error('Falta activar las excepciones: hay que ejecutar anulacion_gratis.sql en Supabase.') : x); });
+      });
     }
     else if (act === 'forgive') {
-      if (!confirm('¿No cobrar la penalización de ' + eur(b.deposit_cents) + ' a ' + (b.name || 'esta reserva') + '? La tarjeta queda liberada y ya no se podrá cobrar.')) return;
-      patch(id, { payment_status: 'released' }).then(function () { return done('Penalización perdonada. No se ha cobrado nada y la tarjeta queda liberada.'); }).catch(fail);
+      askWaive('Perdonar la penalización', 'No se cobrarán ' + eur(b.deposit_cents) + ' a ' + (b.name || 'esta reserva') + '. La tarjeta queda liberada y ya no se podrá cobrar.', 'Perdonar').then(function (why) {
+        if (!why) return;
+        return patch(id, { payment_status: 'released', waive_reason: why }).then(function () { return done('Penalización perdonada. No se ha cobrado nada y la tarjeta queda liberada. Excepción anotada.'); }).catch(function (x) { fail(/waive_reason|PGRST204|column/.test(String((x && x.message) || x)) ? new Error('Falta activar las excepciones: hay que ejecutar anulacion_gratis.sql en Supabase.') : x); });
+      });
     }
     else if (act === 'charge') {
       if (!confirm('¿Cobrar ' + eur(b.deposit_cents) + ' a la tarjeta ' + (b.card_brand || '') + ' ····' + (b.card_last4 || '') + ' de ' + (b.name || 'esta reserva') + '? Es un cobro real.')) return;
@@ -1280,20 +1285,52 @@
     }
   });
   function fail(e) { flash(errText(e), 'error'); }
+  // Excepción sin coste: siempre con el porqué escrito (queda en la reserva y en el historial).
+  function askWaive(title, text, ok, again) {
+    return A.ui.ask(title, '', { text: (again ? 'Escribe el motivo con algo más de detalle (mínimo 5 letras). ' : '') + text, ok: ok, label: '¿Por qué se hace esta excepción?', textarea: true, required: true, placeholder: 'Ej.: avisó por teléfono, enfermedad, error nuestro, cliente habitual…' })
+      .then(function (v) { if (v == null) return null; v = String(v).trim(); return v.length >= 5 ? v : askWaive(title, text, ok, true); });
+  }
+  // Anulación fuera de plazo: o se cobra / retiene, o se hace gratis como excepción y entonces el motivo es obligatorio.
+  function askLate(b, o) {
+    return new Promise(function (resolve) {
+      var fin = false;
+      var m = modal('<h2>Anulación fuera de plazo</h2><p class="ad-meta">' + esc(b.name || 'Sin nombre') + ' · ' + b.party + ' p. · ' + hm(b.starts_at) + '. ' + o.lead + '</p>' +
+        '<label class="ad-field full"><span>Motivo de la excepción (obligatorio si la anulas sin coste)</span><textarea id="lwWhy" rows="3" maxlength="300" placeholder="Ej.: avisó por teléfono, enfermedad, error nuestro, cliente habitual…"></textarea></label><p class="ad-msg is-error" id="lwMsg" hidden></p>' +
+        '<div class="mt-foot"><button type="button" class="ad-btn is-ghost" data-close>Volver</button><button type="button" class="ad-btn is-danger" id="lwCost">' + esc(o.cost) + '</button><button type="button" class="ad-btn" id="lwFree">' + esc(o.free) + '</button></div>', function (mm) {
+        mm.querySelector('#lwCost').addEventListener('click', function () { fin = true; mm.remove(); resolve({ free: false }); });
+        mm.querySelector('#lwFree').addEventListener('click', function () {
+          var why = mm.querySelector('#lwWhy').value.trim(), em = mm.querySelector('#lwMsg');
+          if (why.length < 5) { em.textContent = 'Para anular sin coste tienes que escribir el motivo de la excepción.'; em.hidden = false; mm.querySelector('#lwWhy').focus(); return; }
+          fin = true; mm.remove(); resolve({ free: true, reason: why });
+        });
+      });
+      var rm = m.remove; m.remove = function () { rm.call(m); if (!fin) { fin = true; resolve(null); } };
+    });
+  }
   function cancelBooking(b) {
     if (b.payment_status === 'guaranteed') {
       if (!confirm('¿Anular la reserva de ' + (b.name || 'esta reserva') + ' (' + b.party + ' p., ' + hm(b.starts_at) + ')?')) return;
-      var late = confirm('¿Se anula con poca antelación (menos de ' + (((S.zones.filter(function (z) { return z.id === b.zone_id; })[0]) || {}).free_cancel_hours || 12) + ' h)?\n\nAceptar = se cobran ' + eur(b.deposit_cents) + ' a la tarjeta automáticamente.\nCancelar = se anula sin coste y la tarjeta se libera.');
-      return void patch(b.id, { status: 'cancelled', cancelled_at: new Date().toISOString(), late_cancel: late }).then(function () { return late && can('tables_charge') ? chargeFee(b, null) : done(late ? 'Reserva anulada con poca antelación: queda pendiente de cobro (lo hace alguien con permiso de cobro).' : 'Reserva anulada. Tarjeta liberada: no se cobra nada.'); }).catch(fail);
+      var fh = ((S.zones.filter(function (z) { return z.id === b.zone_id; })[0]) || {}).free_cancel_hours || 12;
+      var inTime = new Date(b.starts_at).getTime() - fh * 3600000 >= Date.now();
+      var go = function (late, reason) {
+        var body = { status: 'cancelled', cancelled_at: new Date().toISOString(), late_cancel: late };
+        if (reason) body.waive_reason = reason;
+        return patch(b.id, body).then(function () { return late && can('tables_charge') ? chargeFee(b, null) : done(late ? 'Reserva anulada con poca antelación: queda pendiente de cobro (lo hace alguien con permiso de cobro).' : reason ? 'Reserva anulada sin coste (excepción anotada). Tarjeta liberada: no se cobra nada.' : 'Reserva anulada. Tarjeta liberada: no se cobra nada.'); }).catch(function (x) { fail(/waive_reason|PGRST204|column/.test(String((x && x.message) || x)) ? new Error('Falta activar las excepciones: hay que ejecutar anulacion_gratis.sql en Supabase.') : x); });
+      };
+      if (inTime) return void go(false, '');   // dentro de plazo es gratis por norma: no hace falta justificarlo
+      return void askLate(b, { lead: 'Se anula con menos de ' + fh + ' h de antelación: por norma se cobran ' + eur(b.deposit_cents) + ' a su tarjeta.', cost: 'Cobrar ' + eur(b.deposit_cents), free: 'Anular SIN coste (excepción)' }).then(function (r) { if (r) return go(!r.free, r.free ? r.reason : ''); });
     }
     var paid = b.payment_status === 'paid' && b.deposit_cents > 0;
     if (!confirm('¿Anular la reserva de ' + b.name + ' (' + b.party + ' p., ' + hm(b.starts_at) + ')?' + (paid ? '\n\nPaga ' + eur(b.deposit_cents) + ' de fianza: a continuación te pregunto si se la devuelves.' : ''))) return;
     if (!paid) return void patch(b.id, { status: 'cancelled', cancelled_at: new Date().toISOString() }).then(function () { return done('Reserva anulada.'); }).catch(fail);
-    if (confirm('¿Devolverle la fianza de ' + eur(b.deposit_cents) + '? Aceptar = se devuelve a su tarjeta. Cancelar = la fianza se retiene.')) {
-      refund(b.id, false).then(function () { return done('Reserva anulada y fianza devuelta.'); }).catch(function (x) { flash('No se ha podido devolver la fianza: ' + x.message, 'error'); });
-    } else {
-      patch(b.id, { status: 'cancelled', cancelled_at: new Date().toISOString(), payment_status: 'retained' }).then(function () { return done('Reserva anulada. La fianza queda retenida.'); }).catch(fail);
-    }
+    var fh2 = ((S.zones.filter(function (z) { return z.id === b.zone_id; })[0]) || {}).free_cancel_hours || 12;
+    var inTime2 = new Date(b.starts_at).getTime() - fh2 * 3600000 >= Date.now();
+    var doRefund = function (reason) {
+      return (reason ? patch(b.id, { waive_reason: reason }) : Promise.resolve()).then(function () { return refund(b.id, false); }).then(function () { return done('Reserva anulada y fianza devuelta.'); }).catch(function (x) { flash('No se ha podido devolver la fianza: ' + x.message, 'error'); });
+    };
+    var doKeep = function () { return patch(b.id, { status: 'cancelled', cancelled_at: new Date().toISOString(), payment_status: 'retained' }).then(function () { return done('Reserva anulada. La fianza queda retenida.'); }).catch(fail); };
+    if (inTime2) { if (confirm('¿Devolverle la fianza de ' + eur(b.deposit_cents) + '? Aceptar = se devuelve a su tarjeta. Cancelar = la fianza se retiene.')) doRefund(''); else doKeep(); return; }
+    askLate(b, { lead: 'Se anula con menos de ' + fh2 + ' h de antelación: por norma la fianza de ' + eur(b.deposit_cents) + ' se retiene.', cost: 'Retener la fianza', free: 'Devolver la fianza (excepción)' }).then(function (r) { if (!r) return; if (r.free) doRefund(r.reason); else doKeep(); });
   }
 
   // ─── Modales ────────────────────────────────────────────────────────
