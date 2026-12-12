@@ -1480,7 +1480,8 @@
       }
       function depRow() {
         var z = S.zones.filter(function (x) { return x.id === q('nwZone').value; })[0] || {};
-        q('nwType').value = z.payment_mode === 'card' ? 'card' : z.payment_mode === 'deposit' ? 'deposit' : 'free';
+        // Quien llega sin reserva (walk-in) o se sienta ya no necesita tarjeta de garantía: se crea gratuita.
+        q('nwType').value = q('nwKind').value === 'walkin' || q('nwSeated').checked ? 'free' : z.payment_mode === 'card' ? 'card' : z.payment_mode === 'deposit' ? 'deposit' : 'free';
         amtTouched = false; defAmt(z); typeUi();
       }
       // Importe por defecto = el de la zona; si la zona cobra por persona, se multiplica por las personas de la reserva (antes salía solo el de una persona).
@@ -1494,7 +1495,7 @@
         var ty = q('nwType').value; q('nwAmtRow').hidden = ty === 'free'; q('nwTrStRow').hidden = ty !== 'transfer'; q('nwTrFileRow').hidden = !(ty === 'transfer' && q('nwTrSt').value === 'paid');
         q('nwTypeNote').textContent = ty === 'card' ? 'Se enviará un email al cliente (obligatorio) con un enlace para dar los datos de su tarjeta como garantía. No se cobra nada salvo no show o anulación tardía. La mesa se le guarda 24 h.'
           : ty === 'transfer' ? 'La reserva queda confirmada. El cliente paga por transferencia: márcala como pendiente y, cuando llegue, cámbiala a pagada adjuntando el comprobante.'
-          : ty === 'deposit' ? 'Se enviará un email al cliente (obligatorio) con un enlace para pagar el importe con tarjeta y confirmar la reserva. La mesa se le guarda 24 h.' : 'Queda confirmada ya; si pones email, se le envía la confirmación.';
+          : ty === 'deposit' ? 'Se enviará un email al cliente (obligatorio) con un enlace para pagar el importe con tarjeta y confirmar la reserva. La mesa se le guarda 24 h.' : (q('nwKind').value === 'walkin' || q('nwSeated').checked ? 'Cliente que ya está aquí: no necesita tarjeta de garantía. Queda confirmada al momento.' : 'Queda confirmada ya; si pones email, se le envía la confirmación.');
       }
       function refreshPicks() {
         var auto = m.querySelector('input[name="nwAuto"]:checked').value === 'auto';
@@ -1548,7 +1549,8 @@
       q('nwType').addEventListener('change', typeUi); q('nwTrSt').addEventListener('change', typeUi);
       q('nwAmt').addEventListener('input', function () { amtTouched = true; });
       q('nwParty').addEventListener('input', function () { if (!amtTouched) defAmt(); });   // al cambiar las personas se recalcula, salvo que ya hayas escrito tú el importe
-      q('nwKind').addEventListener('change', function () { if (q('nwKind').value === 'walkin') q('nwSeated').checked = true; });
+      q('nwKind').addEventListener('change', function () { if (q('nwKind').value === 'walkin') q('nwSeated').checked = true; depRow(); });
+      q('nwSeated').addEventListener('change', depRow);
       [].forEach.call(m.querySelectorAll('input[name="nwAuto"]'), function (r) { r.addEventListener('change', refreshPicks); });
       if (q('nwHold')) q('nwHold').addEventListener('click', function () { var ids = [].map.call(q('nwPicks').querySelectorAll('input:checked'), function (i) { return i.value; }); m.remove(); openHold({ date: q('nwDate').value, time: q('nwTime').value, zone: q('nwZone').value, tables: ids.length ? ids : preIds }); });
       q('nwForm').addEventListener('submit', function (ev) {
@@ -1561,7 +1563,9 @@
         if (!slotOk(q('nwTime').value)) { msg.textContent = SLOT_MSG; msg.hidden = false; q('nwTime').focus(); return; }
         var pres = q('nwPres').value;
         if (!pres || pres === '__new' || pres.indexOf('team:') === 0) { msg.textContent = 'Elige el prescriptor para crear la reserva.'; msg.hidden = false; q('nwPres').focus(); return; }
-        var ty = q('nwType').value, wantPay = ty !== 'free' && ty !== 'transfer', isTr = ty === 'transfer';
+        var ty = q('nwType').value;
+        if (ty === 'card' && (q('nwSeated').checked || q('nwKind').value === 'walkin')) ty = 'free';   // ya está aquí: sin tarjeta de garantía
+        var wantPay = ty !== 'free' && ty !== 'transfer', isTr = ty === 'transfer';
         if (isTr) { var _a = q('nwAmt').value; if (_a === '' || !(+_a >= 0)) { msg.textContent = 'Indica el importe de la transferencia.'; msg.hidden = false; return; } if (q('nwTrSt').value === 'paid' && !q('nwTrFile').files[0]) { msg.textContent = 'Para marcar la transferencia como pagada hay que adjuntar el comprobante de pago.'; msg.hidden = false; return; } }
         if (wantPay && !q('nwEmail').value.trim()) { msg.textContent = 'Para pedir la tarjeta o el cobro hace falta el email del cliente.'; msg.hidden = false; return; }
         q('nwGo').disabled = true;
