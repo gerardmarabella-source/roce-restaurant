@@ -1,6 +1,7 @@
 -- RoceCover: los solapes ya no bloquean, solo se avisan.
 -- 1) Al cambiar la hora (o las mesas) de una reserva, si se pisa con otra, el panel avisa y deja guardarla igualmente (p_force = true).
 -- 2) Al cambiar de mesa o intercambiar, igual: si pisa a una tercera reserva, avisa y permite hacerlo.
+-- 3) Cambiar/intercambiar mesas funciona también entre plantas (arriba ↔ abajo): la reserva pasa a la planta de su nueva mesa.
 -- Sin p_force todo funciona como antes. Ejecutar UNA vez en Supabase → SQL Editor. Es seguro repetirlo.
 drop function if exists public.dining_admin_update(uuid, integer, timestamptz, text, text, text, text, uuid[], integer, text);
 drop function if exists public.dining_admin_update(uuid, integer, timestamptz, text, text, text, text, uuid[], integer, text, boolean);
@@ -72,6 +73,8 @@ declare
   v_who text := coalesce(nullif(auth.jwt() ->> 'email', ''), 'panel');
   v_from text;
   v_to text;
+  v_nz integer;
+  v_zone text;
 begin
   if not public.has_tab('tables') then raise exception 'forbidden'; end if;
   perform pg_advisory_xact_lock(7001);
@@ -84,7 +87,6 @@ begin
     select * into c from public.table_bookings where id = p_swap_with for update;
     if not found then raise exception 'not_found'; end if;
     if c.status in ('cancelled', 'no_show', 'completed') then raise exception 'not_editable'; end if;
-    if c.zone_id <> a.zone_id then raise exception 'bad_data'; end if;
     select array_agg(table_id) into v_c_old from public.table_booking_tables where booking_id = c.id;
     -- Ninguna tercera reserva debe quedar pisada por el cambio.
     if not coalesce(p_force, false) and (exists (select 1 from public.table_booking_tables bt join public.table_bookings o on o.id = bt.booking_id
@@ -94,6 +96,11 @@ begin
       raise exception 'table_busy';
     end if;
     delete from public.table_booking_tables where booking_id in (a.id, c.id);
+    -- Si las mesas son de plantas distintas (arriba ↔ abajo), cada reserva pasa también a la planta de su nueva mesa.
+    if a.zone_id <> c.zone_id then
+      update public.table_bookings set zone_id = c.zone_id where id = a.id;
+      update public.table_bookings set zone_id = a.zone_id where id = c.id;
+    end if;
     insert into public.table_booking_tables (booking_id, table_id) select a.id, unnest(v_c_old);
     insert into public.table_booking_tables (booking_id, table_id) select c.id, unnest(v_a_old);
     select string_agg(name, ' + ' order by name) into v_from from public.dining_tables where id = any (v_a_old);
@@ -105,13 +112,16 @@ begin
   end if;
 
   if p_tables is null or cardinality(p_tables) = 0 then raise exception 'bad_data'; end if;
-  if exists (select 1 from public.dining_tables t where t.id = any (p_tables) and t.zone_id <> a.zone_id) then raise exception 'bad_data'; end if;
+  -- Las mesas elegidas deben ser de una misma planta (puede ser otra distinta a la actual: pasar de arriba a abajo).
+  select count(distinct t.zone_id), min(t.zone_id) into v_nz, v_zone from public.dining_tables t where t.id = any (p_tables);
+  if v_nz <> 1 or (select count(*) from public.dining_tables t where t.id = any (p_tables)) <> cardinality(p_tables) then raise exception 'bad_data'; end if;
   if not coalesce(p_force, false) and exists (select 1 from public.table_booking_tables bt join public.table_bookings o on o.id = bt.booking_id
              where bt.table_id = any (p_tables) and o.id <> a.id and public.dining_holds(o.status, o.hold_until) and o.starts_at < a.ends_at and o.ends_at > a.starts_at) then
     raise exception 'table_busy';
   end if;
   delete from public.table_booking_tables where booking_id = a.id;
   insert into public.table_booking_tables (booking_id, table_id) select a.id, unnest(p_tables);
+  if v_zone <> a.zone_id then update public.table_bookings set zone_id = v_zone where id = a.id; end if;
   select string_agg(name, ' + ' order by name) into v_from from public.dining_tables where id = any (v_a_old);
   select string_agg(name, ' + ' order by name) into v_to from public.dining_tables where id = any (p_tables);
   insert into public.dining_booking_log (booking_id, who, action, detail)

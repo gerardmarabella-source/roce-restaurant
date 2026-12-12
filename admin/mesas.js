@@ -606,21 +606,30 @@
     var curNames = cur.map(function (i) { return (tableById(i) || {}).name; }).filter(Boolean).join(' + ') || '—';
     var occOf = function (t) { return S.bookings.filter(function (o) { return o.id !== b.id && holds(o) && o.starts_at < b.ends_at && o.ends_at > b.starts_at && (o.table_booking_tables || []).some(function (x) { return x.table_id === t.id; }); }); };
     var blockOf = function (t) { return S.blocks.filter(function (k) { return k.zone_id === t.zone_id && (!k.table_ids || k.table_ids.indexOf(t.id) !== -1) && new Date(k.starts_at).getTime() < new Date(b.ends_at).getTime() && new Date(k.ends_at).getTime() > new Date(b.starts_at).getTime(); })[0]; };
-    var map = zoneMapHtml(b.zone_id, function (t) {
+    var mapOf = function (zone) { return zoneMapHtml(zone, function (t) {
       if (cur.indexOf(t.id) !== -1) return { cls: 'is-sel', sub: 'esta', title: t.name + ' · mesa actual' };
       var oc = occOf(t);
       if (!oc.length) return blockOf(t) ? { cls: 'is-blocked', title: t.name + ' · bloqueada' } : { cls: 'is-free', title: t.name + ' · libre · ' + t.seats_max + ' p.' };
       var o = oc[0], st = o.status === 'seated' ? (o.bill_at ? 'bill' : o.dessert_at ? 'dessert' : 'seated') : o.status === 'pending' ? 'pending' : 'booked';
       return { cls: 'is-' + st, sub: String(o.name || '').split(' ')[0] + (oc.length > 1 ? ' +' + (oc.length - 1) : ''), title: t.name + ' · ' + oc.map(function (x) { return (x.name || 'Sin nombre') + ' ' + hm(x.starts_at) + ' (' + x.party + ' p.)'; }).join(' · ') };
-    });
+    }); };
+    var zones = S.zones.filter(function (z) { return S.tables.some(function (t) { return t.zone_id === z.id && t.active; }); });
+    var zsel = b.zone_id;
     var sel = null;   // { t, swap }
-    modal('<h2>Cambiar de mesa</h2><p class="ad-meta">' + esc(b.name || 'Sin nombre') + ' · ' + b.party + ' p. · ' + hm(b.starts_at) + '–' + hm(b.ends_at) + ' · ahora en mesa <b>' + esc(curNames) + '</b> (amarilla)</p><p class="ad-msg is-error" id="mvMsg" hidden></p>' +
-      (map || '<p class="ad-empty">Esta zona no tiene el plano colocado.</p>') +
+    modal('<h2>Cambiar de mesa</h2><p class="ad-meta">' + esc(b.name || 'Sin nombre') + ' · ' + b.party + ' p. · ' + hm(b.starts_at) + '–' + hm(b.ends_at) + ' · ahora en mesa <b>' + esc(curNames) + '</b> de ' + esc(zoneName(b.zone_id)) + ' (amarilla)</p><p class="ad-msg is-error" id="mvMsg" hidden></p>' +
+      (zones.length > 1 ? '<div class="mt-zones" role="group" id="mvZones">' + zones.map(function (z) { return '<button type="button" class="ck-chip" data-mvz="' + z.id + '" aria-pressed="' + (z.id === zsel) + '">' + esc(z.name_es) + (z.id === b.zone_id ? ' (actual)' : '') + '</button>'; }).join('') + '</div>' : '') +
+      '<div id="mvMap">' + (mapOf(zsel) || '<p class="ad-empty">Esta zona no tiene el plano colocado.</p>') + '</div>' +
       '<p class="ad-meta mt-legend"><span class="mt-dot is-free"></span>Libre <span class="mt-dot is-booked"></span>Reservada <span class="mt-dot is-seated"></span>En mesa <span class="mt-dot is-blocked"></span>Bloqueada · toca la mesa a la que quieres pasarlos: si está libre se mueven, si la ocupa otra reserva se <b>intercambian</b>.</p>' +
       '<p class="mt-mvinfo" id="mvInfo">Toca una mesa del plano.</p>' +
       '<div class="mt-foot"><button type="button" class="ad-btn is-ghost" data-close>Cerrar</button><button type="button" class="ad-btn" id="mvGo" disabled>Confirmar</button></div>', function (m) {
       var info = m.querySelector('#mvInfo'), go = m.querySelector('#mvGo'), em = m.querySelector('#mvMsg');
       m.addEventListener('click', function (e) {
+        var zb = e.target.closest('[data-mvz]');
+        if (zb) {
+          zsel = zb.dataset.mvz; sel = null; go.disabled = true; em.hidden = true; info.textContent = 'Toca una mesa del plano' + (zsel !== b.zone_id ? ' de ' + zoneName(zsel) + ': la reserva pasará a esa planta.' : '.');
+          [].forEach.call(m.querySelectorAll('[data-mvz]'), function (x) { x.setAttribute('aria-pressed', String(x === zb)); });
+          m.querySelector('#mvMap').innerHTML = mapOf(zsel) || '<p class="ad-empty">Esta zona no tiene el plano colocado.</p>'; return;
+        }
         var tb = e.target.closest('[data-mvt]'); if (!tb) return;
         var t = tableById(tb.dataset.mvt); if (!t) return;
         [].forEach.call(m.querySelectorAll('.mt-t'), function (x) { x.classList.toggle('is-esel', x === tb); });
@@ -629,12 +638,12 @@
         var oc = occOf(t), warn = b.party > t.seats_max ? ' ⚠ Tiene ' + t.seats_max + ' plazas y son ' + b.party + '.' : '';
         if (!oc.length) {
           sel = { t: t, swap: null }; go.textContent = 'Mover a la mesa ' + t.name;
-          info.textContent = 'Mover a ' + (b.name || 'esta reserva') + ' de la mesa ' + curNames + ' a la mesa ' + t.name + ' (libre).' + (blockOf(t) ? ' ⚠ Esa mesa está bloqueada a esa hora.' : '') + warn;
+          info.textContent = 'Mover a ' + (b.name || 'esta reserva') + ' de la mesa ' + curNames + ' a la mesa ' + t.name + ' (libre)' + (t.zone_id !== b.zone_id ? ', en ' + zoneName(t.zone_id) : '') + '.' + (blockOf(t) ? ' ⚠ Esa mesa está bloqueada a esa hora.' : '') + warn;
         } else if (oc.length > 1) { info.textContent = 'La mesa ' + t.name + ' tiene ' + oc.length + ' reservas a esa hora: no se puede intercambiar. Mueve antes alguna.'; return; }
         else {
           var o = oc[0], on = bookingTables(o).map(function (x) { return x.name; }).join(' + ');
           sel = { t: t, swap: o }; go.textContent = 'Intercambiar con ' + (o.name || 'Sin nombre');
-          info.textContent = 'Intercambiar: ' + (b.name || 'esta reserva') + ' pasa a la mesa ' + on + ' y ' + (o.name || 'Sin nombre') + ' (' + o.party + ' p., ' + hm(o.starts_at) + ', ' + (ST[o.status] || o.status) + ') pasa a la mesa ' + curNames + '.' + warn;
+          info.textContent = 'Intercambiar: ' + (b.name || 'esta reserva') + ' pasa a la mesa ' + on + ' y ' + (o.name || 'Sin nombre') + ' (' + o.party + ' p., ' + hm(o.starts_at) + ', ' + (ST[o.status] || o.status) + ') pasa a la mesa ' + curNames + (t.zone_id !== b.zone_id ? ' (' + zoneName(b.zone_id) + ' ↔ ' + zoneName(t.zone_id) + ')' : '') + '.' + warn;
         }
         go.disabled = false;
       });
