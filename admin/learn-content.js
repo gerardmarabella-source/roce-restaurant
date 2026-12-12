@@ -59,7 +59,7 @@ window.ROCE_LEARN = {
           ['Proveedor', 'La empresa a la que compramos (bebidas, verdura, carne…).'],
           ['Fianza', 'Dinero que deja el cliente al reservar una mesa. Se devuelve si viene.'],
           ['No-show', 'Cliente que reserva y no aparece ni avisa.'],
-          ['Walk-in', 'Cliente que llega sin reserva y se sienta.'],
+          ['Walk-in', 'Cliente que llega sin reserva y se sienta. **No necesita tarjeta de garantía**: al elegir «Walk-in» (o marcar «Sentar ahora») la reserva se crea gratuita y queda confirmada al momento, sin pedir email.'],
           ['Prescriptor', 'Alguien que nos trae reservas (RR. PP., conserjes, agencias). Cada uno tiene su enlace.'],
           ['Organigrama', 'El dibujo de quién manda a quién. En Personal sirve para que cada jefe vea solo a su equipo.'],
           ['PIN', 'Número secreto de 5 cifras. Con él fichas en la tablet.'],
