@@ -10,7 +10,6 @@ declare
   c public.table_bookings%rowtype;
   v_a_old uuid[];
   v_c_old uuid[];
-  v_a_new uuid[];
   v_who text := coalesce(nullif(auth.jwt() ->> 'email', ''), 'panel');
   v_from text;
   v_to text;
@@ -28,7 +27,6 @@ begin
     if c.status in ('cancelled', 'no_show', 'completed') then raise exception 'not_editable'; end if;
     if c.zone_id <> a.zone_id then raise exception 'bad_data'; end if;
     select array_agg(table_id) into v_c_old from public.table_booking_tables where booking_id = c.id;
-    v_a_new := v_c_old;
     -- Ninguna tercera reserva debe quedar pisada por el cambio.
     if exists (select 1 from public.table_booking_tables bt join public.table_bookings o on o.id = bt.booking_id
                where bt.table_id = any (v_c_old) and o.id not in (a.id, c.id) and public.dining_holds(o.status, o.hold_until) and o.starts_at < a.ends_at and o.ends_at > a.starts_at)
