@@ -615,52 +615,60 @@
     }); };
     var zones = S.zones.filter(function (z) { return S.tables.some(function (t) { return t.zone_id === z.id && t.active; }); });
     var zsel = b.zone_id;
-    var sel = null;   // { t, swap }
+    var picks = [];   // mesas elegidas en el plano (varias a la vez)
     modal('<h2>Cambiar de mesa</h2><p class="ad-meta">' + esc(b.name || 'Sin nombre') + ' · ' + b.party + ' p. · ' + hm(b.starts_at) + '–' + hm(b.ends_at) + ' · ahora en mesa <b>' + esc(curNames) + '</b> de ' + esc(zoneName(b.zone_id)) + ' (amarilla)</p><p class="ad-msg is-error" id="mvMsg" hidden></p>' +
       (zones.length > 1 ? '<div class="mt-zones" role="group" id="mvZones">' + zones.map(function (z) { return '<button type="button" class="ck-chip" data-mvz="' + z.id + '" aria-pressed="' + (z.id === zsel) + '">' + esc(z.name_es) + (z.id === b.zone_id ? ' (actual)' : '') + '</button>'; }).join('') + '</div>' : '') +
       '<div id="mvMap">' + (mapOf(zsel) || '<p class="ad-empty">Esta zona no tiene el plano colocado.</p>') + '</div>' +
-      '<p class="ad-meta mt-legend"><span class="mt-dot is-free"></span>Libre <span class="mt-dot is-booked"></span>Reservada <span class="mt-dot is-seated"></span>En mesa <span class="mt-dot is-blocked"></span>Bloqueada · toca la mesa a la que quieres pasarlos: si está libre se mueven, si la ocupa otra reserva se <b>intercambian</b>.</p>' +
-      '<p class="mt-mvinfo" id="mvInfo">Toca una mesa del plano.</p>' +
-      '<div class="mt-foot"><button type="button" class="ad-btn is-ghost" data-close>Cerrar</button><button type="button" class="ad-btn" id="mvGo" disabled>Confirmar</button></div>', function (m) {
-      var info = m.querySelector('#mvInfo'), go = m.querySelector('#mvGo'), em = m.querySelector('#mvMsg');
+      '<p class="ad-meta mt-legend"><span class="mt-dot is-free"></span>Libre <span class="mt-dot is-booked"></span>Reservada <span class="mt-dot is-seated"></span>En mesa <span class="mt-dot is-blocked"></span>Bloqueada · toca una o varias mesas (otra vez para quitarla). Si eliges la mesa de otra reserva puedes <b>intercambiarlas</b> o moverla igualmente (avisa del solape).</p>' +
+      '<p class="mt-mvinfo" id="mvInfo">Toca las mesas a las que quieres pasarlos (puedes elegir varias).</p>' +
+      '<div class="mt-foot"><button type="button" class="ad-btn is-ghost" data-close>Cerrar</button><button type="button" class="ad-btn is-ghost" id="mvSw" hidden>Intercambiar</button><button type="button" class="ad-btn" id="mvGo" disabled>Mover</button></div>', function (m) {
+      var info = m.querySelector('#mvInfo'), go = m.querySelector('#mvGo'), sw = m.querySelector('#mvSw'), em = m.querySelector('#mvMsg');
+      var swapWith = null;   // reserva con la que se puede intercambiar (todas las mesas elegidas son suyas)
+      function refresh() {
+        em.hidden = true; swapWith = null; sw.hidden = true; go.disabled = true;
+        [].forEach.call(m.querySelectorAll('.mt-t'), function (x) { x.classList.toggle('is-esel', picks.indexOf(x.dataset.mvt) !== -1); });
+        if (!picks.length) { info.textContent = 'Toca las mesas a las que quieres pasarlos (puedes elegir varias)' + (zsel !== b.zone_id ? ' de ' + zoneName(zsel) + ': la reserva pasará a esa planta' : '') + '.'; return; }
+        var ts = picks.map(tableById).filter(Boolean), names = ts.map(function (t) { return t.name; }).join(' + '), seats = ts.reduce(function (n, t) { return n + t.seats_max; }, 0);
+        var occ = []; ts.forEach(function (t) { occOf(t).forEach(function (o) { if (cur.indexOf(t.id) === -1 && occ.indexOf(o) === -1) occ.push(o); }); });
+        var same = picks.length === cur.length && picks.every(function (i) { return cur.indexOf(i) !== -1; });
+        var txt = 'Mover a ' + (b.name || 'esta reserva') + ' de la mesa ' + curNames + ' a ' + (ts.length > 1 ? 'las mesas ' : 'la mesa ') + names + (zsel !== b.zone_id ? ' (' + zoneName(zsel) + ')' : '') + ' · ' + seats + ' plazas' + (b.party > seats ? ' ⚠ son ' + b.party + ': faltan ' + (b.party - seats) : '') + '.';
+        if (occ.length) txt += ' ⚠ Se solapa con ' + occ.slice(0, 3).map(function (o) { return (o.name || 'Sin nombre') + ' (' + hm(o.starts_at) + ', mesa ' + (bookingTables(o).map(function (x) { return x.name; }).join('+') || '—') + ')'; }).join(', ') + (occ.length > 3 ? ' y ' + (occ.length - 3) + ' más' : '') + '.';
+        // Intercambio: solo si todas las mesas elegidas son de una misma reserva ajena.
+        var owners = []; ts.forEach(function (t) { var oc = occOf(t); if (cur.indexOf(t.id) !== -1 || oc.length !== 1) owners.push(null); else owners.push(oc[0]); });
+        if (owners.length && owners.every(function (o) { return o && o === owners[0]; })) {
+          swapWith = owners[0]; sw.hidden = false; sw.textContent = 'Intercambiar con ' + (swapWith.name || 'Sin nombre');
+          txt += ' O intercambiar: ' + (b.name || 'esta reserva') + ' pasa a la mesa ' + (bookingTables(swapWith).map(function (x) { return x.name; }).join(' + ') || '—') + ' y ' + (swapWith.name || 'Sin nombre') + ' a la mesa ' + curNames + '.';
+        }
+        info.textContent = txt;
+        go.textContent = occ.length ? 'Mover igualmente' : 'Mover'; go.disabled = same;
+        if (same) info.textContent = 'Esas son ya sus mesas actuales.';
+      }
       m.addEventListener('click', function (e) {
         var zb = e.target.closest('[data-mvz]');
         if (zb) {
-          zsel = zb.dataset.mvz; sel = null; go.disabled = true; em.hidden = true; info.textContent = 'Toca una mesa del plano' + (zsel !== b.zone_id ? ' de ' + zoneName(zsel) + ': la reserva pasará a esa planta.' : '.');
+          zsel = zb.dataset.mvz; picks = [];
           [].forEach.call(m.querySelectorAll('[data-mvz]'), function (x) { x.setAttribute('aria-pressed', String(x === zb)); });
-          m.querySelector('#mvMap').innerHTML = mapOf(zsel) || '<p class="ad-empty">Esta zona no tiene el plano colocado.</p>'; return;
+          m.querySelector('#mvMap').innerHTML = mapOf(zsel) || '<p class="ad-empty">Esta zona no tiene el plano colocado.</p>'; refresh(); return;
         }
         var tb = e.target.closest('[data-mvt]'); if (!tb) return;
-        var t = tableById(tb.dataset.mvt); if (!t) return;
-        [].forEach.call(m.querySelectorAll('.mt-t'), function (x) { x.classList.toggle('is-esel', x === tb); });
-        em.hidden = true; sel = null; go.disabled = true;
-        if (cur.indexOf(t.id) !== -1) { info.textContent = 'Ya está en la mesa ' + t.name + '.'; return; }
-        var oc = occOf(t), warn = b.party > t.seats_max ? ' ⚠ Tiene ' + t.seats_max + ' plazas y son ' + b.party + '.' : '';
-        if (!oc.length) {
-          sel = { t: t, swap: null }; go.textContent = 'Mover a la mesa ' + t.name;
-          info.textContent = 'Mover a ' + (b.name || 'esta reserva') + ' de la mesa ' + curNames + ' a la mesa ' + t.name + ' (libre)' + (t.zone_id !== b.zone_id ? ', en ' + zoneName(t.zone_id) : '') + '.' + (blockOf(t) ? ' ⚠ Esa mesa está bloqueada a esa hora.' : '') + warn;
-        } else if (oc.length > 1) { info.textContent = 'La mesa ' + t.name + ' tiene ' + oc.length + ' reservas a esa hora: no se puede intercambiar. Mueve antes alguna.'; return; }
-        else {
-          var o = oc[0], on = bookingTables(o).map(function (x) { return x.name; }).join(' + ');
-          sel = { t: t, swap: o }; go.textContent = 'Intercambiar con ' + (o.name || 'Sin nombre');
-          info.textContent = 'Intercambiar: ' + (b.name || 'esta reserva') + ' pasa a la mesa ' + on + ' y ' + (o.name || 'Sin nombre') + ' (' + o.party + ' p., ' + hm(o.starts_at) + ', ' + (ST[o.status] || o.status) + ') pasa a la mesa ' + curNames + (t.zone_id !== b.zone_id ? ' (' + zoneName(b.zone_id) + ' ↔ ' + zoneName(t.zone_id) + ')' : '') + '.' + warn;
-        }
-        go.disabled = false;
+        var i = picks.indexOf(tb.dataset.mvt); if (i === -1) picks.push(tb.dataset.mvt); else picks.splice(i, 1);
+        refresh();
       });
-      go.addEventListener('click', function () {
-        if (!sel) return;
-        var call = function (force) { var body = { p_booking: b.id, p_tables: sel.swap ? null : [sel.t.id], p_swap_with: sel.swap ? sel.swap.id : null }; if (force) body.p_force = true; return api('rpc/dining_move_tables', { method: 'POST', body: body }); };
-        var lock = function (v) { [].forEach.call(m.querySelectorAll('button'), function (x) { x.disabled = v; }); if (!v && !sel) go.disabled = true; };
+      var run = function (swap) {
+        var call = function (force) { var body = { p_booking: b.id, p_tables: swap ? null : picks.slice(), p_swap_with: swap ? swap.id : null }; if (force) body.p_force = true; return api('rpc/dining_move_tables', { method: 'POST', body: body }); };
+        var lock = function (v) { [].forEach.call(m.querySelectorAll('button'), function (x) { x.disabled = v; }); if (!v) refresh(); };
         lock(true);
         // Un solape no bloquea: se avisa y, si se confirma, se hace igualmente.
         call(false).catch(function (x) {
           if (!/table_busy/.test(String((x && x.message) || x))) throw x;
-          if (!confirm('⚠ ' + (sel.swap ? 'El intercambio deja a otra reserva pisada en esas mesas.' : 'Esa mesa ya está ocupada a esa hora.') + '\n\n¿Hacerlo igualmente?')) { var e0 = new Error('cancelled'); e0.silent = true; throw e0; }
+          if (!confirm('⚠ ' + (swap ? 'El intercambio deja a otra reserva pisada en esas mesas.' : 'Alguna de esas mesas ya está ocupada a esa hora.') + '\n\n¿Hacerlo igualmente?')) { var e0 = new Error('cancelled'); e0.silent = true; throw e0; }
           return call(true);
         })
-          .then(function () { m.remove(); return done(sel.swap ? 'Mesas intercambiadas.' : 'Reserva movida a la mesa ' + sel.t.name + '.'); })
+          .then(function () { var nm = picks.map(function (i) { return (tableById(i) || {}).name; }).join(' + '); m.remove(); return done(swap ? 'Mesas intercambiadas.' : 'Reserva movida a ' + (picks.length > 1 ? 'las mesas ' : 'la mesa ') + nm + '.'); })
           .catch(function (x) { lock(false); if (x && x.silent) return; em.textContent = /function .*does not exist|PGRST202/.test(String((x && x.message) || x)) ? 'Falta activar esta función: hay que ejecutar mesas_cambiar_mesa.sql y mesas_solapes.sql en Supabase.' : errText(x); em.hidden = false; });
-      });
+      };
+      go.addEventListener('click', function () { if (picks.length) run(null); });
+      sw.addEventListener('click', function () { if (swapWith) run(swapWith); });
     });
   }
   function chooseBooking(tb, o) {
