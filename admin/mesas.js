@@ -494,7 +494,7 @@
   // El mapa se mira por franjas: una mesa cuenta como ocupada si algo la ocupa en cualquier momento de la franja elegida.
   // Dos reservas en la misma mesa dentro de la franja: la mesa se parte con una diagonal y cada mitad lleva una (color de su estado, nombre y hora).
   function splitHalves(list) {
-    var st = function (x) { return x.status === 'seated' ? (x.bill_at ? 'bill' : x.dessert_at ? 'dessert' : 'seated') : x.status === 'pending' ? 'pending' : 'booked'; };
+    var st = function (x) { return x.status === 'seated' ? (x.bill_at ? 'bill' : x.dessert_at ? 'dessert' : 'seated') : x.status === 'pending' ? 'pending' : x.status === 'confirmed' && (x.arrived_at || x.bar_at) ? 'arrived' : 'booked'; };
     var one = function (x, k) { return '<s class="mt-h mt-h' + k + ' is-' + st(x) + '"><i>' + esc(String(x.name || 'Sin nombre').split(' ')[0]) + '</i><i class="mt-th">' + hm(x.starts_at) + '</i></s>'; };
     return one(list[0], 1) + one(list[1], 2) + (list.length > 2 ? '<em class="mt-more-n">+' + (list.length - 2) + '</em>' : '');
   }
@@ -504,7 +504,7 @@
     r.list = S.bookings.filter(function (b) { return holds(b) && (b.table_booking_tables || []).some(function (x) { return x.table_id === t.id; }) && hits(b); })
       .sort(function (a, b) { return new Date(a.starts_at) - new Date(b.starts_at); });
     var b = r.list.filter(function (x) { return x.status === 'seated'; })[0] || r.list[0];
-    if (b) { r.state = b.status === 'seated' ? (b.bill_at ? 'bill' : b.dessert_at ? 'dessert' : 'seated') : b.status === 'pending' ? 'pending' : 'booked'; r.booking = b; }
+    if (b) { r.state = b.status === 'seated' ? (b.bill_at ? 'bill' : b.dessert_at ? 'dessert' : 'seated') : b.status === 'pending' ? 'pending' : b.status === 'confirmed' && (b.arrived_at || b.bar_at) ? 'arrived' : 'booked'; r.booking = b; }
     else S.blocks.forEach(function (k) {
       if (k.zone_id === t.zone_id && (!k.table_ids || k.table_ids.indexOf(t.id) !== -1) && hits(k)) { r.state = 'blocked'; r.block = k; }
     });
@@ -610,7 +610,7 @@
       if (cur.indexOf(t.id) !== -1) return { cls: 'is-sel', sub: 'esta', title: t.name + ' · mesa actual' };
       var oc = occOf(t);
       if (!oc.length) return blockOf(t) ? { cls: 'is-blocked', title: t.name + ' · bloqueada' } : { cls: 'is-free', title: t.name + ' · libre · ' + t.seats_max + ' p.' };
-      var o = oc[0], st = o.status === 'seated' ? (o.bill_at ? 'bill' : o.dessert_at ? 'dessert' : 'seated') : o.status === 'pending' ? 'pending' : 'booked';
+      var o = oc[0], st = o.status === 'seated' ? (o.bill_at ? 'bill' : o.dessert_at ? 'dessert' : 'seated') : o.status === 'pending' ? 'pending' : o.status === 'confirmed' && (o.arrived_at || o.bar_at) ? 'arrived' : 'booked';
       return { cls: 'is-' + st, sub: String(o.name || '').split(' ')[0] + (oc.length > 1 ? ' +' + (oc.length - 1) : ''), title: t.name + ' · ' + oc.map(function (x) { return (x.name || 'Sin nombre') + ' ' + hm(x.starts_at) + ' (' + x.party + ' p.)'; }).join(' · ') };
     }); };
     var zones = S.zones.filter(function (z) { return S.tables.some(function (t) { return t.zone_id === z.id && t.active; }); });
@@ -703,7 +703,7 @@
       S.bookings.forEach(function (b) {
         if (b.status === 'cancelled' || !(b.table_booking_tables || []).some(function (x) { return x.table_id === t.id; })) return;
         var l = Math.round((mins(b.starts_at) - t0) * PXMIN), w = Math.max(24, Math.round((mins(b.ends_at) - mins(b.starts_at)) * PXMIN)) - 2;
-        var st = b.status === 'no_show' ? 'noshow' : b.status === 'seated' ? (b.bill_at ? 'bill' : b.dessert_at ? 'dessert' : 'seated') : b.status === 'completed' ? 'done' : b.status === 'pending' ? 'pending' : 'booked';
+        var st = b.status === 'no_show' ? 'noshow' : b.status === 'seated' ? (b.bill_at ? 'bill' : b.dessert_at ? 'dessert' : 'seated') : b.status === 'completed' ? 'done' : b.status === 'pending' ? 'pending' : b.status === 'confirmed' && (b.arrived_at || b.bar_at) ? 'arrived' : 'booked';
         var many = (b.table_booking_tables || []).length > 1, seats = seatsOf(b), over = b.party > seats;
         var arrived = b.status === 'confirmed' && !!b.arrived_at;
         var late = b.status === 'confirmed' && !b.arrived_at && S.date === today() && Date.now() - Date.parse(b.starts_at) > 15 * 60000;
@@ -722,7 +722,7 @@
     if (!rows.length) return '<p class="ad-empty">Esta zona no tiene mesas activas.</p>';
     return '<div class="mt-tl"><div class="mt-tl-in" style="min-width:' + (W + 78) + 'px"><div class="mt-row mt-head"><span class="mt-rl"></span><div class="mt-ticks" style="width:' + W + 'px" data-t0="' + t0 + '">' + ticks + nowLbl + '</div></div>' +
       '<div class="mt-body" style="--w:' + W + 'px">' + nowLine + rowsHtml + '</div></div></div>' +
-      '<p class="ad-meta mt-legend"><span class="mt-dot is-booked"></span>Reservada <span class="mt-dot is-pending"></span>Pendiente <span class="mt-dot is-seated"></span>En mesa <span class="mt-dot is-dessert"></span>Postre <span class="mt-dot is-bill"></span>Cuenta pedida <span class="mt-dot is-blocked"></span>Bloqueada · en cada barra: personas/plazas de la mesa. Toca un hueco para reservar, una barra para editarla.</p>';
+      '<p class="ad-meta mt-legend"><span class="mt-dot is-booked"></span>Reservada <span class="mt-dot is-arrived"></span>Ha llegado <span class="mt-dot is-pending"></span>Pendiente <span class="mt-dot is-seated"></span>En mesa <span class="mt-dot is-dessert"></span>Postre <span class="mt-dot is-bill"></span>Cuenta pedida <span class="mt-dot is-blocked"></span>Bloqueada · en cada barra: personas/plazas de la mesa. Toca un hueco para reservar, una barra para editarla.</p>';
   }
 
   // A la vista solo lo que se usa en el servicio (llegada, sentar, cuenta, terminar y editar); el resto, en «Más».
@@ -818,7 +818,7 @@
           (o.list.length > 1 ? splitHalves(o.list) : '') + '<b>' + esc(t.name) + '</b>' + (o.list.length > 1 ? '' : o.booking ? '<i>' + esc(String(o.booking.name || '').split(' ')[0]) + '</i><i class="mt-th">' + hm(o.booking.starts_at) + '</i>' : '') + '</button>';
       }).join('') + '</div></div>' +
       editBar(E) +
-      '<p class="ad-meta mt-legend"><span class="mt-dot is-free"></span>Libre <span class="mt-dot is-booked"></span>Reservada <span class="mt-dot is-pending"></span>Pendiente de pago <span class="mt-dot is-seated"></span>En mesa <span class="mt-dot is-dessert"></span>Postre <span class="mt-dot is-bill"></span>Cuenta pedida <span class="mt-dot is-blocked"></span>Bloqueada · cada mesa muestra lo que la ocupa en algún momento de la franja. Si hay dos reservas en la misma mesa, sale partida en diagonal: una mitad para cada una.</p></div>';
+      '<p class="ad-meta mt-legend"><span class="mt-dot is-free"></span>Libre <span class="mt-dot is-booked"></span>Reservada <span class="mt-dot is-arrived"></span>Ha llegado <span class="mt-dot is-pending"></span>Pendiente de pago <span class="mt-dot is-seated"></span>En mesa <span class="mt-dot is-dessert"></span>Postre <span class="mt-dot is-bill"></span>Cuenta pedida <span class="mt-dot is-blocked"></span>Bloqueada · cada mesa muestra lo que la ocupa en algún momento de la franja. Si hay dos reservas en la misma mesa, sale partida en diagonal: una mitad para cada una.</p></div>';
 
     /* Las anuladas no salen en la lista del día (solo ensucian); un botón las muestra si hace falta */
     var cxN = S.bookings.filter(function (b) { return b.status === 'cancelled'; }).length, shownBk = S.bookings;   // las anuladas se ocultan en applySearch (al buscar sí salen)
