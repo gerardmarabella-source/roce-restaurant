@@ -581,6 +581,25 @@
       });
     });
   }
+  // Elegir mesas en el plano: tocar una mesa marca/desmarca su casilla en picksEl (la lista sigue ahí, plegada). Amarillo = elegida; negro = ocupada a esa hora (se puede elegir y avisa).
+  function pickMapDraw(mapEl, picksEl, zone, selfId, range) {
+    var r = range(), from = new Date(r[0]).getTime(), to = new Date(r[1]).getTime();
+    var sel = [].map.call(picksEl.querySelectorAll('input:checked'), function (i) { return i.value; });
+    mapEl.innerHTML = zoneMapHtml(zone, function (t) {
+      var oc = S.bookings.filter(function (o) { return o.id !== selfId && holds(o) && new Date(o.starts_at).getTime() < to && new Date(o.ends_at).getTime() > from && (o.table_booking_tables || []).some(function (x) { return x.table_id === t.id; }); });
+      var who = oc.map(function (x) { return (x.name || 'Sin nombre') + ' ' + hm(x.starts_at) + ' (' + x.party + ' p.)'; }).join(' · ');
+      if (sel.indexOf(t.id) !== -1) return { cls: 'is-sel', sub: oc.length ? '⚠ ocupada' : t.seats_max + ' p.', title: t.name + ' · elegida' + (oc.length ? ' · ⚠ ocupada: ' + who : '') };
+      if (oc.length) return { cls: 'is-booked', sub: String(oc[0].name || '').split(' ')[0], title: t.name + ' · ocupada: ' + who };
+      return { cls: 'is-free', sub: t.seats_max + ' p.', title: t.name + ' · libre · ' + t.seats_max + ' p.' };
+    });
+  }
+  function pickMapWire(mapEl, picksEl, redraw) {
+    mapEl.addEventListener('click', function (e) {
+      var tb = e.target.closest('[data-mvt]'); if (!tb) return;
+      var cb = picksEl.querySelector('input[value="' + tb.dataset.mvt + '"]'); if (cb) { cb.click(); redraw(); }
+    });
+    picksEl.addEventListener('change', redraw);
+  }
   // Plano de una zona dentro de una ventana (sin zoom ni edición): cell(t) devuelve { cls, label, sub, title } de cada mesa.
   function zoneMapHtml(zone, cell) {
     var PW = 1660, PH = 1175, PAD = ctxList(zone).length ? 110 : 45;
@@ -1451,7 +1470,7 @@
       '<div class="ad-field full mt-sugg-wrap"><div class="mt-sugg" id="nwSugg" role="listbox" hidden></div><p class="mt-known" id="nwKnown" hidden></p></div>' +
       '</div>' +
       '<div class="ad-field"><span>Mesas</span><label class="mt-pick"><input type="radio" name="nwAuto" value="auto" checked> Asignar automáticamente</label>' +
-      '<label class="mt-pick"><input type="radio" name="nwAuto" value="manual"' + (pre.table ? ' checked' : '') + '> Elegir mesas</label><div class="mt-picks" id="nwPicks"></div></div>' +
+      '<label class="mt-pick"><input type="radio" name="nwAuto" value="manual"' + (pre.table ? ' checked' : '') + '> Elegir mesas</label><div id="nwMap"></div><details class="mt-more" id="nwPicksBox"><summary>Elegir de la lista</summary><div class="mt-picks" id="nwPicks"></div></details></div>' +
       '<details class="mt-more"><summary>Tipo de reserva y cobro</summary><div class="ad-grid">' +
       '<label class="ad-field"><span>Tipo de reserva</span><select id="nwKind"><option value="normal">Reserva normal</option><option value="walkin">Walk-in (sin reserva previa)</option><option value="group">Grupo</option><option value="private">Comida / evento privado</option></select></label>' +
       '<label class="ad-field"><span>Garantía / cobro</span><select id="nwType"><option value="free">Gratuita (queda confirmada al momento)</option><option value="card">Con tarjeta de garantía (no se cobra; se le envía un email)</option><option value="deposit">Con cobro / fianza (se le envía un email para pagar)</option><option value="transfer">Transferencia bancaria (queda confirmada; el pago se marca aparte)</option></select></label>' +
@@ -1499,14 +1518,17 @@
       }
       function refreshPicks() {
         var auto = m.querySelector('input[name="nwAuto"]:checked').value === 'auto';
-        q('nwPicks').hidden = auto; if (auto) return;
+        q('nwPicksBox').hidden = auto; q('nwMap').hidden = auto; if (auto) return;
         var starts = at(q('nwDate').value, q('nwTime').value), sv = S.services.filter(function (x) { return x.id === q('nwSvc').value; })[0], ends = new Date(new Date(starts).getTime() + (+q('nwDur').value || (sv ? sv.duration_min : 90)) * 60000).toISOString();
         // Ocupadas: según las reservas y bloqueos ya cargados del día (si es otro día, el servidor lo comprueba al crear).
         var busy = S.tables.filter(function (t) { return S.bookings.some(function (b) { return holds(b) && (b.table_booking_tables || []).some(function (x) { return x.table_id === t.id; }) && b.starts_at < ends && b.ends_at > starts; }); }).map(function (t) { return t.id; });
         var keep = [].map.call(q('nwPicks').querySelectorAll('input:checked'), function (i) { return i.value; });
         if (!keep.length) keep = preIds;
         q('nwPicks').innerHTML = tablesPicker(q('nwZone').value, keep, busy);
+        drawNw();
       }
+      function drawNw() { pickMapDraw(q('nwMap'), q('nwPicks'), q('nwZone').value, null, function () { var st = at(q('nwDate').value, q('nwTime').value), sv = S.services.filter(function (x) { return x.id === q('nwSvc').value; })[0]; return [st, new Date(new Date(st).getTime() + (+q('nwDur').value || (sv ? sv.duration_min : 90)) * 60000).toISOString()]; }); }
+      pickMapWire(q('nwMap'), q('nwPicks'), drawNw);
       pickSvc(); depRow(); refreshPicks();
       if (pre.prefill) { q('nwName').value = pre.prefill.name || ''; q('nwEmail').value = pre.prefill.email || ''; q('nwPhone').value = pre.prefill.phone || ''; q('nwParty').value = pre.prefill.party || 2; defAmt(); }
       /* Clientes ya guardados: al escribir nombre, teléfono o email se ofrecen sugerencias y, al elegir una, se rellenan los datos (y las alergias/etiquetas de su ficha). */
@@ -1704,7 +1726,7 @@
       '<label class="ad-field"><span>Email</span><input type="email" id="edEmail" value="' + esc(b.email) + '"></label>' +
       '<label class="ad-field full"><span>Notas de la reserva</span><textarea id="edNotes" maxlength="500">' + esc(b.notes) + '</textarea></label>' +
       '</div>' +
-      '<div class="ad-field"><span>Mesas · <b id="edCap"></b></span><div class="mt-picks" id="edPicks"></div></div>' +
+      '<div class="ad-field"><span>Mesas · <b id="edCap"></b></span><div id="edMap"></div><details class="mt-more"><summary>Elegir de la lista</summary><div class="mt-picks" id="edPicks"></div></details><p class="ad-meta">Toca las mesas en el plano (amarillo = elegidas, negro = ocupadas a esa hora).</p></div>' +
       '<details class="mt-more"><summary>Alergias y etiquetas</summary>' +
       '<div class="ad-field"><span>Alergias, intolerancias y etiquetas de esta reserva</span>' + chips('edAl', b.allergy_tags) + (can('tables_crm') ? '<label class="mt-check"><input type="checkbox" id="edAlKeep"> Guardarlas también en la ficha del cliente (para próximas reservas)</label>' : '') + '</div>' +
       '</details>' +
@@ -1737,15 +1759,16 @@
           var st = starts(), en = new Date(new Date(st).getTime() + dur).toISOString();
           var sel = keepSel ? [].map.call(q('edPicks').querySelectorAll('input:checked'), function (i) { return i.value; }) : cur;
           q('edPicks').innerHTML = tablesPicker(b.zone_id, sel, busyFor(st, en));
-          cap();
+          cap(); drawEd();
         }
+        function drawEd() { pickMapDraw(q('edMap'), q('edPicks'), b.zone_id, b.id, function () { var st = starts(); return [st, new Date(new Date(st).getTime() + dur).toISOString()]; }); }
         function cap() {
           var ids = [].map.call(q('edPicks').querySelectorAll('input:checked'), function (i) { return i.value; });
           var seats = ids.map(tableById).filter(Boolean).reduce(function (n, t) { return n + t.seats_max; }, 0), party = +q('edParty').value || 0;
           q('edCap').textContent = ids.length ? ids.map(function (i) { return tableById(i).name; }).join(' + ') + ' · ' + seats + ' plazas' + (party > seats ? ' · faltan ' + (party - seats) + ': junta otra mesa' : '') : 'ninguna elegida';
           q('edCap').style.color = party > seats && ids.length ? 'var(--red)' : '';
         }
-        picks(false);
+        picks(false); pickMapWire(q('edMap'), q('edPicks'), drawEd);
         q('edLogBox').addEventListener('toggle', function () {
           if (!q('edLogBox').open || q('edLog').dataset.loaded) return; q('edLog').dataset.loaded = '1';
           api('dining_booking_log?booking_id=eq.' + b.id + '&select=*&order=at.desc&limit=100').then(function (rows) { q('edLog').innerHTML = logHtml(rows || [], false); })
