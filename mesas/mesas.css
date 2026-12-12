@@ -193,3 +193,11 @@
   .mz-party { min-width: 0; gap: 0.4rem; }
   .mz-party small { font-size: 0.66rem; letter-spacing: 0.1em; }
 }
+
+/* Elegir dónde cenar: salón de la planta 1 o sala de la planta baja */
+.mz-zone-h { margin: 0.2rem 0 0.55rem; font-size: 0.76rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--mz-soft); }
+.mz-zones { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; margin: 0 0 1rem; }
+.mz-zone { min-height: 3.1rem; padding: 0.6rem 0.8rem; border: 1px solid var(--mz-line2); background: var(--mz-fill); color: inherit; font: inherit; font-size: 0.9rem; line-height: 1.25; text-align: center; cursor: pointer; }
+.mz-zone:hover { border-color: var(--mz-ink); background: var(--mz-fill2); }
+.mz-zone.is-on { background: var(--mz-ink); color: #0a0a0a; border-color: var(--mz-ink); font-weight: 700; }
+@media (max-width: 420px) { .mz-zones { grid-template-columns: 1fr; } }
