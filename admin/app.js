@@ -143,10 +143,11 @@
     { group: 'Listas', items: [['lists', 'Listas de invitados']] },
     { group: 'RoceCover', items: [['tables', 'Día: ver, crear y editar reservas de mesa'], ['tables_wait', 'Lista de espera', 'tables'], ['tables_crm', 'Clientes: fichas, notas y bloqueo de clientes', 'tables'], ['tables_accounts', 'Cuentas empresa: saldos, datos fiscales y cargos', 'tables'], ['tables_blocks', 'Bloquear mesas (retener una mesa mientras se espera una reserva; no se da por defecto)', 'tables'], ['tables_stats', 'Estadísticas y actividad (no se da por defecto)', 'tables'], ['tables_config', 'Configuración: zonas, horarios, mesas, prescriptores, cierres', 'tables'], ['tables_charge', 'Cobrar tarjetas (no vino / anulación tardía)', 'tables']] },
     { group: 'Trastienda', items: [['stock', 'Ver Trastienda: inventario, proveedores, pedidos y previsión'], ['stock_edit', 'Editar: productos, proveedores, escandallos, aprobar pedidos y recepciones', 'stock'], ['stock_count', 'Recuento y ajustes de stock: recuentos, mermas y correcciones (cada cambio se avisa por email a bill@roce.es; no se da por defecto)', 'stock']] },
+    { group: 'Ventas (Ágora)', items: [['sales', 'Ver las ventas de Ágora: cierres de caja, propinas y márgenes (datos del TPV, solo lectura)']] },
     { group: 'Personal (RRHH)', items: [['hr', 'Ver personal de SU EQUIPO: él mismo y quienes tiene debajo en el organigrama (turnos, vacaciones y fichajes; sin sueldos ni datos personales)'], ['hr_all', 'Ver a TODA la plantilla, no solo a su equipo (Dirección / RRHH)', 'hr', true], ['hr_edit', 'Editar: altas y bajas, turnos, vacaciones, PIN y corregir fichajes', 'hr'], ['hr_contracts', 'Contratos y datos personales (NIF, dirección, teléfono, IBAN, contratos y horas) de SU EQUIPO: él y quienes tiene debajo, nunca iguales ni superiores (salvo que también tenga «toda la plantilla»)', 'hr', true], ['hr_pay', 'Sueldos y coste de SU EQUIPO: él y quienes tiene debajo, nunca iguales ni superiores (salarios, coste por hora y nóminas). El % de personal sobre ventas exige además «toda la plantilla»', 'hr', true]] }
   ];
   // Permisos que dan acceso a información especialmente delicada (se marcan en rojo y se pide confirmación al darlos).
-  var SENS = { hr_pay: 'Sueldos y nóminas de su equipo', hr_all: 'Toda la plantilla, también iguales y superiores', hr_contracts: 'Contratos y datos personales de su equipo', tables_accounts: 'Cuentas de empresa y saldos', tables_charge: 'Cobro de tarjetas de clientes', tables_stats: 'Estadísticas y actividad de RoceCover' };
+  var SENS = { hr_pay: 'Sueldos y nóminas de su equipo', hr_all: 'Toda la plantilla, también iguales y superiores', hr_contracts: 'Contratos y datos personales de su equipo', tables_accounts: 'Cuentas de empresa y saldos', tables_charge: 'Cobro de tarjetas de clientes', tables_stats: 'Estadísticas y actividad de RoceCover', sales: 'Ventas, cierres de caja, propinas y márgenes de Ágora' };
   // Plantillas para dar permisos de un golpe (se pueden retocar antes de guardar).
   var PRESETS = [
     ['Solo asistencia (puerta)', ['checkin']],
@@ -154,6 +155,7 @@
     ['Manager de equipo (solo su equipo)', ['hr', 'hr_edit']],
     ['Encargado/a de sala', ['events', 'bookings', 'checkin', 'lists', 'tables', 'tables_wait', 'tables_crm', 'tables_blocks', 'hr', 'hr_edit']],
     ['Trastienda', ['stock', 'stock_edit', 'stock_count']],
+    ['Ventas (solo ver)', ['sales']],
     ['Gestión de personal (sin sueldos)', ['hr', 'hr_all', 'hr_edit', 'hr_contracts']],
     ['Finanzas (sueldos y compras, solo ver)', ['hr', 'hr_all', 'hr_pay', 'stock']],
     ['Sin acceso a nada', []]
