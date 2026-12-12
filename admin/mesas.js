@@ -1546,6 +1546,38 @@
   var SLOT_MIN = 15;
   function slotOk(hhmmStr) { var m = /^(\d{1,2}):(\d{2})/.exec(hhmmStr || ''); return !!m && (+m[2]) % SLOT_MIN === 0; }
   var SLOT_MSG = 'La hora tiene que ser en punto, y cuarto, y media o menos cuarto (por ejemplo 19:00, 19:15, 19:30 o 19:45).';
+  // Correos que la web ha mandado a esta reserva (registro email_log) y, si se pide, su estado de entrega según Brevo.
+  var MAIL_ST = { sent: 'Enviado a Brevo', delivered: 'Entregado', opened: 'Entregado y abierto', delayed: 'Retrasado', failed: 'No entregado', unknown: 'Sin confirmación' };
+  function mailRows(rows, st) {
+    return '<ul class="mt-loglist">' + rows.map(function (r) {
+      var when = new Intl.DateTimeFormat('es-ES', { timeZone: TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(r.at));
+      var x = st && r.message_id ? st[r.message_id] : null;
+      var lbl = !r.ok ? '<span class="ad-tag is-red">No salió: ' + esc(String(r.error || 'error de envío').slice(0, 120)) + '</span>'
+        : x ? '<span class="ad-tag ' + (x.status === 'delivered' || x.status === 'opened' ? 'is-green' : x.status === 'failed' ? 'is-red' : '') + '">' + esc(MAIL_ST[x.status] || x.status) + (x.detail && x.status === 'failed' ? ' (' + esc(x.detail) + ')' : '') + '</span>' + (x.status === 'unknown' && x.detail ? ' <span class="ad-meta">' + esc(x.detail) + '</span>' : '')
+        : '<span class="ad-tag">Enviado</span>';
+      return '<li><span class="ad-meta">' + esc(when) + '</span> ' + esc(r.subject || '(sin asunto)') + ' ' + lbl + '</li>';
+    }).join('') + '</ul>';
+  }
+  function loadMails(box, b) {
+    var to = String(b.email || '').trim().toLowerCase();
+    if (!to) { box.innerHTML = '<p class="ad-meta">Esta reserva no tiene email: no se le envía ningún correo.</p>'; return; }
+    api('email_log?to_email=eq.' + encodeURIComponent(to) + '&select=*&order=at.desc&limit=30').then(function (rows) {
+      rows = rows || [];
+      if (!rows.length) { box.innerHTML = '<p class="ad-meta">No hay correos registrados para ' + esc(to) + '. El registro empieza el día que se activó: los anteriores no constan.</p>'; return; }
+      var ids = rows.filter(function (r) { return r.ok && r.message_id; }).slice(0, 15).map(function (r) { return r.message_id; });
+      box.innerHTML = '<p class="ad-meta">A ' + esc(to) + ' (solo los enviados desde que se activó el registro)</p>' + mailRows(rows) +
+        (ids.length ? '<button type="button" class="ad-btn is-small is-ghost" id="mailCheck">Comprobar entrega</button> <span class="ad-meta" id="mailCheckMsg"></span>' : '');
+      var btn = box.querySelector('#mailCheck'); if (!btn) return;
+      btn.addEventListener('click', function () {
+        btn.disabled = true; var msg = box.querySelector('#mailCheckMsg'); msg.textContent = 'Preguntando a Brevo…';
+        var h = trAuth(); h['Content-Type'] = 'application/json';
+        fetch(A.cfg.url + '/functions/v1/booking-email', { method: 'POST', headers: h, body: JSON.stringify({ action: 'email_status', message_ids: ids }) })
+          .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.ok) throw new Error('no disponible'); return j; }); })
+          .then(function (j) { box.querySelector('ul').outerHTML = mailRows(rows, j.status); msg.textContent = 'Estado según Brevo (solo guarda unos 30 días).'; btn.disabled = false; })
+          .catch(function () { btn.disabled = false; msg.textContent = 'No se ha podido comprobar ahora. Prueba de nuevo en un momento.'; });
+      });
+    }).catch(function () { box.innerHTML = '<p class="ad-meta">El registro de correos aún no está activado (falta ejecutar mesas_correos.sql y publicar la función de correo).</p>'; });
+  }
   function openEdit(b) {
     var cur = (b.table_booking_tables || []).map(function (x) { return x.table_id; });
     var busyFor = function (starts, ends) {
@@ -1579,6 +1611,7 @@
       '<input type="text" id="edBlockWhy" maxlength="200" placeholder="Motivo del bloqueo (solo lo ve el equipo)" value="' + esc((noteOf(b) || {}).blocked_reason || '') + '"></div>' +
       '</details>' : '') +
       '<details class="mt-more" id="edAppBox"><summary>Pedidos de la app</summary><div id="edApp" class="mt-log"><p class="ad-meta">Se carga al abrir.</p></div></details>' +
+      '<details class="mt-more" id="edMailBox"><summary>Correos enviados al cliente</summary><div id="edMail" class="mt-log"><p class="ad-meta">Se carga al abrir.</p></div></details>' +
       '<details class="mt-more" id="edLogBox"><summary>Historial de cambios</summary><div id="edLog" class="mt-log"><p class="ad-meta">Se carga al abrir.</p></div></details>' +
       trBlock(b) +
       '<details class="mt-more"><summary>Tipo, duración, prescriptor y gasto</summary><div class="ad-grid">' +
@@ -1609,6 +1642,9 @@
           if (!q('edLogBox').open || q('edLog').dataset.loaded) return; q('edLog').dataset.loaded = '1';
           api('dining_booking_log?booking_id=eq.' + b.id + '&select=*&order=at.desc&limit=100').then(function (rows) { q('edLog').innerHTML = logHtml(rows || [], false); })
             .catch(function () { q('edLog').innerHTML = '<p class="ad-meta">El historial se activa al ejecutar mesas_servicio2.sql.</p>'; });
+        });
+        q('edMailBox').addEventListener('toggle', function () {
+          if (!q('edMailBox').open || q('edMail').dataset.loaded) return; q('edMail').dataset.loaded = '1'; loadMails(q('edMail'), b);
         });
         q('edAppBox').addEventListener('toggle', function () {
           if (!q('edAppBox').open || q('edApp').dataset.loaded) return; q('edApp').dataset.loaded = '1';
