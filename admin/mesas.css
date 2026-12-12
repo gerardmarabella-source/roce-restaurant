@@ -233,3 +233,7 @@
 .mt-bandlist ul { list-style: none; margin: 0.3rem 0 0; padding: 0; display: grid; gap: 0.3rem; }
 .mt-bandlist button { width: 100%; padding: 0.55rem 0.7rem; border: 1px solid var(--line, rgba(0,0,0,0.25)); background: none; color: inherit; font: inherit; font-size: 0.85rem; text-align: left; cursor: pointer; min-height: 2.5rem; }
 .mt-bandlist button:hover { border-color: var(--fg); }
+
+/* Cambiar de mesa / intercambiar */
+.mt-mv { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.mt-mv.is-off { opacity: 0.55; }
