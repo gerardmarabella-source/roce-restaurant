@@ -237,3 +237,24 @@
 /* Cambiar de mesa / intercambiar */
 .mt-mv { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .mt-mv.is-off { opacity: 0.55; }
+
+/* Cambiar de mesa: plano de la sala dentro de la ventana */
+.mt-mvmap { margin: 0.6rem 0; }
+.mt-mvmap .mt-viewport { max-height: 56vh; }
+.mt-mvinfo { margin: 0.5rem 0 0; padding: 0.6rem 0.75rem; border: 1px dashed var(--fg); font-size: 0.9rem; line-height: 1.4; }
+.mt-mvmap .mt-t.is-esel { outline: 3px solid var(--red, #d33); outline-offset: 2px; z-index: 4; }
+
+/* Mesa con dos reservas en la franja: partida en diagonal, una mitad para cada reserva */
+.mt-t.is-split { background: var(--bg); overflow: hidden; }
+.mt-t .mt-h { position: absolute; inset: 0; display: flex; flex-direction: column; text-decoration: none; pointer-events: none; }
+.mt-t .mt-h1 { clip-path: polygon(0 0, 100% 0, 0 100%); align-items: flex-start; justify-content: flex-start; padding: 6% 0 0 8%; }
+.mt-t .mt-h2 { clip-path: polygon(100% 0, 100% 100%, 0 100%); align-items: flex-end; justify-content: flex-end; padding: 0 8% 6% 0; }
+.mt-t .mt-h i { transform: rotate(calc(-1 * var(--rot, 0deg))); max-width: 70%; font-size: clamp(0.4rem, 0.8vw, 0.58rem); line-height: 1.1; }
+.mt-t .mt-h.is-booked { background: var(--fg); color: var(--bg); }
+.mt-t .mt-h.is-pending { background: repeating-linear-gradient(45deg, var(--fg) 0 6px, #555 6px 12px); color: var(--bg); }
+.mt-t .mt-h.is-seated { background: var(--ok); color: #fff; }
+.mt-t .mt-h.is-dessert { background: #7b4b94; color: #fff; }
+.mt-t .mt-h.is-bill { background: #ffd84d; color: #0a0a0a; }
+.mt-t.is-split::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom right, transparent calc(50% - 1px), var(--bg) calc(50% - 1px), var(--bg) calc(50% + 1px), transparent calc(50% + 1px)); }
+.mt-t.is-split > b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(calc(-1 * var(--rot, 0deg))); z-index: 2; padding: 0 0.2em; background: var(--bg); color: var(--fg); border-radius: 3px; }
+.mt-t .mt-more-n { position: absolute; right: 3%; top: 3%; z-index: 2; font-style: normal; font-size: 0.55rem; background: var(--fg); color: var(--bg); padding: 0 0.25em; border-radius: 3px; transform: rotate(calc(-1 * var(--rot, 0deg))); }
