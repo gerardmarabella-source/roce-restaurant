@@ -60,6 +60,25 @@ const ISSUER = {
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const brevoHeaders = { "api-key": BREVO_API_KEY, "content-type": "application/json", accept: "application/json" };
 
+// Registro de correos: cada envío a Brevo (de cualquier tipo) deja una fila en email_log con el destinatario, el asunto y el resultado,
+// para verlo en RoceCover (reserva → «Correos enviados») y comprobar después si llegó. Si el registro falla, el correo sale igual.
+const realFetch = globalThis.fetch.bind(globalThis);
+globalThis.fetch = (async (input: any, init?: any) => {
+  const res = await realFetch(input, init);
+  try {
+    const url = typeof input === "string" ? input : String(input?.url ?? input);
+    if (url === "https://api.brevo.com/v3/smtp/email" && String(init?.method ?? "GET").toUpperCase() === "POST") {
+      const sent = JSON.parse(String(init?.body ?? "{}"));
+      const to = (Array.isArray(sent.to) ? sent.to : []).map((x: any) => String(x?.email ?? "").trim().toLowerCase()).filter(Boolean);
+      let messageId: string | null = null, error: string | null = null;
+      if (res.ok) { try { messageId = (await res.clone().json())?.messageId ?? null; } catch { /* sin id */ } }
+      else { try { error = (await res.clone().text()).slice(0, 300); } catch { /* sin texto */ } }
+      if (to.length) await serviceClient().from("email_log").insert(to.map((t: string) => ({ to_email: t, subject: String(sent.subject ?? "").slice(0, 200), ok: res.ok, message_id: messageId, error })));
+    }
+  } catch (e) { console.error("registro de correo:", String(e)); }
+  return res;
+}) as typeof fetch;
+
 const T = {
   es: {
     subject: (t: string) => `Tu entrada para ${t} · ROCE`,
@@ -1132,6 +1151,34 @@ async function topupStaffOk(req: Request): Promise<boolean> {
     return r.ok && (await r.json()) === true;
   } catch { return false; }
 }
+// ¿La persona que llama tiene esa pestaña del panel? (con su propia sesión)
+async function staffHasTab(req: Request, tab: string): Promise<boolean> {
+  const auth = req.headers.get("authorization") ?? "";
+  if (!/^Bearer\s+\S+/i.test(auth)) return false;
+  try {
+    const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/has_tab`, { method: "POST", headers: { apikey: Deno.env.get("SUPABASE_ANON_KEY")!, Authorization: auth, "content-type": "application/json" }, body: JSON.stringify({ t: tab }) });
+    return r.ok && (await r.json()) === true;
+  } catch { return false; }
+}
+// Estado de entrega de correos ya enviados, según Brevo (entregado, abierto, rebotado…). Brevo solo guarda unos 30 días.
+async function emailStatus(ids: string[]): Promise<Response> {
+  const out: Record<string, { status: string; detail: string }> = {};
+  for (const id of ids.slice(0, 15)) {
+    try {
+      const l = await fetch(`https://api.brevo.com/v3/smtp/emails?messageId=${encodeURIComponent(id)}&limit=1`, { headers: brevoHeaders });
+      if (!l.ok) { out[id] = { status: "unknown", detail: "Brevo respondió " + l.status }; continue; }
+      const uuid = (await l.json())?.transactionalEmails?.[0]?.uuid;
+      if (!uuid) { out[id] = { status: "unknown", detail: "Brevo ya no guarda este correo (más de 30 días) o aún no lo ve." }; continue; }
+      const d = await fetch(`https://api.brevo.com/v3/smtp/emails/${uuid}`, { headers: brevoHeaders });
+      if (!d.ok) { out[id] = { status: "unknown", detail: "Brevo respondió " + d.status }; continue; }
+      const ev: string[] = ((await d.json())?.events ?? []).map((e: any) => String(e?.name ?? ""));
+      const has = (n: string) => ev.indexOf(n) !== -1;
+      const bad = ["hardBounces", "blocked", "invalid", "spam", "unsubscribed"].filter(has)[0];
+      out[id] = bad ? { status: "failed", detail: bad } : has("opened") || has("clicks") ? { status: "opened", detail: "" } : has("delivered") ? { status: "delivered", detail: "" } : has("softBounces") || has("deferred") ? { status: "delayed", detail: "" } : { status: "sent", detail: "" };
+    } catch (e) { out[id] = { status: "unknown", detail: String(e).slice(0, 120) }; }
+  }
+  return jsonRes({ ok: true, status: out });
+}
 async function topupNotify(moveId: string): Promise<Response> {
   const sb = serviceClient();
   const { data: mv } = await sb.from("dining_account_moves").select("id, account_id, amount_cents, kind, note, created_by, created_at, status").eq("id", moveId).maybeSingle();
@@ -1207,6 +1254,10 @@ Deno.serve(async (req) => {
   // Los barridos los lanza solo el programador de la base de datos, con la cabecera x-sweep-secret (secreto SWEEP_SECRET).
   if ((payload.action === "table_sweep" || payload.action === "list_sweep") && (!SWEEP_SECRET || !safeEq(req.headers.get("x-sweep-secret") ?? "", SWEEP_SECRET))) {
     return new Response("forbidden", { status: 403, headers: CORS });
+  }
+  if (payload.action === "email_status") {
+    if (!(await staffHasTab(req, "tables"))) return jsonRes({ ok: false, error: "forbidden" }, 403);
+    return await emailStatus(Array.isArray(payload.message_ids) ? payload.message_ids.map(String) : []);
   }
   if (payload.action === "topup_notify") {
     if (!(await topupStaffOk(req))) return jsonRes({ ok: false, error: "forbidden" }, 403);
