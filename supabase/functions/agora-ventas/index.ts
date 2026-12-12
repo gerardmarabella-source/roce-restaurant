@@ -1,5 +1,5 @@
 // «Ventas» ← Ágora: lee del TPV las facturas, los cierres de caja y las propinas para las estadísticas de ventas, márgenes y propinas.
-// SOLO LEE de Ágora (export): nunca escribe en él. Solo responde a quien tenga el permiso `stock_edit`.
+// SOLO LEE de Ágora (export): nunca escribe en él. Solo responde a quien tenga el permiso `sales` («Ventas (Ágora)» en Equipo).
 // Acción {"action":"probe","day":"YYYY-MM-DD"}: mira qué datos ofrece el API de Ágora para ese día laborable (qué filtros existen,
 // qué campos trae cada documento, dónde están las propinas y los cierres) y lo devuelve resumido, sin guardar nada.
 // Secretos (los mismos que agora-sync): AGORA_API_TOKEN y, opcional, AGORA_URL (por defecto https://roce.tpvvalencia.es).
@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
   const url = Deno.env.get('SUPABASE_URL')!;
   const caller = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
-  const { data: ok } = await caller.rpc('has_tab', { t: 'stock_edit' });
+  const { data: ok } = await caller.rpc('has_tab', { t: 'sales' });
   if (ok !== true) return json({ error: 'forbidden' }, 403);
 
   const token = (Deno.env.get('AGORA_API_TOKEN') ?? '').replace(/^\s*API\s*:\s*/i, '').trim();
