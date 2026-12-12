@@ -492,6 +492,12 @@
     return svg ? '<svg class="mt-links" viewBox="0 0 ' + bw.toFixed(1) + ' ' + bh.toFixed(1) + '" preserveAspectRatio="none" aria-hidden="true">' + svg + '</svg>' : '';
   }
   // El mapa se mira por franjas: una mesa cuenta como ocupada si algo la ocupa en cualquier momento de la franja elegida.
+  // Dos reservas en la misma mesa dentro de la franja: la mesa se parte con una diagonal y cada mitad lleva una (color de su estado, nombre y hora).
+  function splitHalves(list) {
+    var st = function (x) { return x.status === 'seated' ? (x.bill_at ? 'bill' : x.dessert_at ? 'dessert' : 'seated') : x.status === 'pending' ? 'pending' : 'booked'; };
+    var one = function (x, k) { return '<s class="mt-h mt-h' + k + ' is-' + st(x) + '"><i>' + esc(String(x.name || 'Sin nombre').split(' ')[0]) + '</i><i class="mt-th">' + hm(x.starts_at) + '</i></s>'; };
+    return one(list[0], 1) + one(list[1], 2) + (list.length > 2 ? '<em class="mt-more-n">+' + (list.length - 2) + '</em>' : '');
+  }
   function occupancy(t, iso) {
     var from = new Date(iso).getTime(), to = from + (S.bandLen || 60) * 60000, r = { state: 'free', booking: null, block: null, list: [] };
     var hits = function (x) { return new Date(x.starts_at).getTime() < to && new Date(x.ends_at).getTime() > from; };
@@ -575,32 +581,85 @@
       });
     });
   }
-  // Cambiar de mesa: «están en la 5, pasarlos a la 8». Si la mesa está libre se mueven; si la ocupa otra reserva, se intercambian las mesas de ambas.
+  // Plano de una zona dentro de una ventana (sin zoom ni edición): cell(t) devuelve { cls, label, sub, title } de cada mesa.
+  function zoneMapHtml(zone, cell) {
+    var PW = 1660, PH = 1175, PAD = ctxList(zone).length ? 110 : 45;
+    placeLoose();
+    var boxes = S.tables.filter(function (t) { return t.zone_id === zone && t.active && t.pos_x != null; }).map(function (t) { var sz = tsize(t); return { t: t, cx: t.pos_x / 100 * PW, cy: t.pos_y / 100 * PH, w: sz[0] / 100 * PW, h: sz[1] / 100 * PW, r: t.rot || 0 }; });
+    if (!boxes.length) return '';
+    var minx = Math.min.apply(null, boxes.map(function (x) { return x.cx - x.w / 2; })), maxx = Math.max.apply(null, boxes.map(function (x) { return x.cx + x.w / 2; }));
+    var miny = Math.min.apply(null, boxes.map(function (x) { return x.cy - x.h / 2; })), maxy = Math.max.apply(null, boxes.map(function (x) { return x.cy + x.h / 2; }));
+    var bw = maxx - minx + 2 * PAD, bh = Math.max(maxy - miny + 2 * PAD, bw / 2.4), oy = miny - PAD - (bh - (maxy - miny + 2 * PAD)) / 2;
+    return '<div class="mt-map-wrap mt-mvmap"><div class="mt-viewport" style="aspect-ratio:' + (bw / bh).toFixed(3) + '"><div class="mt-map">' +
+      ctxList(zone).map(function (c) {
+        if (c.k === 'col') return '<i class="mt-ctx is-col" style="left:' + ((c.x - c.s / 2 - minx + PAD) / bw * 100).toFixed(2) + '%;top:' + ((c.y - c.s / 2 - oy) / bh * 100).toFixed(2) + '%;width:' + (c.s / bw * 100).toFixed(2) + '%;height:' + (c.s / bh * 100).toFixed(2) + '%"></i>';
+        return '<div class="mt-ctx' + (c.dash ? ' is-dash' : '') + (c.hatch ? ' is-hatch' : '') + (c.round ? ' is-round' : '') + '" style="left:' + ((c.x0 - minx + PAD) / bw * 100).toFixed(2) + '%;top:' + ((c.y0 - oy) / bh * 100).toFixed(2) + '%;width:' + ((c.x1 - c.x0) / bw * 100).toFixed(2) + '%;height:' + ((c.y1 - c.y0) / bh * 100).toFixed(2) + '%"><span>' + esc(c.l) + '</span></div>';
+      }).join('') +
+      boxes.map(function (x) {
+        var t = x.t, c = cell(t);
+        return '<button type="button" class="mt-t ' + c.cls + ' sh-' + esc(t.shape) + '" data-mvt="' + t.id + '" title="' + esc(c.title || t.name) + '" style="--rot:' + x.r + 'deg;left:' + ((x.cx - minx + PAD) / bw * 100).toFixed(2) + '%;top:' + ((x.cy - oy) / bh * 100).toFixed(2) + '%;width:' + (x.w / bw * 100).toFixed(2) + '%;height:' + (x.h / bh * 100).toFixed(2) + '%"><b>' + esc(t.name) + '</b>' + (c.sub ? '<i>' + esc(c.sub) + '</i>' : '') + '</button>';
+      }).join('') + '</div></div></div>';
+  }
+  // Cambiar de mesa: se ve el plano de la sala. Tocas una mesa libre y se mueven; tocas una ocupada por otra reserva y se intercambian las mesas de ambas.
   function openMove(b) {
     var cur = (b.table_booking_tables || []).map(function (x) { return x.table_id; });
     var curNames = cur.map(function (i) { return (tableById(i) || {}).name; }).filter(Boolean).join(' + ') || '—';
-    var rows = S.tables.filter(function (t) { return t.zone_id === b.zone_id && t.active && cur.indexOf(t.id) === -1; })
-      .sort(function (x, y) { return String(x.name).localeCompare(String(y.name), 'es', { numeric: true }); }).map(function (t) {
-        var occ = S.bookings.filter(function (o) { return o.id !== b.id && holds(o) && o.starts_at < b.ends_at && o.ends_at > b.starts_at && (o.table_booking_tables || []).some(function (x) { return x.table_id === t.id; }); });
-        var seats = t.seats_max, warn = b.party > seats ? ' · no caben (' + seats + ' plazas)' : '';
-        if (!occ.length) return '<li class="ad-card mt-mv"><div><b>Mesa ' + esc(t.name) + '</b> <span class="ad-meta">' + seats + ' plazas · libre' + esc(warn) + '</span></div><button type="button" class="ad-btn is-small" data-mv="' + t.id + '">Mover aquí</button></li>';
-        if (occ.length > 1) return '<li class="ad-card mt-mv is-off"><div><b>Mesa ' + esc(t.name) + '</b> <span class="ad-meta">ocupada por ' + occ.length + ' reservas: no se puede intercambiar</span></div></li>';
-        var o = occ[0], on = bookingTables(o).map(function (x) { return x.name; }).join(' + ');
-        return '<li class="ad-card mt-mv"><div><b>Mesa ' + esc(t.name) + '</b> <span class="ad-meta">' + seats + ' plazas · ' + esc(o.name || 'Sin nombre') + ' (' + o.party + ' p., ' + hm(o.starts_at) + ', ' + esc(ST[o.status] || o.status) + ')' + esc(warn) + '</span></div>' +
-          '<button type="button" class="ad-btn is-small is-ghost" data-sw="' + o.id + '" title="Ella pasa a ' + esc(curNames) + ' y ' + esc(b.name || 'esta reserva') + ' a ' + esc(on) + '">Intercambiar</button></li>';
-      }).join('');
-    modal('<h2>Cambiar de mesa</h2><p class="ad-meta">' + esc(b.name || 'Sin nombre') + ' · ' + b.party + ' p. · ' + hm(b.starts_at) + ' · ahora en mesa <b>' + esc(curNames) + '</b></p><p class="ad-msg is-error" id="mvMsg" hidden></p>' +
-      '<ul class="ad-list">' + (rows || '<li class="ad-empty">No hay otras mesas en esta zona.</li>') + '</ul>' +
-      '<p class="ad-meta">«Intercambiar»: la otra reserva pasa a la mesa de esta y esta a la suya (se cambian todas las mesas de ambas). Para juntar varias mesas, usa «Editar / ampliar».</p>' +
-      '<div class="mt-foot"><button type="button" class="ad-btn is-ghost" data-close>Cerrar</button></div>', function (m) {
+    var occOf = function (t) { return S.bookings.filter(function (o) { return o.id !== b.id && holds(o) && o.starts_at < b.ends_at && o.ends_at > b.starts_at && (o.table_booking_tables || []).some(function (x) { return x.table_id === t.id; }); }); };
+    var blockOf = function (t) { return S.blocks.filter(function (k) { return k.zone_id === t.zone_id && (!k.table_ids || k.table_ids.indexOf(t.id) !== -1) && new Date(k.starts_at).getTime() < new Date(b.ends_at).getTime() && new Date(k.ends_at).getTime() > new Date(b.starts_at).getTime(); })[0]; };
+    var mapOf = function (zone) { return zoneMapHtml(zone, function (t) {
+      if (cur.indexOf(t.id) !== -1) return { cls: 'is-sel', sub: 'esta', title: t.name + ' · mesa actual' };
+      var oc = occOf(t);
+      if (!oc.length) return blockOf(t) ? { cls: 'is-blocked', title: t.name + ' · bloqueada' } : { cls: 'is-free', title: t.name + ' · libre · ' + t.seats_max + ' p.' };
+      var o = oc[0], st = o.status === 'seated' ? (o.bill_at ? 'bill' : o.dessert_at ? 'dessert' : 'seated') : o.status === 'pending' ? 'pending' : 'booked';
+      return { cls: 'is-' + st, sub: String(o.name || '').split(' ')[0] + (oc.length > 1 ? ' +' + (oc.length - 1) : ''), title: t.name + ' · ' + oc.map(function (x) { return (x.name || 'Sin nombre') + ' ' + hm(x.starts_at) + ' (' + x.party + ' p.)'; }).join(' · ') };
+    }); };
+    var zones = S.zones.filter(function (z) { return S.tables.some(function (t) { return t.zone_id === z.id && t.active; }); });
+    var zsel = b.zone_id;
+    var sel = null;   // { t, swap }
+    modal('<h2>Cambiar de mesa</h2><p class="ad-meta">' + esc(b.name || 'Sin nombre') + ' · ' + b.party + ' p. · ' + hm(b.starts_at) + '–' + hm(b.ends_at) + ' · ahora en mesa <b>' + esc(curNames) + '</b> de ' + esc(zoneName(b.zone_id)) + ' (amarilla)</p><p class="ad-msg is-error" id="mvMsg" hidden></p>' +
+      (zones.length > 1 ? '<div class="mt-zones" role="group" id="mvZones">' + zones.map(function (z) { return '<button type="button" class="ck-chip" data-mvz="' + z.id + '" aria-pressed="' + (z.id === zsel) + '">' + esc(z.name_es) + (z.id === b.zone_id ? ' (actual)' : '') + '</button>'; }).join('') + '</div>' : '') +
+      '<div id="mvMap">' + (mapOf(zsel) || '<p class="ad-empty">Esta zona no tiene el plano colocado.</p>') + '</div>' +
+      '<p class="ad-meta mt-legend"><span class="mt-dot is-free"></span>Libre <span class="mt-dot is-booked"></span>Reservada <span class="mt-dot is-seated"></span>En mesa <span class="mt-dot is-blocked"></span>Bloqueada · toca la mesa a la que quieres pasarlos: si está libre se mueven, si la ocupa otra reserva se <b>intercambian</b>.</p>' +
+      '<p class="mt-mvinfo" id="mvInfo">Toca una mesa del plano.</p>' +
+      '<div class="mt-foot"><button type="button" class="ad-btn is-ghost" data-close>Cerrar</button><button type="button" class="ad-btn" id="mvGo" disabled>Confirmar</button></div>', function (m) {
+      var info = m.querySelector('#mvInfo'), go = m.querySelector('#mvGo'), em = m.querySelector('#mvMsg');
       m.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-mv],[data-sw]'); if (!btn) return;
-        var swap = btn.dataset.sw || null, tid = btn.dataset.mv || null;
-        if (swap && !confirm('¿Intercambiar las mesas de estas dos reservas?')) return;
-        [].forEach.call(m.querySelectorAll('button'), function (x) { x.disabled = true; });
-        api('rpc/dining_move_tables', { method: 'POST', body: { p_booking: b.id, p_tables: tid ? [tid] : null, p_swap_with: swap } })
-          .then(function () { m.remove(); return done(swap ? 'Mesas intercambiadas.' : 'Reserva movida a la mesa ' + ((tableById(tid) || {}).name || '') + '.'); })
-          .catch(function (x) { [].forEach.call(m.querySelectorAll('button'), function (y) { y.disabled = false; }); var em = m.querySelector('#mvMsg'); em.textContent = /function .*does not exist|PGRST202/.test(String((x && x.message) || x)) ? 'Falta activar esta función: hay que ejecutar mesas_cambiar_mesa.sql en Supabase.' : errText(x); em.hidden = false; });
+        var zb = e.target.closest('[data-mvz]');
+        if (zb) {
+          zsel = zb.dataset.mvz; sel = null; go.disabled = true; em.hidden = true; info.textContent = 'Toca una mesa del plano' + (zsel !== b.zone_id ? ' de ' + zoneName(zsel) + ': la reserva pasará a esa planta.' : '.');
+          [].forEach.call(m.querySelectorAll('[data-mvz]'), function (x) { x.setAttribute('aria-pressed', String(x === zb)); });
+          m.querySelector('#mvMap').innerHTML = mapOf(zsel) || '<p class="ad-empty">Esta zona no tiene el plano colocado.</p>'; return;
+        }
+        var tb = e.target.closest('[data-mvt]'); if (!tb) return;
+        var t = tableById(tb.dataset.mvt); if (!t) return;
+        [].forEach.call(m.querySelectorAll('.mt-t'), function (x) { x.classList.toggle('is-esel', x === tb); });
+        em.hidden = true; sel = null; go.disabled = true;
+        if (cur.indexOf(t.id) !== -1) { info.textContent = 'Ya está en la mesa ' + t.name + '.'; return; }
+        var oc = occOf(t), warn = b.party > t.seats_max ? ' ⚠ Tiene ' + t.seats_max + ' plazas y son ' + b.party + '.' : '';
+        if (!oc.length) {
+          sel = { t: t, swap: null }; go.textContent = 'Mover a la mesa ' + t.name;
+          info.textContent = 'Mover a ' + (b.name || 'esta reserva') + ' de la mesa ' + curNames + ' a la mesa ' + t.name + ' (libre)' + (t.zone_id !== b.zone_id ? ', en ' + zoneName(t.zone_id) : '') + '.' + (blockOf(t) ? ' ⚠ Esa mesa está bloqueada a esa hora.' : '') + warn;
+        } else if (oc.length > 1) { info.textContent = 'La mesa ' + t.name + ' tiene ' + oc.length + ' reservas a esa hora: no se puede intercambiar. Mueve antes alguna.'; return; }
+        else {
+          var o = oc[0], on = bookingTables(o).map(function (x) { return x.name; }).join(' + ');
+          sel = { t: t, swap: o }; go.textContent = 'Intercambiar con ' + (o.name || 'Sin nombre');
+          info.textContent = 'Intercambiar: ' + (b.name || 'esta reserva') + ' pasa a la mesa ' + on + ' y ' + (o.name || 'Sin nombre') + ' (' + o.party + ' p., ' + hm(o.starts_at) + ', ' + (ST[o.status] || o.status) + ') pasa a la mesa ' + curNames + (t.zone_id !== b.zone_id ? ' (' + zoneName(b.zone_id) + ' ↔ ' + zoneName(t.zone_id) + ')' : '') + '.' + warn;
+        }
+        go.disabled = false;
+      });
+      go.addEventListener('click', function () {
+        if (!sel) return;
+        var call = function (force) { var body = { p_booking: b.id, p_tables: sel.swap ? null : [sel.t.id], p_swap_with: sel.swap ? sel.swap.id : null }; if (force) body.p_force = true; return api('rpc/dining_move_tables', { method: 'POST', body: body }); };
+        var lock = function (v) { [].forEach.call(m.querySelectorAll('button'), function (x) { x.disabled = v; }); if (!v && !sel) go.disabled = true; };
+        lock(true);
+        // Un solape no bloquea: se avisa y, si se confirma, se hace igualmente.
+        call(false).catch(function (x) {
+          if (!/table_busy/.test(String((x && x.message) || x))) throw x;
+          if (!confirm('⚠ ' + (sel.swap ? 'El intercambio deja a otra reserva pisada en esas mesas.' : 'Esa mesa ya está ocupada a esa hora.') + '\n\n¿Hacerlo igualmente?')) { var e0 = new Error('cancelled'); e0.silent = true; throw e0; }
+          return call(true);
+        })
+          .then(function () { m.remove(); return done(sel.swap ? 'Mesas intercambiadas.' : 'Reserva movida a la mesa ' + sel.t.name + '.'); })
+          .catch(function (x) { lock(false); if (x && x.silent) return; em.textContent = /function .*does not exist|PGRST202/.test(String((x && x.message) || x)) ? 'Falta activar esta función: hay que ejecutar mesas_cambiar_mesa.sql y mesas_solapes.sql en Supabase.' : errText(x); em.hidden = false; });
       });
     });
   }
@@ -747,11 +806,11 @@
       boxes.map(function (b) {
         var t = b.t, o = occupancy(t, iso);
         var tip = t.name + ' · ' + t.seats_max + ' p.' + (o.booking ? o.list.map(function (x) { return ' · ' + hm(x.starts_at) + ' ' + (x.name || 'Sin nombre') + ' (' + x.party + ')'; }).join('') + (o.state === 'dessert' ? ' · postre' : o.state === 'bill' ? ' · cuenta pedida' : '') : o.block ? ' · bloqueada' + (o.block.note ? ': ' + o.block.note : '') : '');
-        return '<button type="button" class="mt-t is-' + o.state + (S.sel.indexOf(t.id) !== -1 ? ' is-sel' : '') + (E && E.sel === t.id ? ' is-esel' : '') + ' sh-' + esc(t.shape) + '" data-table="' + t.id + '" title="' + esc(tip) + '" style="--rot:' + b.r + 'deg;left:' + ((b.cx - minx + PAD) / bw * 100).toFixed(2) + '%;top:' + ((b.cy - oy) / bh * 100).toFixed(2) + '%;width:' + (b.w / bw * 100).toFixed(2) + '%;height:' + (b.h / bh * 100).toFixed(2) + '%">' +
-          '<b>' + esc(t.name) + '</b>' + (o.booking ? '<i>' + esc(String(o.booking.name || '').split(' ')[0]) + (o.list.length > 1 ? ' +' + (o.list.length - 1) : '') + '</i><i class="mt-th">' + hm(o.booking.starts_at) + '</i>' : '') + '</button>';
+        return '<button type="button" class="mt-t is-' + (o.list.length > 1 ? 'split' : o.state) + (S.sel.indexOf(t.id) !== -1 ? ' is-sel' : '') + (E && E.sel === t.id ? ' is-esel' : '') + ' sh-' + esc(t.shape) + '" data-table="' + t.id + '" title="' + esc(tip) + '" style="--rot:' + b.r + 'deg;left:' + ((b.cx - minx + PAD) / bw * 100).toFixed(2) + '%;top:' + ((b.cy - oy) / bh * 100).toFixed(2) + '%;width:' + (b.w / bw * 100).toFixed(2) + '%;height:' + (b.h / bh * 100).toFixed(2) + '%">' +
+          (o.list.length > 1 ? splitHalves(o.list) : '') + '<b>' + esc(t.name) + '</b>' + (o.list.length > 1 ? '' : o.booking ? '<i>' + esc(String(o.booking.name || '').split(' ')[0]) + '</i><i class="mt-th">' + hm(o.booking.starts_at) + '</i>' : '') + '</button>';
       }).join('') + '</div></div>' +
       editBar(E) +
-      '<p class="ad-meta mt-legend"><span class="mt-dot is-free"></span>Libre <span class="mt-dot is-booked"></span>Reservada <span class="mt-dot is-pending"></span>Pendiente de pago <span class="mt-dot is-seated"></span>En mesa <span class="mt-dot is-dessert"></span>Postre <span class="mt-dot is-bill"></span>Cuenta pedida <span class="mt-dot is-blocked"></span>Bloqueada · cada mesa muestra lo que la ocupa en algún momento de la franja (+1 = hay otra reserva).</p></div>';
+      '<p class="ad-meta mt-legend"><span class="mt-dot is-free"></span>Libre <span class="mt-dot is-booked"></span>Reservada <span class="mt-dot is-pending"></span>Pendiente de pago <span class="mt-dot is-seated"></span>En mesa <span class="mt-dot is-dessert"></span>Postre <span class="mt-dot is-bill"></span>Cuenta pedida <span class="mt-dot is-blocked"></span>Bloqueada · cada mesa muestra lo que la ocupa en algún momento de la franja. Si hay dos reservas en la misma mesa, sale partida en diagonal: una mitad para cada una.</p></div>';
 
     /* Las anuladas no salen en la lista del día (solo ensucian); un botón las muestra si hace falta */
     var cxN = S.bookings.filter(function (b) { return b.status === 'cancelled'; }).length, shownBk = S.bookings;   // las anuladas se ocultan en applySearch (al buscar sí salen)
@@ -1689,7 +1748,20 @@
           var newStart = starts(), same = new Date(newStart).getTime() === new Date(b.starts_at).getTime();
           if (!same && !slotOk(q('edTime').value)) { msg.textContent = SLOT_MSG; msg.hidden = false; return; }
           [q('edSave'), q('edSeat')].forEach(function (x) { if (x) x.disabled = true; });
-          api('rpc/dining_admin_update', { method: 'POST', body: { p_booking: b.id, p_party: +q('edParty').value, p_starts: same ? null : newStart, p_name: q('edName').value.trim(), p_phone: q('edPhone').value.trim(), p_email: q('edEmail').value.trim(), p_notes: q('edNotes').value.trim(), p_tables: ids, p_duration: +q('edDur').value || null, p_prescriber: q('edPres').value } })
+          var upd = function (force) {
+            var body = { p_booking: b.id, p_party: +q('edParty').value, p_starts: same ? null : newStart, p_name: q('edName').value.trim(), p_phone: q('edPhone').value.trim(), p_email: q('edEmail').value.trim(), p_notes: q('edNotes').value.trim(), p_tables: ids, p_duration: +q('edDur').value || null, p_prescriber: q('edPres').value };
+            if (force) body.p_force = true;
+            return api('rpc/dining_admin_update', { method: 'POST', body: body });
+          };
+          // Un solape no bloquea: se avisa de con quién y, si se confirma, se guarda igualmente.
+          upd(false).catch(function (x) {
+            if (!/table_busy/.test(String((x && x.message) || x))) throw x;
+            var st0 = new Date(newStart).getTime(), en0 = st0 + (+q('edDur').value || (dur / 60000)) * 60000;
+            var cl = S.bookings.filter(function (o) { return o.id !== b.id && holds(o) && new Date(o.starts_at).getTime() < en0 && new Date(o.ends_at).getTime() > st0 && (o.table_booking_tables || []).some(function (y) { return ids.indexOf(y.table_id) !== -1; }); });
+            var who = cl.length ? ' con ' + cl.slice(0, 3).map(function (o) { return (o.name || 'Sin nombre') + ' (' + hm(o.starts_at) + '–' + hm(o.ends_at) + ', mesa ' + (bookingTables(o).map(function (t) { return t.name; }).join('+') || '—') + ')'; }).join(', ') + (cl.length > 3 ? ' y ' + (cl.length - 3) + ' más' : '') : ' con otra reserva';
+            if (!confirm('⚠ Esta reserva se solapa' + who + '.\n\n¿Guardarla igualmente?')) { var e0 = new Error('cancelled'); e0.silent = true; throw e0; }
+            return upd(true);
+          })
             .then(function () { var sp = q('edSpend').value; var cents = sp === '' ? null : Math.round(+sp * 100); return cents !== b.spend_cents ? patch(b.id, { spend_cents: cents }) : null; })
             .then(function () { return patch(b.id, { allergy_tags: picked(m, 'edAl'), kind: q('edKind').value }); })
             .then(function () { return trSave(m, b); })
@@ -1701,7 +1773,7 @@
             })
             .then(function () { return seat ? patch(b.id, { status: 'seated', hold_until: new Date(Date.now() + 864e5).toISOString() }) : null; })
             .then(function () { var waits = !seat && 'grow_party' in b && b.status === 'confirmed' && b.payment_status === 'guaranteed' && +q('edParty').value > b.party && !!q('edEmail').value.trim(); var day = q('edDate').value; m.remove(); S.date = day; return enter().then(function () { flash(seat ? 'Reserva guardada y sentada.' : waits ? 'Guardado. La ampliación queda pendiente: se le pide al cliente por email que acepte la nueva garantía.' : 'Reserva guardada.', 'ok'); }); })
-            .catch(function (x) { [q('edSave'), q('edSeat')].forEach(function (y) { if (y) y.disabled = false; }); msg.textContent = errText(x); msg.hidden = false; });
+            .catch(function (x) { [q('edSave'), q('edSeat')].forEach(function (y) { if (y) y.disabled = false; }); if (x && x.silent) return; msg.textContent = /PGRST202|function .*does not exist/.test(String((x && x.message) || x)) ? 'Falta activar el aviso de solapes: hay que ejecutar mesas_solapes.sql en Supabase.' : errText(x); msg.hidden = false; });
         }
         trWire(m, b);
         if (q('edState')) q('edState').addEventListener('change', function () {
