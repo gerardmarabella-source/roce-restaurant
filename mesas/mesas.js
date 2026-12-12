@@ -15,7 +15,7 @@
 
   var STR = {
     es: {
-      party: 'Personas', date: 'Fecha', time: 'Hora', person: 'persona', people: 'personas', stub_h: 'Tu mesa', stub_day: 'Día', stub_time: 'Hora', stub_party: 'Personas', stub_where: 'Dónde', stub_where_v: 'Restaurant & Cocktails · Primera planta', step_pick_time: 'Elige hora', step_pick_date: 'Elige día', pers: 'pers.', go_arrow: '→', change: 'Cambiar', sun: 'Comida', moon: 'Cena',
+      party: 'Personas', date: 'Fecha', time: 'Hora', person: 'persona', people: 'personas', stub_h: 'Tu mesa', stub_day: 'Día', stub_time: 'Hora', stub_party: 'Personas', stub_where: 'Dónde', stub_where_v: 'Restaurant & Cocktails · Primera planta', stub_where_baja: 'Restaurant & Cocktails · Planta baja', zone_h: 'Dónde quieres cenar', zone_alta: 'Salón (planta 1)', zone_baja: 'Sala (planta baja)', zone_baja_party: 'Sala de la fiesta · luego hay fiesta', step_pick_time: 'Elige hora', step_pick_date: 'Elige día', pers: 'pers.', go_arrow: '→', change: 'Cambiar', sun: 'Comida', moon: 'Cena',
       months: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
       dows: ['L', 'M', 'X', 'J', 'V', 'S', 'D'],
       prev: 'Mes anterior', next: 'Mes siguiente', meal_lunch: 'Comida', meal_dinner: 'Cena', cal_closed: 'Cerrado', cal_full: 'Completo', cal_partial: 'Algún turno completo o cerrado', cal_full_in: 'Completo: {n}', cal_closed_in: 'Cerrado: {n}',
@@ -51,7 +51,7 @@
       go_card: 'Continuar', e_card: 'Debes autorizar la garantía con tarjeta.', day_notice: 'Aviso'
     },
     en: {
-      party: 'Guests', date: 'Date', time: 'Time', person: 'guest', people: 'guests', stub_h: 'Your table', stub_day: 'Day', stub_time: 'Time', stub_party: 'Guests', stub_where: 'Where', stub_where_v: 'Restaurant & Cocktails · First floor', step_pick_time: 'Pick time', step_pick_date: 'Pick day', pers: 'guests', go_arrow: '→', change: 'Change', sun: 'Lunch', moon: 'Dinner',
+      party: 'Guests', date: 'Date', time: 'Time', person: 'guest', people: 'guests', stub_h: 'Your table', stub_day: 'Day', stub_time: 'Time', stub_party: 'Guests', stub_where: 'Where', stub_where_v: 'Restaurant & Cocktails · First floor', stub_where_baja: 'Restaurant & Cocktails · Ground floor', zone_h: 'Where would you like to dine', zone_alta: 'Main room (1st floor)', zone_baja: 'Room (ground floor)', zone_baja_party: 'Party room · party afterwards', step_pick_time: 'Pick time', step_pick_date: 'Pick day', pers: 'guests', go_arrow: '→', change: 'Change', sun: 'Lunch', moon: 'Dinner',
       months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
       dows: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
       prev: 'Previous month', next: 'Next month', meal_lunch: 'Lunch', meal_dinner: 'Dinner', cal_closed: 'Closed', cal_full: 'Fully booked', cal_partial: 'A service is full or closed', cal_full_in: 'Fully booked: {n}', cal_closed_in: 'Closed: {n}',
@@ -222,6 +222,9 @@
   }
   // Las horas del evento se marcan cada media hora; con llegadas cada 10 min, 21:00 cubre 21:00, 21:10 y 21:20.
   function halfHour(time) { var x = String(time).slice(0, 5); return x.slice(0, 3) + (+x.slice(3) < 30 ? '00' : '30'); }
+  // Dónde cenar: salón de la planta 1 o sala de la planta baja. Solo se dice «luego hay fiesta» si ese día hay un evento de noche en la agenda.
+  function nightParty(date) { return evs.some(function (e) { return e.env === 'night' && e.date === date; }); }
+  function zoneLabel(z) { return z === 'baja' ? t(nightParty(st.date) ? 'zone_baja_party' : 'zone_baja') : z === 'alta' ? t('zone_alta') : z; }
   function perkHas(pk, time) { return !!pk && (!pk.times || pk.times.indexOf(halfHour(time)) !== -1); }
   function firstNoteHtml() {
     if (!st.firstNote || st.firstNote !== st.date) return '';
@@ -254,14 +257,20 @@
           pk = sv !== 'night-lunch' ? perkFor(st.date) : null;   // la cena es el turno de noche (todo lo que no es la comida)
           // Con horas concretas solo se avisa si alguna de ellas sigue libre, y esas horas llevan una estrella.
           var dinRows = rows.filter(function (r) { return r.o_service === sv; });
+          var zs = []; dinRows.forEach(function (r) { if (zs.indexOf(r.o_zone) === -1) zs.push(r.o_zone); });
+          if (sv !== 'night-lunch' && zs.length > 1) {
+            if (zs.indexOf(st.zone) === -1) st.zone = zs[0];
+            h += '<p class="mz-zone-h">' + esc(t('zone_h')) + '</p><div class="mz-zones" role="group" aria-label="' + esc(t('zone_h')) + '">' + zs.map(function (z) { return '<button type="button" class="mz-zone' + (z === st.zone ? ' is-on' : '') + '" data-mzzone="' + esc(z) + '" aria-pressed="' + (z === st.zone) + '">' + esc(zoneLabel(z)) + '</button>'; }).join('') + '</div>';
+            dinRows = dinRows.filter(function (r) { return r.o_zone === st.zone; });
+          }
           var pkAll = !!pk && dinRows.every(function (r) { return perkHas(pk, r.o_time); });   // todas las horas de ese día la regalan: se dice una vez, sin estrellas
           pkStar = !!pk && !pkAll;
           var pkFree = pk && dinRows.some(function (r) { return r.o_free && perkHas(pk, r.o_time); });
           if (pkFree) h += '<p class="mz-perk">' + ICON_STAR + '<span>' + esc(t(pkAll ? 'perk_dinner' : 'perk_dinner_some', { ev: pk.name[lang() === 'en' ? 'en' : 'es'] })) + '</span></p>';
           h += '<div class="mz-slots">';
         }
-        rows.filter(function (r) { return r.o_service === sv; }).forEach(function (s) {
-          if (s.o_free) h += '<button type="button" class="mz-slot' + (pkStar && perkHas(pk, s.o_time) ? ' is-perk' : '') + (st.chosen && st.chosen.o_starts_at === s.o_starts_at ? ' is-on' : '') + '" data-start="' + esc(s.o_starts_at) + '" aria-pressed="' + (st.chosen && st.chosen.o_starts_at === s.o_starts_at ? 'true' : 'false') + '"><span>' + esc(s.o_time) + '</span>' + (st.chosen && st.chosen.o_starts_at === s.o_starts_at ? ICON_CHECK : '') + (pkStar && perkHas(pk, s.o_time) ? ICON_STAR : '') + '</button>';
+        rows.filter(function (r) { return r.o_service === sv && (sv === 'night-lunch' || !st.zone || r.o_zone === st.zone || rows.filter(function (q) { return q.o_service === sv && q.o_zone === st.zone; }).length === 0); }).forEach(function (s) {
+          if (s.o_free) h += '<button type="button" class="mz-slot' + (pkStar && perkHas(pk, s.o_time) ? ' is-perk' : '') + (st.chosen && st.chosen.o_starts_at === s.o_starts_at && st.chosen.o_zone === s.o_zone ? ' is-on' : '') + '" data-start="' + esc(s.o_starts_at) + '" data-zone="' + esc(s.o_zone) + '" aria-pressed="' + (st.chosen && st.chosen.o_starts_at === s.o_starts_at && st.chosen.o_zone === s.o_zone ? 'true' : 'false') + '"><span>' + esc(s.o_time) + '</span>' + (st.chosen && st.chosen.o_starts_at === s.o_starts_at && st.chosen.o_zone === s.o_zone ? ICON_CHECK : '') + (pkStar && perkHas(pk, s.o_time) ? ICON_STAR : '') + '</button>';
           else h += '<button type="button" class="mz-slot is-full" data-wl="' + esc(s.o_time) + '" data-amb="' + esc(s.o_ambience) + '" title="' + esc(t('wl_cta')) + '"><span>' + esc(s.o_time) + '</span><small>' + esc(t('full')) + '</small></button>';
         });
       });
@@ -329,7 +338,7 @@
     return '<div class="mz-stub" role="group" aria-label="' + esc(t('stub_h')) + '">' +
       '<div class="mz-stub-top"><button type="button" class="mz-stub-change" data-goto="mzStepDate">' + esc(t('change')) + '</button></div>' +
       '<p class="mz-stub-h">' + esc(t('stub_h')) + '</p><span class="mz-stub-sep"></span>' +
-      row(t('stub_day'), dateLabel(st.date).replace(/^./, function (ch) { return ch.toUpperCase(); })) + row(t('stub_time'), c.o_time) + row(t('stub_party'), partyLabel(st.party)) + row(t('stub_where'), t('stub_where_v')) + perkRow(c, row) + '</div>';
+      row(t('stub_day'), dateLabel(st.date).replace(/^./, function (ch) { return ch.toUpperCase(); })) + row(t('stub_time'), c.o_time) + row(t('stub_party'), partyLabel(st.party)) + row(t('stub_where'), c.o_zone === 'baja' && c.o_service !== 'night-lunch' ? t('stub_where_baja') : t('stub_where_v')) + perkRow(c, row) + '</div>';
   }
   function formHtml() {
     var c = st.chosen; if (!c) return '';
@@ -417,9 +426,11 @@
       keepForm(); st.date = b.dataset.altdate; st.firstNote = ''; var dd = new Date(st.date + 'T12:00:00Z'); st.month = { y: dd.getUTCFullYear(), m: dd.getUTCMonth() }; loadSlots();
     } else if (b.dataset.altamb) {
       document.dispatchEvent(new CustomEvent('mesas:ambience', { detail: b.dataset.altamb }));
+    } else if (b.dataset.mzzone) {
+      keepForm(); st.zone = b.dataset.mzzone; st.chosen = null; st.pending = ''; render();
     } else if (b.dataset.start) {
       keepForm(); st.pending = '';
-      var row = (st.slots || []).filter(function (s) { return s.o_starts_at === b.dataset.start; })[0]; if (!row) return;
+      var row = (st.slots || []).filter(function (s) { return s.o_starts_at === b.dataset.start && (!b.dataset.zone || s.o_zone === b.dataset.zone); })[0]; if (!row) return;
       var choose = function () {
         st.chosen = row; st.error = ''; render();
         var f = document.getElementById('mzForm'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
