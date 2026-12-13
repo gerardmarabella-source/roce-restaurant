@@ -42,6 +42,22 @@ Deno.serve(async (req) => {
   if (prev?.last_run && Date.now() - Date.parse(prev.last_run) < 20_000) return json({ ok: true, skipped: true });
   await db.from('stock_agora_sync').upsert({ id: 1, last_run: new Date().toISOString() });
 
+  if (dry && body?.diag === true) {   // qué admite el API de Ágora (solo lectura)
+    const tries: unknown[] = [];
+    const day = SINCE;
+    for (const q of [`business-day=${day}&filter=Invoices&include-processed`, `business-day=${day}&filter=Invoices`, `business-day=${day}&filter=SalesOrders&include-processed`, `business-day=${day}&include-processed`, `business-day=${day}&filter=PosCloseOuts`, `business-day=${day}&filter=DeliveryNotes`, `filter=Invoices`, `business-day=${madridToday()}&filter=Invoices`]) {
+      try {
+        const r = await fetch(`${base}/api/export/?${q}`, { headers: { 'Api-Token': token, 'Accept': 'application/json' }, signal: AbortSignal.timeout(30_000) });
+        const t = await r.text();
+        let counts: unknown = null;
+        try { counts = Object.fromEntries(Object.entries(JSON.parse(t)).map(([k, v]) => [k, Array.isArray(v) ? v.length : typeof v])); } catch { /* no es JSON */ }
+        tries.push({ q, status: r.status, bytes: t.length, counts, text: counts ? undefined : t.slice(0, 250) });
+      } catch (e) { tries.push({ q, error: String(e).slice(0, 150) }); }
+    }
+    await db.from('stock_agora_sync').upsert({ id: 1, last_run: new Date().toISOString(), ok: true, error: null, detail: { tries } });
+    return json({ ok: true, diag: true });
+  }
+
   try {
     const today = madridToday();
     let from = addDays(today, -WINDOW);
@@ -52,7 +68,7 @@ Deno.serve(async (req) => {
     let docs = 0;
     for (let d = from; d <= today; d = addDays(d, 1)) {
       const r = await fetch(`${base}/api/export/?business-day=${d}&filter=Invoices&include-processed`, { headers: { 'Api-Token': token }, signal: AbortSignal.timeout(30_000) });
-      if (!r.ok) throw new Error(`Ágora respondió ${r.status} al pedir el día ${d}`);
+      if (!r.ok) throw new Error(`Ágora respondió ${r.status} al pedir el día ${d}: ${(await r.text()).slice(0, 180)}`);
       const invoices: any[] = (await r.json())?.Invoices ?? [];
       perDay[d] = invoices.length;
       for (const inv of invoices) {
