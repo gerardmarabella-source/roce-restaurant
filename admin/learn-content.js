@@ -17,6 +17,7 @@ window.ROCE_LEARN = {
     ['cover', 'RoceCover · mesas'],
     ['stock', 'Trastienda · compras y almacén'],
     ['hr', 'Personal'],
+    ['direccion', 'Dirección'],
     ['equipo', 'Equipo y cuenta'],
     ['ayuda', 'Ayuda']
   ],
@@ -497,6 +498,22 @@ window.ROCE_LEARN = {
         ['h', 'Para quien gestiona'],
         ['steps', ['En **Personal → Personas**, abre la ficha de cada persona y pulsa **Poner PIN**.', 'En **Personal → Fichajes**, en **Dispositivo para fichar**, pulsa [[Activar fichaje]] y luego [[Copiar enlace]].', 'Abre ese enlace **una vez** en la tablet del local. Ya no hace falta volver a hacerlo.', 'Si el enlace se filtra, pulsa [[Cambiar clave (anula el enlace actual)]]: el anterior deja de valer.']],
         ['tip', 'Si quieres que solo se pueda fichar desde el **wifi del local**, escribe la IP del local en «Solo desde el wifi del local» y guarda.']
+      ]
+    },
+
+    /* ─────────── DIRECCIÓN ─────────── */
+    {
+      id: 'dir', g: 'direccion', t: 'Dirección: lo real frente al plan', s: 'Ventas, personal y gastos comparados con el plan de negocio.', at: 'Dirección', perm: 'admin',
+      lead: 'Solo los **administradores** ven esta pestaña. Compara lo que está pasando con lo que decía el plan de negocio. Todo sin IVA.',
+      parts: [
+        ['h', 'Qué miras arriba'],
+        ['words', [['Venta media por día abierto', 'Lo que se factura de media los días con ventas apuntadas, y qué parte es del plan.'], ['Venta diaria para no perder', 'Lo mínimo que hay que hacer cada día con la plantilla actual y los gastos del plan.'], ['Personal al año', 'Lo que cuesta al año la plantilla de hoy, con la Seguridad Social de la empresa.'], ['EBITDA', 'Lo que queda de las ventas después de mercancía, personal y gastos, antes del préstamo y de impuestos.']]],
+        ['h', 'Lo que tienes que apuntar'],
+        ['steps', ['**Ventas de cada día**: abajo, en **Apuntar ventas de un día**. Pon los importes de la caja y deja marcado que llevan IVA.', '**Gastos del mes** (alquiler, suministros…): en **Apuntar un gasto del mes**, el total del mes sin IVA.', 'Lo que no apuntes sale como «sin apuntar», y para el EBITDA se toma la cifra del plan.']],
+        ['warn', 'Las ventas todavía **no entran solas** desde Ágora. Si un día no lo apuntas, no cuenta.'],
+        ['h', 'Lo que sale solo'],
+        ['list', ['**Personal**: de las fichas de la pestaña Personal; si hay nóminas importadas, mandan las nóminas.', '**Mercancía**: el consumo teórico según los escandallos. Mientras falten escandallos y precios sale por debajo de lo real.', '**Compras**, **reservas** y **entradas de eventos**: de las otras pestañas.']],
+        ['tip', 'En **Pendiente** puedes apuntarte cosas con fecha y marcarlas como **Hecho**.']
       ]
     },
 
