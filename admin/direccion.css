@@ -1,0 +1,54 @@
+/* Panel · Dirección (plan de negocio frente a lo real) */
+.bp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; font-variant-numeric: tabular-nums; }
+.bp-head h2 { font-family: var(--display); font-size: 1.6rem; margin: 0; }
+.bp-head p, .bp-note { margin: 0.25rem 0 0; font-size: 0.82rem; color: var(--pro-soft); }
+.bp-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+@media (min-width: 960px) { .bp-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .bp-tiles { grid-template-columns: minmax(0, 1fr); } }
+.bp-tile, .bp-card { background: var(--pro-card); border: 1px solid var(--pro-line); box-shadow: var(--pro-shadow); }
+.bp-tile { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.9rem 1rem; }
+.bp-tile-l { font-size: 0.82rem; color: var(--pro-soft); }
+.bp-tile-v { font-family: var(--display); font-size: 1.9rem; line-height: 1.1; }
+.bp-tile-s { font-size: 0.8rem; color: var(--pro-soft); }
+.bp-tile-s.is-bad { color: #b4271d; font-weight: 700; }
+.bp-tile-s.is-good { color: #14703b; font-weight: 700; }
+.bp-card { padding: 1rem; min-width: 0; }
+.bp-card h3 { font-family: var(--display); font-size: 1.05rem; margin: 0 0 0.7rem; }
+.bp-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 1rem; }
+.bp-scroll { overflow-x: auto; }
+.bp-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.bp-table th, .bp-table td { padding: 0.4rem 0.55rem; text-align: right; border-bottom: 1px solid var(--pro-line); white-space: nowrap; }
+.bp-table thead th { font-weight: 700; font-size: 0.76rem; color: var(--pro-soft); vertical-align: bottom; white-space: normal; }
+.bp-table th[scope="row"], .bp-table thead th:first-child { text-align: left; font-weight: 400; }
+.bp-table tr.bp-strong th, .bp-table tr.bp-strong td { font-weight: 700; }
+.bp-table td.bp-src, .bp-table tr.bp-sub td { text-align: left; white-space: normal; font-size: 0.76rem; color: var(--pro-soft); }
+.bp-neg { color: #b4271d; }
+.bp-pos { color: #14703b; }
+.bp-muted { color: var(--pro-soft); font-style: normal; }
+.bp-empty { padding: 1rem 0; color: var(--pro-soft); }
+.bp-select { display: inline-block; font-size: 0.85rem; margin-bottom: 0.6rem; }
+.bp-chart { position: relative; min-height: 250px; overflow: hidden; }
+.bp-chart svg { display: block; }
+.bp-grid { stroke: var(--pro-line); stroke-width: 1; }
+.bp-axis { fill: var(--pro-soft); font-size: 11px; }
+.bp-val { fill: var(--fg); font-size: 11px; font-weight: 700; paint-order: stroke; stroke: var(--pro-card); stroke-width: 3px; }
+.bp-bar { fill: #2a78d6; }
+.bp-ref { stroke: var(--fg); stroke-width: 2; stroke-dasharray: 7 4; }
+.bp-ref2 { stroke: #b4271d; stroke-width: 2; stroke-dasharray: 2 3; }
+.bp-hit { fill: transparent; }
+.bp-tip { position: absolute; top: 0; transform: translateX(-50%); padding: 0.35rem 0.6rem; background: var(--fg); color: var(--bg); font-size: 0.78rem; white-space: nowrap; pointer-events: none; }
+.bp-notes ul { list-style: none; margin: 0 0 0.8rem; padding: 0; }
+.bp-notes li { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.45rem 0; border-bottom: 1px solid var(--pro-line); font-size: 0.9rem; }
+.bp-notes em { font-style: normal; font-size: 0.8rem; white-space: nowrap; }
+.bp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.6rem; align-items: end; }
+.bp-form label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.78rem; min-width: 0; }
+.bp-form label.ad-check { flex-direction: row; align-items: center; gap: 0.5rem; }
+.bp-form input:not([type="checkbox"]), .bp-form select, .bp-select select { min-height: 2.5rem; padding: 0.4rem 0.6rem; border: 1px solid var(--pro-line); background: var(--pro-card); color: var(--fg); font: inherit; font-size: 0.9rem; width: 100%; box-sizing: border-box; }
+.bp-select select { width: auto; }
+.bp-wide { grid-column: 1 / -1; }
+.bp-form button { justify-self: start; }
+/* Con un botón más, la barra de pestañas puede saltar de línea en pantallas medianas. */
+.ad-wrap .ad-tabs { flex-wrap: wrap; }
+.bp-card > .bp-tiles, .bp-card > .bp-scroll { margin-bottom: 0.8rem; }
+.bp-forms { margin-top: 0.8rem; }
+.bp-table thead th.bp-left { text-align: left; }
