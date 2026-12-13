@@ -57,7 +57,7 @@
   }
   var ZONE_NAME = { baja: 'Planta baja', alta: 'Planta alta', prive: 'Sala privé' };
 
-  var S = { view: 'day', date: '', zone: 'baja', time: '', zones: [], tables: [], services: [], loadedCfg: false, bookings: [], blocks: [], closures: [], busy: false, join: false, sel: [], zoom: 1, px: 0, py: 0, justMoved: false, mode: 'timeline', joinTime: '', prescribers: [], notes: {}, waitlist: [], crm: [], crmQ: '', crmSort: 'last', crmType: '', crmMap: {}, loyalty: null, edit: null, planCtx: null };
+  var S = { view: 'day', date: '', zone: 'baja', time: '', zones: [], tables: [], services: [], loadedCfg: false, bookings: [], blocks: [], closures: [], busy: false, join: false, sel: [], zoom: 1, px: 0, py: 0, justMoved: false, mode: 'list', dayF: 'all', dayS: 'all', week: [], drawer: null, joinTime: '', prescribers: [], notes: {}, waitlist: [], crm: [], crmQ: '', crmSort: 'last', crmType: '', crmMap: {}, loyalty: null, edit: null, planCtx: null };
 
   function today() { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()); }
   function addDays(d, n) { var x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }
@@ -91,14 +91,17 @@
       api('dining_settings?select=*').catch(function () { return []; })
     ]).then(function (r) { (r[9] || []).forEach(function (x) { if (x.key === 'loyalty') S.loyalty = x.value; if (x.key === 'plan_ctx') S.planCtx = x.value; if (x.key === 'map_bands') S.bandsCfg = x.value; }); S.tags = r[5] || []; S.openings = r[6] || []; S.accounts = r[7] || []; S.accMoves = r[8] || []; S.zones = r[0] || []; S.tables = r[1] || []; S.services = r[2] || []; S.prescribers = r[3] || []; S.team = r[4] || []; S.loadedCfg = true; });
   }
+  // Tira de 7 días: desde hoy; si el día elegido queda fuera, centrada en él.
+  function weekFrom() { var t = today(); return S.date >= t && S.date <= addDays(t, 6) ? t : addDays(S.date, -3); }
   function loadDay() {
     var from = A.madridToISO(S.date + 'T05:00'), to = A.madridToISO(addDays(S.date, 1) + 'T05:00');
     return Promise.all([
       api('table_bookings?select=*,table_booking_tables(table_id)&starts_at=gte.' + encodeURIComponent(from) + '&starts_at=lt.' + encodeURIComponent(to) + '&order=starts_at'),
       api('dining_blocks?select=*&starts_at=lt.' + encodeURIComponent(to) + '&ends_at=gt.' + encodeURIComponent(from) + '&order=starts_at'),
       api('dining_customer_notes?select=*').catch(function () { return []; }),
-      A.api('rpc/dining_crm', { method: 'POST', body: {} }).catch(function () { return []; })
-    ]).then(function (r) { S.appDayRows = null; S.bookings = r[0] || []; S.blocks = r[1] || []; S.notes = {}; (r[2] || []).forEach(function (n) { S.notes[n.customer_key] = n; }); S.crmMap = {}; (r[3] || []).forEach(function (c) { S.crmMap[c.customer_key] = c; }); });
+      A.api('rpc/dining_crm', { method: 'POST', body: {} }).catch(function () { return []; }),
+      api('table_bookings?select=starts_at,party,status,hold_until&starts_at=gte.' + encodeURIComponent(A.madridToISO(weekFrom() + 'T05:00')) + '&starts_at=lt.' + encodeURIComponent(A.madridToISO(addDays(weekFrom(), 7) + 'T05:00'))).catch(function () { return []; })
+    ]).then(function (r) { S.week = r[4] || []; S.appDayRows = null; S.bookings = r[0] || []; S.blocks = r[1] || []; S.notes = {}; (r[2] || []).forEach(function (n) { S.notes[n.customer_key] = n; }); S.crmMap = {}; (r[3] || []).forEach(function (c) { S.crmMap[c.customer_key] = c; }); });
   }
   function tableById(id) { return S.tables.filter(function (t) { return t.id === id; })[0]; }
   // Clave del cliente (la misma que usa el CRM): su email o, si no tiene, su teléfono.
@@ -586,11 +589,11 @@
     });
   }
   // Elegir mesas en el plano: tocar una mesa marca/desmarca su casilla en picksEl (la lista sigue ahí, plegada). Amarillo = elegida; negro = ocupada a esa hora (se puede elegir y avisa).
-  function pickMapDraw(mapEl, picksEl, zone, selfId, range) {
-    var r = range(), from = new Date(r[0]).getTime(), to = new Date(r[1]).getTime();
+  function pickMapDraw(mapEl, picksEl, zone, selfId, range, rows) {
+    var all = rows || S.bookings, r = range(), from = new Date(r[0]).getTime(), to = new Date(r[1]).getTime();
     var sel = [].map.call(picksEl.querySelectorAll('input:checked'), function (i) { return i.value; });
     mapEl.innerHTML = zoneMapHtml(zone, function (t) {
-      var oc = S.bookings.filter(function (o) { return o.id !== selfId && holds(o) && new Date(o.starts_at).getTime() < to && new Date(o.ends_at).getTime() > from && (o.table_booking_tables || []).some(function (x) { return x.table_id === t.id; }); });
+      var oc = all.filter(function (o) { return o.id !== selfId && holds(o) && new Date(o.starts_at).getTime() < to && new Date(o.ends_at).getTime() > from && (o.table_booking_tables || []).some(function (x) { return x.table_id === t.id; }); });
       var who = oc.map(function (x) { return (x.name || 'Sin nombre') + ' ' + hm(x.starts_at) + ' (' + x.party + ' p.)'; }).join(' · ');
       if (sel.indexOf(t.id) !== -1) return { cls: 'is-sel', sub: oc.length ? '⚠ ocupada' : t.seats_max + ' p.', title: t.name + ' · elegida' + (oc.length ? ' · ⚠ ocupada: ' + who : '') };
       if (oc.length) return { cls: 'is-booked', sub: String(oc[0].name || '').split(' ')[0], title: t.name + ' · ocupada: ' + who };
@@ -698,7 +701,7 @@
     modal('<h2>Mesa ' + esc(tb.name) + ' · ' + esc(bandText(curBand())) + '</h2><ul class="ad-list">' + o.list.map(function (b) {
       return '<li class="ad-card"><div class="ad-date"><b>' + hm(b.starts_at) + '</b><span>' + b.party + ' p.</span></div><div><div class="ad-name">' + (b.name ? esc(b.name) : '<i>Sin nombre</i>') + '</div><div class="ad-meta">hasta ' + hm(b.ends_at) + '</div></div><div class="ad-actions"><button type="button" class="ad-btn is-small" data-pickbk="' + b.id + '">Abrir</button></div></li>';
     }).join('') + '</ul><div class="mt-foot"><button type="button" class="ad-btn is-ghost" data-close>Cerrar</button></div>', function (m) {
-      m.addEventListener('click', function (e) { var p = e.target.closest('[data-pickbk]'); if (!p) return; var b = bk(p.dataset.pickbk); m.remove(); if (b) openEdit(b); });
+      m.addEventListener('click', function (e) { var p = e.target.closest('[data-pickbk]'); if (!p) return; var b = bk(p.dataset.pickbk); m.remove(); openDetail(b); });
     });
   }
 
@@ -748,24 +751,194 @@
       '<p class="ad-meta mt-legend"><span class="mt-dot is-booked"></span>Reservada <span class="mt-dot is-arrived"></span>Ha llegado <span class="mt-dot is-pending"></span>Pendiente <span class="mt-dot is-seated"></span>En mesa <span class="mt-dot is-dessert"></span>Postre <span class="mt-dot is-bill"></span>Cuenta pedida <span class="mt-dot is-blocked"></span>Bloqueada · en cada barra: personas/plazas de la mesa. Toca un hueco para reservar, una barra para editarla.</p>';
   }
 
-  // A la vista solo lo que se usa en el servicio (llegada, sentar, cuenta, terminar y editar); el resto, en «Más».
-  function bookingActions(list) {
-    var main = [], rest = [];
-    list.forEach(function (h) { (/data-act="(arrive|seat|bill|done|clean|edit)"/.test(h) ? main : rest).push(h); });
-    return main.join('') + (rest.length ? '<details class="mt-menu"><summary class="ad-btn is-small is-ghost">Más</summary><div>' + rest.join('') + '</div></details>' : '');
+  // ─── Lista y ficha de la reserva ────────────────────────────────────
+  var PSL = { paid: 'pagada', pending: 'sin pagar', refunded: 'devuelta', retained: 'retenida', guaranteed: 'tarjeta guardada', charging: 'cobrando…', charged: 'cobrada', released: 'tarjeta liberada' };
+  function dayMin(iso) { return Math.round((new Date(iso).getTime() - new Date(A.madridToISO(S.date + 'T00:00')).getTime()) / 60000); }
+  function svcOf(b) { return dayMin(b.starts_at) < 17 * 60 ? 'lunch' : 'dinner'; }
+  function tableNames(b) { return bookingTables(b).map(function (t) { return t.name; }).join(' + '); }
+  // Estado visible: clave (color), texto y grupo para los filtros (todo = por llegar, in = en el local, done = terminada, cx = anulada).
+  function stateOf(b) {
+    if (b.status === 'cancelled') return { k: 'cx', t: 'Anulada', g: 'cx' };
+    if (b.status === 'no_show') return { k: 'cx', t: 'No vino', g: 'cx' };
+    if (b.status === 'completed') return b.cleaned_at ? { k: 'done', t: 'Terminada', g: 'done' } : { k: 'clean', t: 'Por limpiar', g: 'done' };
+    if (b.status === 'seated') return b.bill_at ? { k: 'bill', t: 'Cuenta pedida', g: 'in' } : b.dessert_at ? { k: 'dessert', t: 'Postre', g: 'in' } : { k: 'seated', t: 'En mesa', g: 'in' };
+    if (b.status === 'pending') return holds(b) ? { k: 'pending', t: b.deposit_cents > 0 ? 'Falta tarjeta / pago' : 'Pendiente', g: 'todo' } : { k: 'cx', t: 'Caducada', g: 'cx' };
+    if (b.arrived_at || b.bar_at) return { k: 'arrived', t: b.bar_at ? 'En la barra' : 'Ha llegado', g: 'in' };
+    if (S.date === today() && Date.now() - Date.parse(b.starts_at) > 15 * 60000) return { k: 'late', t: '¿Llega?', g: 'todo' };
+    return { k: 'booked', t: 'Confirmada', g: 'todo' };
   }
-  document.addEventListener('click', function (e) { [].forEach.call(root.querySelectorAll('.mt-menu[open]'), function (d) { if (!d.contains(e.target)) d.open = false; }); });
+  // El siguiente paso del servicio: es el único botón que se ve en la fila.
+  function nextAct(b) {
+    if (b.status === 'confirmed' && !b.arrived_at) return S.date <= today() ? ['arrive', 'Ha llegado'] : null;
+    if (b.status === 'confirmed') return ['seat', 'Sentar'];
+    if (b.status === 'seated') return b.bill_at ? ['done', 'Terminada'] : ['bill', 'Cuenta pedida'];
+    if (b.status === 'completed' && !b.cleaned_at) return ['clean', 'Mesa limpia'];
+    return null;
+  }
+  function payTags(b) {
+    var pay = b.card_last4 && b.payment_status === 'guaranteed' ? '<span class="ad-tag is-green">Tarjeta ' + esc(b.card_brand || '') + ' ····' + esc(b.card_last4) + ' · garantía ' + eur(b.deposit_cents) + '</span>' :
+      b.deposit_cents > 0 && b.payment_status !== 'free' ? '<span class="ad-tag ' + (b.payment_status === 'paid' || b.payment_status === 'charged' ? 'is-green' : b.payment_status === 'pending' ? 'is-red' : '') + '">' + eur(b.deposit_cents) + ' · ' + (PSL[b.payment_status] || b.payment_status) + (b.late_cancel && b.payment_status === 'guaranteed' ? ' · anulada tarde' : '') + '</span>' : '';
+    pay += b.cancelled_by === 'restaurant' && b.status === 'cancelled' ? '<span class="ad-tag">Anulada por el restaurante</span>' : '';
+    pay += b.waive_reason ? '<span class="ad-tag is-green" title="' + esc(b.waive_reason) + '">Sin coste (excepción): ' + esc(b.waive_reason.length > 60 ? b.waive_reason.slice(0, 57) + '…' : b.waive_reason) + '</span>' : '';
+    return pay + trTag(b);
+  }
+  function custTags(b, noAlerts) {   // noAlerts: la ficha ya enseña alergias y bloqueo en sus propios avisos
+    var n = noteOf(b) || {}, c = S.crmMap[ckey(b)] || {};
+    return (n.blocked && !noAlerts ? '<span class="ad-tag is-red">Cliente bloqueado</span>' : '') + (noAlerts ? labelsOf(b) : tagsOf(b)).map(tagHtml).join('') + tierTag(tierOf(c.visits, c.spend_cents)) +
+      (b.kind && b.kind !== 'normal' ? '<span class="ad-tag">' + esc(BK_KIND[b.kind] || b.kind) + '</span>' : '') +
+      (n.customer_type === 'empresa' ? '<span class="ad-tag">Empresa' + (n.company ? ': ' + esc(n.company) : '') + (n.balance_cents ? ' · saldo ' + eur(n.balance_cents) : '') + '</span>' : '') +
+      (n.customer_type === 'grupo' ? '<span class="ad-tag">Consumo interno</span>' : '');
+  }
+  function rowHtml(b) {
+    var st = stateOf(b), tn = tableNames(b), nx = nextAct(b), note = b.notes || (noteOf(b) || {}).note || '';
+    var over = tn && b.party > seatsOf(b);
+    var badges = custTags(b) + (b.payment_status === 'pending' && b.deposit_cents > 0 ? '<span class="ad-tag is-red">' + eur(b.deposit_cents) + ' sin pagar</span>' : '') + (b.grow_party && b.status === 'confirmed' ? '<span class="ad-tag is-red">Ampliación a ' + b.grow_party + ' sin aceptar</span>' : '');
+    return '<li class="rc-row is-' + st.k + '" data-svc="' + svcOf(b) + '" data-st="' + st.g + '"' + (st.g === 'cx' ? ' data-cx="1"' : '') + ' data-q="' + esc(plainText([b.name, b.email, b.ref, b.phone, tn].join(' ')) + ' ' + String(b.phone || '').replace(/\D/g, '')) + '">' +
+      '<button type="button" class="rc-open" data-open="' + b.id + '">' +
+      '<span class="rc-time">' + hm(b.starts_at) + '</span><span class="rc-pax"><b>' + b.party + '</b><small>pax</small></span>' +
+      '<span class="rc-who"><span class="rc-name">' + (b.name ? esc(b.name) : '<i>Sin nombre</i>') + '</span>' +
+      (badges ? '<span class="rc-tags">' + badges + '</span>' : '') +
+      '<span class="rc-sub"><b class="rc-tbl' + (over ? ' is-over' : '') + '">' + (tn ? 'Mesa ' + esc(tn) : 'Sin mesa') + (over ? ' · faltan ' + (b.party - seatsOf(b)) : '') + '</b> · ' + esc(zoneName(b.zone_id)) + (note ? ' · “' + esc(note) + '”' : '') + '</span></span></button>' +
+      '<span class="rc-st">' + st.t + '</span>' +
+      '<span class="rc-act">' + (nx ? '<button type="button" class="ad-btn is-small" data-act="' + nx[0] + '" data-id="' + b.id + '">' + nx[1] + '</button>' : '') + '</span></li>';
+  }
+  function listHtml() {
+    if (!S.bookings.length) return '<div class="rc-none"><p>No hay reservas este día.</p><button type="button" class="ad-btn" data-newbk="1">+ Nueva reserva</button></div>';
+    var out = '', cur = '';
+    S.bookings.forEach(function (b) {
+      var g = svcOf(b);
+      if (g !== cur) { cur = g; out += '<li class="rc-group" data-group="' + g + '">' + (g === 'lunch' ? 'Comida' : 'Cena') + '</li>'; }
+      out += rowHtml(b);
+    });
+    return out;
+  }
+  // Resumen del día: comida y cena (con lo que ocupa cada planta), quién falta por llegar y quién está dentro.
+  function summaryHtml() {
+    var live = S.bookings.filter(function (b) { return holds(b) || b.status === 'completed'; });
+    var sum = function (l) { return l.reduce(function (n, b) { return n + b.party; }, 0); };
+    var tile = function (kind, val, title, list, sub) {
+      var on = (kind === 's' ? S.dayS : S.dayF) === val;
+      return '<button type="button" class="rc-tile" data-' + (kind === 's' ? 'svc' : 'flt') + 'btn="' + val + '" aria-pressed="' + on + '"><span>' + title + '</span><b>' + sum(list) + '<small> pax</small></b><em>' + (sub || (list.length + (list.length === 1 ? ' reserva' : ' reservas'))) + '</em></button>';
+    };
+    var byZone = function (l) {
+      return S.zones.map(function (z) {
+        var p = sum(l.filter(function (b) { return b.zone_id === z.id; })); if (!p) return '';
+        var seats = S.tables.filter(function (t) { return t.zone_id === z.id && t.active; }).reduce(function (n, t) { return n + t.seats_max; }, 0);
+        return esc(z.name_es) + ' ' + p + (seats ? '/' + seats : '');
+      }).filter(Boolean).join(' · ');
+    };
+    var lunch = live.filter(function (b) { return svcOf(b) === 'lunch'; }), dinner = live.filter(function (b) { return svcOf(b) === 'dinner'; });
+    var todo = S.bookings.filter(function (b) { return holds(b) && stateOf(b).g === 'todo'; }), inside = S.bookings.filter(function (b) { return holds(b) && stateOf(b).g === 'in'; });
+    var deposits = S.bookings.filter(function (b) { return b.payment_status === 'paid'; }).reduce(function (n, b) { return n + b.deposit_cents; }, 0);
+    return '<div class="rc-tiles">' + tile('s', 'lunch', 'Comida', lunch, byZone(lunch)) + tile('s', 'dinner', 'Cena', dinner, byZone(dinner)) + tile('f', 'todo', 'Por llegar', todo) + tile('f', 'in', 'En el local', inside) + '</div>' +
+      (deposits ? '<p class="ad-meta">Fianzas cobradas: <b>' + eur(deposits) + '</b></p>' : '');
+  }
+  function weekHtml() {
+    var from = weekFrom(), out = '';
+    for (var i = 0; i < 7; i++) {
+      var d = addDays(from, i), dt = new Date(d + 'T12:00:00Z');
+      var rows = (S.week || []).filter(function (b) { return holds(b) || b.status === 'completed'; }).filter(function (b) { var t = new Date(b.starts_at).getTime(); return t >= new Date(A.madridToISO(d + 'T05:00')).getTime() && t < new Date(A.madridToISO(addDays(d, 1) + 'T05:00')).getTime(); });
+      var pax = rows.reduce(function (n, b) { return n + b.party; }, 0);
+      out += '<button type="button" class="rc-day' + (d === today() ? ' is-today' : '') + '" data-goday="' + d + '" aria-pressed="' + (d === S.date) + '"><span>' + (d === today() ? 'hoy' : new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', weekday: 'short' }).format(dt)) + '</span><b>' + dt.getUTCDate() + '</b><em>' + (pax ? pax + ' pax' : '—') + '</em></button>';
+    }
+    return '<div class="rc-week">' + out + '</div>';
+  }
+  function filtersHtml() {
+    var cxN = S.bookings.filter(function (b) { return stateOf(b).g === 'cx'; }).length;
+    return '<div class="rc-filters" role="group">' + [['all', 'Todas'], ['todo', 'Por llegar'], ['in', 'En el local'], ['done', 'Terminadas'], ['cx', 'Anuladas' + (cxN ? ' (' + cxN + ')' : '')]].map(function (f) {
+      return '<button type="button" class="ck-chip" data-fltbtn="' + f[0] + '" aria-pressed="' + (S.dayF === f[0]) + '">' + f[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  // Todo lo que se puede hacer con una reserva. Se usa en la ficha lateral.
+  function actionsOf(b) {
+    var a = {}, cancelled = b.status === 'cancelled' || b.status === 'no_show';
+    var add = function (g, act, label, cls, title) { (a[g] = a[g] || []).push('<button type="button" class="ad-btn' + (cls ? ' ' + cls : '') + '" data-act="' + act + '" data-id="' + b.id + '"' + (title ? ' title="' + title + '"' : '') + '>' + label + '</button>'); };
+    if (b.status === 'confirmed' && !b.arrived_at) add('go', 'arrive', 'Ha llegado');
+    if (b.status === 'confirmed' && !b.arrived_at && !b.bar_at) add('go', 'arrivebar', 'En la barra', 'is-ghost');
+    if (b.status === 'confirmed' || b.status === 'pending') add('go', 'seat', 'Sentar', b.arrived_at ? '' : 'is-ghost');
+    if (b.status === 'seated' && !b.dessert_at) add('go', 'dessert', 'Postre', 'is-ghost');
+    if (b.status === 'seated' && !b.bill_at) add('go', 'bill', 'Cuenta pedida');
+    if (b.status === 'seated') add('go', 'done', 'Terminada', b.bill_at ? '' : 'is-ghost');
+    if (b.status === 'completed' && !b.cleaned_at) add('go', 'clean', 'Mesa limpia');
+    if (!cancelled && b.status !== 'completed') { add('manage', 'edit', 'Editar / ampliar', 'is-ghost'); add('manage', 'move', 'Cambiar de mesa', 'is-ghost'); }
+    else add('manage', 'edit', 'Abrir completa', 'is-ghost');
+    if (b.status === 'seated') add('manage', 'unseat', 'Deshacer sentado', 'is-ghost', 'Si la sentaste sin querer: vuelve a Confirmada');
+    if (b.status === 'completed') add('manage', 'reseat', 'Volver a sentada', 'is-ghost', 'Si la liberaste sin querer');
+    if (b.grow_party && b.status === 'confirmed') add('manage', 'growcancel', 'Retirar ampliación', 'is-ghost');
+    if (b.status === 'confirmed') add('out', 'noshow', 'No vino', 'is-ghost');
+    // Con tarjeta de garantía, «No vino» cobra la penalización. Estas dos opciones sirven para cuando se acepta su excusa: no se cobra nada y la tarjeta queda liberada.
+    if (b.status === 'confirmed' && b.payment_status === 'guaranteed' && can('tables_charge')) add('out', 'noshowfree', 'No vino · sin cobrar', 'is-ghost');
+    if (b.payment_status === 'guaranteed' && can('tables_charge') && (b.status === 'no_show' || (b.status === 'cancelled' && b.late_cancel))) add('out', 'forgive', 'Perdonar: no cobrar', 'is-ghost');
+    if (!cancelled && b.status !== 'completed') { add('out', 'cancel', 'Anular', 'is-danger'); add('out', 'cancelrest', 'Anular por el restaurante', 'is-ghost', 'La anulamos nosotros: no se cobra nada ni cuenta como anulación del cliente'); }
+    if (can('tables_charge') && b.payment_status === 'guaranteed' && (b.status === 'no_show' || b.late_cancel || (b.status === 'confirmed' && new Date(b.starts_at).getTime() < Date.now()))) add('out', 'charge', 'Cobrar ' + eur(b.deposit_cents) + ' a la tarjeta', 'is-danger');
+    if ((b.payment_status === 'paid' || b.payment_status === 'retained' || b.payment_status === 'charged') && b.deposit_cents > 0) add('out', 'refund', 'Devolver fianza', 'is-ghost');
+    return a;
+  }
+  function contactLinks(b) {
+    var tel = String(b.phone || '').replace(/[^0-9+]/g, ''), wa = tel.replace(/\D/g, ''), out = '';
+    if (wa.length === 9 && /^[67]/.test(wa)) wa = '34' + wa;
+    if (tel) out += '<a class="ad-btn is-ghost" href="tel:' + esc(tel) + '">Llamar</a><a class="ad-btn is-ghost" href="https://wa.me/' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a>';
+    if (b.email) out += '<a class="ad-btn is-ghost" href="mailto:' + esc(b.email) + '?subject=' + encodeURIComponent('Tu reserva en ROCE · ' + b.ref) + '&body=' + encodeURIComponent('Hola ' + String(b.name || '').split(' ')[0] + ',\n\nSobre tu reserva ' + b.ref + ' (' + dayTimeLabel(b.starts_at) + ', ' + b.party + ' personas):\n\n') + '">Email</a>';
+    return out;
+  }
+  function detailHtml(b) {
+    var st = stateOf(b), a = actionsOf(b), n = noteOf(b) || {}, c = S.crmMap[ckey(b)] || {}, tn = tableNames(b), links = contactLinks(b), al = alText(b), tags = custTags(b, true), pay = payTags(b);
+    var fact = function (k, v) { return '<div><span>' + k + '</span><b>' + v + '</b></div>'; };
+    var hist = [c.visits ? c.visits + (c.visits === 1 ? ' visita' : ' visitas') : 'Primera vez', c.last_visit ? 'última ' + new Date(c.last_visit).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : '', c.no_shows ? c.no_shows + ' no-show' : '', c.spend_cents ? 'gasto ' + eur(c.spend_cents) : ''].filter(Boolean).join(' · ');
+    return '<header class="rc-dh is-' + st.k + '"><div class="rc-dh-top"><span class="rc-st">' + st.t + '</span><button type="button" class="rc-x" data-close aria-label="Cerrar">✕</button></div>' +
+      '<h2>' + (b.name ? esc(b.name) : 'Sin nombre') + '</h2><p>' + esc(dayTimeLabel(b.starts_at)) + ' · hasta las ' + hm(b.ends_at) + '</p></header>' +
+      '<div class="rc-facts">' + fact('Hora', hm(b.starts_at)) + fact('Personas', b.party) + fact('Mesa', tn ? esc(tn) : '—') + fact('Planta', esc(zoneName(b.zone_id))) + '</div>' +
+      (a.go ? '<div class="rc-go">' + a.go.join('') + '</div>' : '') +
+      (al ? '<p class="rc-alert">⚠ Alergias: ' + esc(al) + '</p>' : '') +
+      (n.blocked ? '<p class="rc-alert">⛔ Cliente bloqueado' + (n.blocked_reason ? ': ' + esc(n.blocked_reason) : '') + '</p>' : '') +
+      (b.grow_party && b.status === 'confirmed' ? '<p class="rc-alert">Ampliación a ' + b.grow_party + ' personas sin aceptar (garantía ' + eur(b.grow_deposit_cents) + '). Sigue contando ' + b.party + '.</p>' : '') +
+      (b.notes ? '<div class="rc-sec"><h3>Notas de la reserva</h3><p>' + esc(b.notes) + '</p></div>' : '') +
+      (n.note ? '<div class="rc-sec"><h3>Nota del cliente</h3><p>' + esc(n.note) + '</p></div>' : '') +
+      '<div class="rc-sec"><h3>Cliente</h3>' + (tags ? '<p class="rc-tags">' + tags + '</p>' : '') + '<p>' + esc([b.phone, b.email].filter(Boolean).join(' · ') || 'Sin datos de contacto') + '</p>' + (ckey(b) ? '<p class="ad-meta">' + hist + '</p>' : '') + (links ? '<div class="rc-btns">' + links + '</div>' : '') + '</div>' +
+      (pay ? '<div class="rc-sec"><h3>Pago y garantía</h3><p class="rc-tags">' + pay + '</p></div>' : '') +
+      (a.manage ? '<div class="rc-sec"><h3>Gestionar</h3><div class="rc-btns">' + a.manage.join('') + '</div></div>' : '') +
+      (a.out ? '<div class="rc-sec"><h3>No viene / anular</h3><div class="rc-btns">' + a.out.join('') + '</div></div>' : '') +
+      '<p class="rc-foot-ref">' + esc(b.ref) + (b.source === 'admin' ? ' · creada en el panel' : ' · reserva web') + (b.prescriber ? ' · prescriptor: ' + esc(presName(b.prescriber)) : '') + (b.reconfirmed_at ? ' · reconfirmada' : '') + '</p>';
+  }
+  function paintDetail() {
+    var d = S.drawer; if (!d) return;
+    if (!document.body.contains(d.el)) { S.drawer = null; return; }
+    var b = bk(d.id); if (!b) { S.drawer = null; d.el.remove(); return; }
+    var sheet = d.el.firstChild, top = sheet.scrollTop;
+    sheet.innerHTML = detailHtml(b); sheet.setAttribute('aria-label', 'Reserva de ' + (b.name || 'sin nombre')); sheet.scrollTop = top;
+  }
+  function openDetail(b) {
+    if (!b) return;
+    var m = A.ui.modal('', null, { sheet: 'rc-drawer' });
+    m.classList.add('rc-side');
+    S.drawer = { id: b.id, el: m };
+    paintDetail();
+    m.addEventListener('click', function (e) {
+      var t = e.target.closest('button[data-act]'); if (!t) return;
+      var cur = bk(t.dataset.id); if (!cur) return;
+      if (t.dataset.act === 'edit' || t.dataset.act === 'move') { m.remove(); S.drawer = null; }
+      runAct(cur, t.dataset.act, t);
+    });
+  }
+
   function plainText(x) { return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
   // Filtra la lista sin volver a pintar la pantalla (así no se pierde el foco al escribir).
   function applySearch() {
     var list = document.getElementById('mtList'), none = document.getElementById('mtQNone'); if (!list || !none) return;
     var q = plainText(S.dayQ), words = q.split(/\s+/).filter(Boolean), shown = 0, rows = list.querySelectorAll('li[data-q]');
     [].forEach.call(rows, function (li) {
-      var ok = words.length ? words.every(function (w) { return li.dataset.q.indexOf(w) !== -1; }) : (!li.dataset.cx || !!S.showCancelled);
+      var ok = words.length ? words.every(function (w) { return li.dataset.q.indexOf(w) !== -1; })
+        : (S.dayS === 'all' || li.dataset.svc === S.dayS) && (S.dayF === 'all' ? !li.dataset.cx : li.dataset.st === S.dayF);
       li.hidden = !ok; if (ok) shown++;
     });
+    // La cabecera de comida / cena solo sale si debajo queda alguna reserva, con su recuento.
+    [].forEach.call(list.querySelectorAll('li.rc-group'), function (h) {
+      var vis = [].filter.call(list.querySelectorAll('li[data-svc="' + h.dataset.group + '"]'), function (li) { return !li.hidden; });
+      h.hidden = !vis.length;
+      h.textContent = (h.dataset.group === 'lunch' ? 'Comida' : 'Cena') + ' · ' + vis.length + (vis.length === 1 ? ' reserva' : ' reservas');
+    });
     none.hidden = !(rows.length && !shown);
-    none.textContent = words.length ? 'Ninguna reserva de este día coincide con «' + S.dayQ.trim() + '».' : 'No hay reservas activas este día.';
+    none.textContent = words.length ? 'Ninguna reserva de este día coincide con «' + S.dayQ.trim() + '».' : 'No hay reservas con este filtro.';
   }
   root.addEventListener('input', function (e) { if (e.target.id === 'mtQ') { S.dayQ = e.target.value; applySearch(); } });
 
@@ -816,12 +989,10 @@
     var prevEl = root.querySelector('.mt-tl'), prevScroll = prevEl ? prevEl.scrollLeft : null;
     var prevMap = root.querySelector('.mt-scroll'), prevMapX = prevMap ? prevMap.scrollLeft : 0, prevMapKey = S.mapKey;
     var ae = document.activeElement, qSel = ae && ae.id === 'mtQ' ? [ae.selectionStart, ae.selectionEnd] : null;
-    if (S.dayQDate !== S.date) { S.dayQ = ''; S.dayQDate = S.date; qSel = null; }
+    if (S.dayQDate !== S.date) { S.dayQ = ''; S.dayF = 'all'; S.dayS = 'all'; S.dayQDate = S.date; qSel = null; }
     var bands = bandList(), band = curBand(); useBand(band);
     var iso = at(S.date, S.time);
-    var live = S.bookings.filter(function (b) { return b.status !== 'cancelled'; });
-    var covers = live.filter(holds).reduce(function (n, b) { return n + b.party; }, 0);
-    var deposits = S.bookings.filter(function (b) { return b.payment_status === 'paid'; }).reduce(function (n, b) { return n + b.deposit_cents; }, 0);
+    var plan = S.mode === 'map' || S.mode === 'timeline';
 
     var zones = S.zones.filter(function (z) { return S.tables.some(function (t) { return t.zone_id === z.id; }); });
     // El plano se recorta a donde hay mesas (con un margen) para que se vean grandes.
@@ -863,59 +1034,22 @@
       editBar(E) +
       '<p class="ad-meta mt-legend"><span class="mt-dot is-free"></span>Libre <span class="mt-dot is-booked"></span>Reservada <span class="mt-dot is-arrived"></span>Ha llegado <span class="mt-dot is-pending"></span>Pendiente de pago <span class="mt-dot is-seated"></span>En mesa <span class="mt-dot is-dessert"></span>Postre <span class="mt-dot is-bill"></span>Cuenta pedida <span class="mt-dot is-blocked"></span>Bloqueada · cada mesa muestra lo que la ocupa en algún momento de la franja. Si hay dos reservas en la misma mesa, sale partida en diagonal: una mitad para cada una.</p></div>';
 
-    /* Las anuladas no salen en la lista del día (solo ensucian); un botón las muestra si hace falta */
-    var cxN = S.bookings.filter(function (b) { return b.status === 'cancelled'; }).length, shownBk = S.bookings;   // las anuladas se ocultan en applySearch (al buscar sí salen)
-    var list = shownBk.length ? shownBk.map(function (b) {
-      var tn = bookingTables(b).map(function (t) { return t.name; }).join(' + ');
-      var cancelled = b.status === 'cancelled' || b.status === 'no_show';
-      var PSL = { paid: 'pagada', pending: 'sin pagar', refunded: 'devuelta', retained: 'retenida', guaranteed: 'tarjeta guardada', charging: 'cobrando…', charged: 'cobrada', released: 'tarjeta liberada' };
-      var pay = b.card_last4 && b.payment_status === 'guaranteed' ? '<span class="ad-tag is-green">Tarjeta ' + esc(b.card_brand || '') + ' ····' + esc(b.card_last4) + ' · garantía ' + eur(b.deposit_cents) + '</span>' :
-        b.deposit_cents > 0 && b.payment_status !== 'free' ? '<span class="ad-tag ' + (b.payment_status === 'paid' || b.payment_status === 'charged' ? 'is-green' : b.payment_status === 'pending' ? 'is-red' : '') + '">' + eur(b.deposit_cents) + ' · ' + (PSL[b.payment_status] || b.payment_status) + (b.late_cancel && b.payment_status === 'guaranteed' ? ' · anulada tarde' : '') + '</span>' : '';
-      pay += b.cancelled_by === 'restaurant' && b.status === 'cancelled' ? '<span class="ad-tag">Anulada por el restaurante</span>' : '';
-      pay += b.waive_reason ? '<span class="ad-tag is-green" title="' + esc(b.waive_reason) + '">Sin coste (excepción): ' + esc(b.waive_reason.length > 60 ? b.waive_reason.slice(0, 57) + '…' : b.waive_reason) + '</span>' : '';
-      var a = [];
-      if (b.status === 'confirmed' && !b.arrived_at) a.push('<button class="ad-btn is-small is-ghost" data-act="arrive" data-id="' + b.id + '">Ha llegado</button>');
-      if (b.status === 'confirmed' && !b.arrived_at && !b.bar_at) a.push('<button class="ad-btn is-small is-ghost" data-act="arrivebar" data-id="' + b.id + '">En la barra</button>');
-      if (b.status === 'confirmed' || b.status === 'pending') a.push('<button class="ad-btn is-small" data-act="seat" data-id="' + b.id + '">Sentar</button>');
-      if (b.status === 'seated' && !b.dessert_at) a.push('<button class="ad-btn is-small is-ghost" data-act="dessert" data-id="' + b.id + '">Postre</button>');
-      if (b.status === 'seated' && !b.bill_at) a.push('<button class="ad-btn is-small is-ghost" data-act="bill" data-id="' + b.id + '">Cuenta pedida</button>');
-      if (b.status === 'seated') a.push('<button class="ad-btn is-small" data-act="done" data-id="' + b.id + '">Terminada</button>');
-      if (b.status === 'seated') a.push('<button class="ad-btn is-small is-ghost" data-act="unseat" data-id="' + b.id + '" title="Si la sentaste sin querer: vuelve a Confirmada">Deshacer sentado</button>');
-      if (b.status === 'completed' && !b.cleaned_at) a.push('<button class="ad-btn is-small" data-act="clean" data-id="' + b.id + '">Mesa limpia</button>');
-      if (b.status === 'completed') a.push('<button class="ad-btn is-small is-ghost" data-act="reseat" data-id="' + b.id + '" title="Si la liberaste sin querer">Volver a sentada</button>');
-      if (b.status === 'confirmed') a.push('<button class="ad-btn is-small is-ghost" data-act="noshow" data-id="' + b.id + '">No vino</button>');
-      // Con tarjeta de garantía, «No vino» cobra la penalización. Estas dos opciones sirven para cuando se acepta su excusa: no se cobra nada y la tarjeta queda liberada.
-      if (b.status === 'confirmed' && b.payment_status === 'guaranteed' && can('tables_charge')) a.push('<button class="ad-btn is-small is-ghost" data-act="noshowfree" data-id="' + b.id + '">No vino · sin cobrar</button>');
-      if (b.payment_status === 'guaranteed' && can('tables_charge') && (b.status === 'no_show' || (b.status === 'cancelled' && b.late_cancel))) a.push('<button class="ad-btn is-small is-ghost" data-act="forgive" data-id="' + b.id + '">Perdonar: no cobrar</button>');
-      if (!cancelled && b.status !== 'completed') a.push('<button class="ad-btn is-small is-ghost" data-act="move" data-id="' + b.id + '">Cambiar de mesa</button>');
-      if (!cancelled && b.status !== 'completed') a.push('<button class="ad-btn is-small is-ghost" data-act="edit" data-id="' + b.id + '">Editar / ampliar</button>');
-      if (b.grow_party && b.status === 'confirmed') a.push('<button class="ad-btn is-small is-ghost" data-act="growcancel" data-id="' + b.id + '">Retirar ampliación</button>');
-      if (!cancelled && b.status !== 'completed') a.push('<button class="ad-btn is-small is-danger" data-act="cancel" data-id="' + b.id + '">Anular</button>');
-      if (!cancelled && b.status !== 'completed') a.push('<button class="ad-btn is-small is-ghost" data-act="cancelrest" data-id="' + b.id + '" title="La anulamos nosotros: no se cobra nada ni cuenta como anulación del cliente">Anular por el restaurante</button>');
-      if (can('tables_charge') && b.payment_status === 'guaranteed' && (b.status === 'no_show' || b.late_cancel || (b.status === 'confirmed' && new Date(b.starts_at).getTime() < Date.now()))) a.push('<button class="ad-btn is-small is-danger" data-act="charge" data-id="' + b.id + '">Cobrar ' + eur(b.deposit_cents) + ' a la tarjeta</button>');
-      if ((b.payment_status === 'paid' || b.payment_status === 'retained' || b.payment_status === 'charged') && b.deposit_cents > 0) a.push('<button class="ad-btn is-small is-ghost" data-act="refund" data-id="' + b.id + '">Devolver fianza</button>');
-      if (!cancelled && b.phone) a.push('<a class="ad-btn is-small is-ghost" href="tel:' + esc(String(b.phone).replace(/[^0-9+]/g, '')) + '">Llamar</a>');
-      if (!cancelled && b.email) a.push('<a class="ad-btn is-small is-ghost" href="mailto:' + esc(b.email) + '?subject=' + encodeURIComponent('Tu reserva en ROCE · ' + b.ref) + '&body=' + encodeURIComponent('Hola ' + String(b.name || '').split(' ')[0] + ',\n\nSobre tu reserva ' + b.ref + ' (' + dayTimeLabel(b.starts_at) + ', ' + b.party + ' personas):\n\n') + '">Escribir email</a>');
-      return '<li class="ad-card mt-bk' + (cancelled ? ' is-past' : '') + '"' + (b.status === 'cancelled' ? ' data-cx="1"' : '') + ' data-q="' + esc(plainText([b.name, b.email, b.ref, b.phone].join(' ')) + ' ' + String(b.phone || '').replace(/\D/g, '')) + '"><div class="ad-date"><b>' + hm(b.starts_at) + '</b><span>' + b.party + ' p.</span></div>' +
-        '<div><div class="ad-name">' + (b.name ? esc(b.name) : '<i>Sin nombre</i>') + ' <span class="ad-tag ' + (b.status === 'seated' ? 'is-green' : b.status === 'cancelled' || b.status === 'no_show' ? 'is-red' : '') + '">' + esc(ST[b.status] || b.status) + '</span>' + (b.kind && b.kind !== 'normal' ? '<span class="ad-tag">' + esc(BK_KIND[b.kind] || b.kind) + '</span>' : '') + trTag(b) + tierTag(tierOf((S.crmMap[ckey(b)] || {}).visits, (S.crmMap[ckey(b)] || {}).spend_cents)) + (b.reconfirmed_at && b.status !== 'cancelled' ? '<span class="ad-tag is-green">Reconfirmada</span>' : '') + (b.bar_at && b.status === 'confirmed' ? '<span class="ad-tag">En la barra ' + hm(b.bar_at) + '</span>' : '') + (b.bill_at && b.status === 'seated' ? '<span class="ad-tag">Cuenta pedida ' + hm(b.bill_at) + '</span>' : '') + (b.status === 'completed' && !b.cleaned_at ? '<span class="ad-tag is-red">Limpiar mesa</span>' : '') + (b.arrived_at && b.status !== 'cancelled' ? '<span class="ad-tag is-green">Llegó ' + hm(b.arrived_at) + '</span>' : '') + (b.dessert_at && b.status === 'seated' ? '<span class="ad-tag">Postre ' + hm(b.dessert_at) + '</span>' : '') + (b.prescriber ? '<span class="ad-tag">Prescriptor: ' + esc(presName(b.prescriber)) + '</span>' : '') + (b.spend_cents != null ? '<span class="ad-tag">Gasto ' + eur(b.spend_cents) + '</span>' : '') + (noteOf(b) && noteOf(b).blocked ? '<span class="ad-tag is-red">Cliente bloqueado</span>' : '') + (noteOf(b) && noteOf(b).customer_type === 'empresa' ? '<span class="ad-tag">Empresa' + (noteOf(b).company ? ': ' + esc(noteOf(b).company) : '') + (noteOf(b).balance_cents ? ' · saldo ' + eur(noteOf(b).balance_cents) : '') + '</span>' : '') + (noteOf(b) && noteOf(b).customer_type === 'grupo' ? '<span class="ad-tag">Consumo interno</span>' : '') + tagsOf(b).map(tagHtml).join('') + pay + '</div>' +
-        '<div class="ad-meta">' + esc(zoneName(b.zone_id)) + (tn ? ' · mesa ' + esc(tn) + ' (' + seatsOf(b) + ' plazas' + (b.party > seatsOf(b) ? ' · faltan ' + (b.party - seatsOf(b)) : '') + ')' : '') + ' · ' + esc(b.ambience === 'night' ? 'Restaurant & Cocktails' : 'Coffee, Bakery & Kitchen') + (b.source === 'admin' ? ' · creada en el panel' : '') + '</div>' +
-        '<div class="ad-meta">' + esc(b.phone) + (b.email ? ' · ' + esc(b.email) : '') + ' · ' + esc(b.ref) + '</div>' +
-        (b.grow_party && b.status === 'confirmed' ? '<div class="ad-meta"><span class="ad-tag is-red">Ampliación a ' + b.grow_party + ' p. sin aceptar</span> garantía ' + eur(b.grow_deposit_cents) + ' · sigue contando ' + b.party + '</div>' : '') +
-        (b.notes ? '<div class="ad-meta">“' + esc(b.notes) + '”</div>' : '') + (noteOf(b) && noteOf(b).note ? '<div class="ad-meta">Nota del cliente: ' + esc(noteOf(b).note) + '</div>' : '') + '</div>' +
-        '<div class="ad-actions">' + bookingActions(a) + '</div></li>';
-    }).join('') : '<li class="ad-empty">No hay reservas este día.</li>';
+    var listBlock = '<div class="rc-listhead">' + (S.mode === 'list' ? '' : '<h2 class="ad-sub">Reservas del día</h2>') +
+      '<input type="search" id="mtQ" class="mt-q" placeholder="Buscar por nombre, teléfono, email o mesa" aria-label="Buscar en las reservas del día" autocomplete="off" value="' + esc(S.dayQ || '') + '">' + filtersHtml() + '</div>' +
+      '<p class="ad-empty" id="mtQNone" hidden></p><ul class="rc-list" id="mtList">' + listHtml() + '</ul>';
+    var planBar = '<div class="ad-bar mt-mapbar"><div class="mt-zones" role="group">' + zones.map(function (z) { return '<button type="button" class="ck-chip" data-zone="' + z.id + '" aria-pressed="' + (z.id === S.zone) + '">' + esc(z.name_es) + '</button>'; }).join('') + '</div>' +
+      '<button type="button" class="ad-btn is-small ' + (S.join ? '' : 'is-ghost') + '" id="mtJoin">' + (S.join ? 'Terminar de juntar' : 'Juntar mesas') + '</button>' +
+      (S.mode === 'map' ? '<span class="mt-time"><button type="button" class="ad-btn is-ghost is-small" data-tstep="-1" aria-label="Franja anterior">‹</button><label>Franja <select id="mtTime">' + bands.map(function (x) { return '<option value="' + bandKey(x) + '"' + (bandKey(x) === S.band ? ' selected' : '') + '>' + esc(bandText(x)) + '</option>'; }).join('') + '</select></label><button type="button" class="ad-btn is-ghost is-small" data-tstep="1" aria-label="Franja siguiente">›</button>' + (can('tables_config') ? '<button type="button" class="ad-btn is-ghost is-small" id="mtBands">Personalizar franjas</button>' : '') + '</span>' : '') + '</div>';
 
     body.innerHTML =
-      '<div class="ad-bar"><div class="mt-day"><button class="ad-btn is-ghost is-small" data-dayn="-1" aria-label="Día anterior">←</button>' +
+      '<div class="rc-top"><div class="rc-title"><h2 class="mt-date">' + esc(dayLabel(S.date)) + '</h2><div class="mt-day"><button class="ad-btn is-ghost is-small" data-dayn="-1" aria-label="Día anterior">←</button>' +
       '<input type="date" id="mtDate" aria-label="Día" value="' + S.date + '"><button class="ad-btn is-ghost is-small" data-dayn="1" aria-label="Día siguiente">→</button>' +
-      '<button class="ad-btn is-ghost is-small" data-dayn="0">Hoy</button></div>' +
-      '<span class="mt-topbtns">' + (can('tables_blocks') ? '<button class="ad-btn is-ghost" id="mtHold" type="button">Bloquear mesa</button>' : '') + '<button class="ad-btn is-ghost" id="mtPrint" type="button">Imprimir día</button><button class="ad-btn" id="mtNew" type="button">+ Nueva reserva</button></span></div>' +
-      '<h2 class="mt-date">' + esc(dayLabel(S.date)) + '</h2><div class="mt-kpis"><div><b>' + live.length + '</b><span>' + (live.length === 1 ? 'reserva' : 'reservas') + '</span></div><div><b>' + covers + '</b><span>comensales</span></div>' + (deposits ? '<div><b>' + eur(deposits) + '</b><span>fianzas cobradas</span></div>' : '') + '</div>' +
-      '<div class="mt-vtoggle" role="group"><button type="button" class="ck-chip" data-mode="timeline" aria-pressed="' + (S.mode === 'timeline') + '">Línea de tiempo</button><button type="button" class="ck-chip" data-mode="map" aria-pressed="' + (S.mode === 'map') + '">Mapa</button><button type="button" class="ck-chip" data-mode="hours" aria-pressed="' + (S.mode === 'hours') + '">Por horas</button></div>' +
-      '<div class="ad-bar mt-mapbar"><div class="mt-zones" role="group">' + zones.map(function (z) { return '<button type="button" class="ck-chip" data-zone="' + z.id + '" aria-pressed="' + (z.id === S.zone) + '">' + esc(z.name_es) + '</button>'; }).join('') + '</div>' +
-      '<button type="button" class="ad-btn is-small ' + (S.join ? '' : 'is-ghost') + '" id="mtJoin">' + (S.join ? 'Terminar de juntar' : 'Juntar mesas') + '</button>' +
-      (S.mode === 'map' ? '<span class="mt-time"><button type="button" class="ad-btn is-ghost is-small" data-tstep="-1" aria-label="Franja anterior">‹</button><label>Franja <select id="mtTime">' + bands.map(function (x) { return '<option value="' + bandKey(x) + '"' + (bandKey(x) === S.band ? ' selected' : '') + '>' + esc(bandText(x)) + '</option>'; }).join('') + '</select></label><button type="button" class="ad-btn is-ghost is-small" data-tstep="1" aria-label="Franja siguiente">›</button>' + (can('tables_config') ? '<button type="button" class="ad-btn is-ghost is-small" id="mtBands">Personalizar franjas</button>' : '') + '</span>' : '') + '</div>' +
-      (S.join ? joinBar() : '') + (S.mode === 'hours' ? hoursView() : arrivalsStrip() + (S.mode === 'map' ? map + bandBookings(iso) : timeline())) + '<h2 class="ad-sub">Reservas del día</h2><input type="search" id="mtQ" class="mt-q" placeholder="Buscar por nombre, teléfono o email" aria-label="Buscar en las reservas del día" autocomplete="off" value="' + esc(S.dayQ || '') + '"><p class="ad-empty" id="mtQNone" hidden></p>' + (cxN ? '<p class="mt-cx"><button type="button" class="ad-btn is-small is-ghost" id="mtShowCx">' + (S.showCancelled ? 'Ocultar anuladas' : 'Mostrar anuladas (' + cxN + ')') + '</button></p>' : '') + '<ul class="ad-list" id="mtList">' + list + '</ul>' + appDayBox();
+      '<button class="ad-btn is-ghost is-small" data-dayn="0">Hoy</button></div></div>' +
+      '<span class="mt-topbtns">' + (can('tables_blocks') ? '<button class="ad-btn is-ghost" id="mtHold" type="button">Bloquear mesa</button>' : '') + '<button class="ad-btn is-ghost" id="mtPrint" type="button">Imprimir día</button><button class="ad-btn rc-new-btn" id="mtNew" type="button">+ Nueva reserva</button></span></div>' +
+      weekHtml() + summaryHtml() +
+      '<div class="mt-vtoggle" role="group">' + [['list', 'Lista'], ['map', 'Mapa'], ['timeline', 'Línea de tiempo'], ['hours', 'Por horas']].map(function (v) { return '<button type="button" class="ck-chip" data-mode="' + v[0] + '" aria-pressed="' + (S.mode === v[0]) + '">' + v[1] + '</button>'; }).join('') + '</div>' +
+      (plan ? planBar + (S.join ? joinBar() : '') + arrivalsStrip() + (S.mode === 'map' ? map + bandBookings(iso) : timeline()) : S.mode === 'hours' ? hoursView() : '') +
+      listBlock + appDayBox() + '<button type="button" class="ad-btn rc-fab" data-newbk="1">+ Nueva reserva</button>';
     applySearch();
     var sc = body.querySelector('.mt-scroll'); S.mapKey = S.date + S.zone; if (sc && prevMapKey === S.mapKey) sc.scrollLeft = prevMapX;
     if (qSel) { var qi = document.getElementById('mtQ'); qi.focus({ preventScroll: true }); try { qi.setSelectionRange(qSel[0], qSel[1]); } catch (x) { /* sin selección */ } }
@@ -930,6 +1064,9 @@
         tlEl.scrollLeft = Math.max(0, target - 60); S.tlKey = key;
       }
     }
+    var strip = body.querySelector('.rc-week'), sel = strip && strip.querySelector('[aria-pressed="true"]');
+    if (sel) strip.scrollLeft = Math.max(0, sel.offsetLeft - strip.offsetLeft - (strip.clientWidth - sel.offsetWidth) / 2);
+    paintDetail();
   }
 
   // La marca de "ahora" avanza sola mientras el panel está abierto.
@@ -1167,8 +1304,7 @@
   var LIVE_T = ['table_bookings', 'table_booking_tables', 'dining_blocks', 'app_orders', 'dining_waitlist', 'dining_accounts', 'dining_account_moves', 'dining_customer_notes', 'dining_closures'].concat(CFG_T);
   function liveBusy() {
     if (document.hidden || S.busy || S.edit || !root.offsetParent) return true;
-    if (document.querySelector('.ad-modal:not([hidden])')) return true;   // (las ventanas fijas de index.html están siempre en la página, ocultas con [hidden])
-    if (root.querySelector('.mt-menu[open]')) return true;
+    if (document.querySelector('.ad-modal:not([hidden]):not(.rc-side)')) return true;   // la ficha lateral sí se actualiza en directo   // (las ventanas fijas de index.html están siempre en la página, ocultas con [hidden])
     if (typeof tdrag !== 'undefined' && tdrag) return true;
     var ae = document.activeElement; if (ae && ae.id !== 'mtQ' && root.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return true;
     return false;
@@ -1239,7 +1375,12 @@
     if (t.dataset.dayn != null) { S.date = t.dataset.dayn === '0' ? today() : addDays(S.date, +t.dataset.dayn); S.time = ''; return void enter(); }
     if (t.dataset.zone) { S.zone = t.dataset.zone; S.sel = []; return void render(); }
     if (t.dataset.mode) { S.mode = t.dataset.mode; return void render(); }
-    if (t.dataset.bid) { if (S.justMoved) return; var bb = bk(t.dataset.bid); if (bb) openEdit(bb); return; }
+    if (t.dataset.bid) { if (S.justMoved) return; return void openDetail(bk(t.dataset.bid)); }
+    if (t.dataset.open) return void openDetail(bk(t.dataset.open));
+    if (t.dataset.newbk) return void openNew({});
+    if (t.dataset.goday) { S.date = t.dataset.goday; S.time = ''; return void enter(); }
+    if (t.dataset.fltbtn) { S.dayF = S.dayF === t.dataset.fltbtn && t.classList.contains('rc-tile') ? 'all' : t.dataset.fltbtn; return void render(); }
+    if (t.dataset.svcbtn) { S.dayS = S.dayS === t.dataset.svcbtn ? 'all' : t.dataset.svcbtn; return void render(); }
     if (t.dataset.rowtable) {
       if (!S.join) return;
       var rid = t.dataset.rowtable, ri = S.sel.indexOf(rid); if (ri === -1) S.sel.push(rid); else S.sel.splice(ri, 1);
@@ -1263,7 +1404,6 @@
     if (t.dataset.rot != null && S.edit && S.edit.sel) { var cr = tcur(S.edit.sel).rot, dd = +t.dataset.rot, nr = t.dataset.rot === '0' ? 0 : (((cr + dd) % 360) + 360) % 360; setCh(S.edit.sel, { rot: nr }); return void render(); }
     if (t.id === 'mtHold') return void openHold({});
     if (t.id === 'mtBands') return void editBands();
-    if (t.id === 'mtShowCx') { S.showCancelled = !S.showCancelled; return void render(); }
     if (t.id === 'mtNew') return void openNew({});
     if (t.id === 'mtPrint') return void printDay();
     if (t.dataset.table && S.edit) { S.edit.sel = t.dataset.table; S.edit.csel = ''; return void render(); }
@@ -1276,15 +1416,19 @@
       }
       if (o.state === 'free') return void openNew({ table: tb });
       if (o.list.length > 1) return void chooseBooking(tb, o);
-      if (o.booking) return void openEdit(o.booking);
+      if (o.booking) return void openDetail(o.booking);
       if (o.block) {
         if (can('tables_blocks') && o.block.id) { if (confirm('Mesa bloqueada: ' + (o.block.note || 'sin motivo') + '.\n\n¿Quitar el bloqueo? Volverá a poder reservarse.')) api('dining_blocks?id=eq.' + o.block.id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { return done('Bloqueo quitado.'); }).catch(fail); return; }
         flash('Mesa bloqueada: ' + (o.block.note || 'sin motivo') + '.', 'error');
       }
       return;
     }
-    var id = t.dataset.id, act = t.dataset.act; if (!act) return;
-    var b = bk(id); if (!b) return;
+    var act = t.dataset.act; if (!act) return;
+    var bAct = bk(t.dataset.id); if (bAct) runAct(bAct, act, t);
+  });
+  // Acciones de servicio sobre una reserva (desde la lista o desde la ficha lateral).
+  function runAct(b, act, t) {
+    var id = b.id;
     if (act === 'seat') {
       if (b.status === 'pending' && b.deposit_cents > 0 && !confirm('La fianza de ' + eur(b.deposit_cents) + ' no está pagada. ¿Sentarlos igualmente? Se confirma la reserva sin fianza.')) return;
       patch(id, { status: 'seated', arrived_at: b.arrived_at || new Date().toISOString(), hold_until: new Date(Date.now() + 864e5).toISOString() }).then(function () { return done(); }).catch(fail);
@@ -1338,7 +1482,7 @@
         if (confirm('El banco no ha podido devolverla: ' + x.message + '\n\n¿La has devuelto ya a mano en el portal del banco? Acepta para registrarla como devuelta.')) refund(id, true).then(function () { return done('Registrada como devuelta.'); }).catch(fail);
       });
     }
-  });
+  }
   function fail(e) { flash(errText(e), 'error'); }
   // Excepción sin coste: siempre con el porqué escrito (queda en la reserva y en el historial).
   function askWaive(title, text, ok, again) {
@@ -1539,40 +1683,74 @@
     if (pre.tables && pre.tables.length) pre.table = pre.tables[0];
     var preIds = pre.tables && pre.tables.length ? pre.tables.map(function (t) { return t.id; }) : (pre.table ? [pre.table.id] : []);
     var svc = S.services.filter(function (s) { return s.active; });
-    var zone = pre.table ? pre.table.zone_id : S.zone;
+    // Desde la lista se propone el restaurante; desde el plano o la línea de tiempo, la planta que se está viendo.
+    var onPlan = S.mode === 'map' || S.mode === 'timeline';
+    var zone = pre.table ? pre.table.zone_id : onPlan ? S.zone : (S.zones.filter(function (z) { return z.id === 'alta'; })[0] ? 'alta' : S.zone);
     var optsT = timeOptions();
-    var html = '<h2>Nueva reserva</h2><p class="ad-msg is-error" id="nwMsg" hidden></p><form id="nwForm"><div class="ad-grid">' +
-      '<label class="ad-field"><span>Día</span><input type="date" id="nwDate" value="' + S.date + '" required></label>' +
-      '<div class="ad-field"><span>Hora</span><div id="nwTimeBox"></div><label class="mt-check mt-free"><input type="checkbox" id="nwFree"> Otra hora (fuera del horario de la web)</label></div>' +
-      '<label class="ad-field"><span>Personas</span><input type="number" id="nwParty" min="1" max="60" value="' + (pre.tables && pre.tables.length > 1 ? pre.tables.reduce(function (n, t) { return n + t.seats_max; }, 0) : pre.table ? Math.min(pre.table.seats_max, 2) : 2) + '" required></label>' +
-      '<label class="ad-field"><span>Zona</span><select id="nwZone">' + S.zones.map(function (z) { return '<option value="' + z.id + '"' + (z.id === zone ? ' selected' : '') + '>' + esc(z.name_es) + (z.deposit_cents && z.payment_mode !== 'none' ? (z.payment_mode === 'card' ? ' · garantía ' : ' · fianza ') + eur(z.deposit_cents) : '') + '</option>'; }).join('') + '</select></label>' +
-      '<div class="ad-field"><span>Turno (según zona y hora)</span><div class="mt-svcname" id="nwSvcName">—</div><input type="hidden" id="nwSvc"></div>' +
-      '<label class="ad-field"><span>Nombre (opcional)</span><input type="text" id="nwName" maxlength="80" placeholder="Sin nombre"></label>' +
-      '<label class="ad-field"><span>Teléfono</span><input type="tel" id="nwPhone"></label>' +
-      '<label class="ad-field"><span>Email</span><input type="email" id="nwEmail" placeholder="para enviarle la confirmación"></label>' +
-      '<div class="ad-field full mt-sugg-wrap"><div class="mt-sugg" id="nwSugg" role="listbox" hidden></div><p class="mt-known" id="nwKnown" hidden></p></div>' +
-      '<label class="ad-field"><span>Duración de la mesa (min)</span><input type="number" id="nwDur" min="15" max="600" step="5"></label>' +
-      '<p class="ad-hint full mt-durhint" id="nwDurHint"></p>' +
-      '</div>' +
-      '<div class="ad-field"><span>Mesas</span><label class="mt-pick"><input type="radio" name="nwAuto" value="auto" checked> Asignar automáticamente</label>' +
-      '<label class="mt-pick"><input type="radio" name="nwAuto" value="manual"' + (pre.table ? ' checked' : '') + '> Elegir mesas</label><div id="nwMap"></div><details class="mt-more" id="nwPicksBox"><summary>Elegir de la lista</summary><div class="mt-picks" id="nwPicks"></div></details></div>' +
-      '<details class="mt-more"><summary>Tipo de reserva y cobro</summary><div class="ad-grid">' +
+    var party0 = pre.tables && pre.tables.length > 1 ? pre.tables.reduce(function (n, t) { return n + t.seats_max; }, 0) : pre.table ? Math.min(pre.table.seats_max, 2) : 2;
+    var zonesNw = S.zones.filter(function (z) { return z.id === zone || S.tables.some(function (t) { return t.zone_id === z.id && t.active; }); });
+    var dayChips = '';
+    for (var di = 0; di < 7; di++) {
+      var dd = addDays(today(), di), dt = new Date(dd + 'T12:00:00Z');
+      dayChips += '<button type="button" class="rc-day" data-nwday="' + dd + '" aria-pressed="false"><span>' + (di === 0 ? 'hoy' : di === 1 ? 'mañana' : new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', weekday: 'short' }).format(dt)) + '</span><b>' + dt.getUTCDate() + '</b></button>';
+    }
+    var html = '<header class="rc-nh"><h2>Nueva reserva</h2><button type="button" class="rc-x" data-close aria-label="Cerrar">✕</button></header><p class="ad-msg is-error" id="nwMsg" hidden></p><form id="nwForm">' +
+      '<div class="rc-cols"><section class="rc-col"><h3>Cuándo y cuántos</h3>' +
+      '<div class="rc-week is-form">' + dayChips + '</div>' +
+      '<label class="rc-otherday">Otra fecha <input type="date" id="nwDate" value="' + S.date + '" required></label>' +
+      '<div class="rc-lbl">Personas</div><div class="rc-stepper"><button type="button" data-step="-1" aria-label="Una persona menos">−</button><input type="number" id="nwParty" min="1" max="60" inputmode="numeric" value="' + party0 + '" required aria-label="Personas"><button type="button" data-step="1" aria-label="Una persona más">+</button></div>' +
+      '<div class="rc-quick">' + [2, 3, 4, 5, 6, 8].map(function (n) { return '<button type="button" data-party="' + n + '">' + n + '</button>'; }).join('') + '</div>' +
+      '<div class="rc-lbl">Planta</div><div class="rc-seg" id="nwZoneSeg">' + zonesNw.map(function (z) { return '<button type="button" data-nwzone="' + z.id + '" aria-pressed="false">' + esc(z.name_es) + '</button>'; }).join('') + '</div>' +
+      '<select id="nwZone" hidden>' + S.zones.map(function (z) { return '<option value="' + z.id + '"' + (z.id === zone ? ' selected' : '') + '>' + esc(z.name_es) + '</option>'; }).join('') + '</select>' +
+      '<div class="rc-lbl">Hora <small>plazas libres a cada hora</small></div><div id="nwSlots"></div><div id="nwTimeBox"></div><label class="mt-check mt-free"><input type="checkbox" id="nwFree"> Otra hora (fuera del horario de la web)</label>' +
+      '<div id="nwSvcName" hidden></div><input type="hidden" id="nwSvc">' +
+      '<label class="rc-dur">Duración <input type="number" id="nwDur" min="15" max="600" step="5"> min</label><p class="ad-hint mt-durhint" id="nwDurHint"></p>' +
+      '</section>' +
+      '<section class="rc-col"><h3>Quién</h3>' +
+      '<label class="ad-field"><span>Nombre</span><input type="text" id="nwName" maxlength="80" placeholder="Escribe para buscar un cliente" autocomplete="off"></label>' +
+      '<div class="mt-sugg-wrap"><div class="mt-sugg" id="nwSugg" role="listbox" hidden></div><p class="mt-known" id="nwKnown" hidden></p></div>' +
+      '<label class="ad-field"><span>Teléfono</span><input type="tel" id="nwPhone" autocomplete="off"></label>' +
+      '<label class="ad-field"><span>Email</span><input type="email" id="nwEmail" placeholder="para enviarle la confirmación" autocomplete="off"></label>' +
+      '<label class="ad-field"><span>Prescriptor <b style="color:var(--red)">(obligatorio)</b></span><select id="nwPres" required>' + presOptions('', 'Elige prescriptor…') + '</select></label>' +
+      '<label class="ad-field"><span>Notas</span><textarea id="nwNotes" maxlength="500" placeholder="Ocasión, detalles…"></textarea></label>' +
+      '<label class="mt-check rc-seated"><input type="checkbox" id="nwSeated"> Ya está aquí: sentar ahora</label>' +
+      '</section></div>' +
+      '<details class="mt-more"' + (pre.table ? ' open' : '') + '><summary>Mesas <em id="nwMesaSum"></em></summary><div class="ad-field"><div class="rc-seg is-radio"><label><input type="radio" name="nwAuto" value="auto"' + (pre.table ? '' : ' checked') + '><span>Automática</span></label>' +
+      '<label><input type="radio" name="nwAuto" value="manual"' + (pre.table ? ' checked' : '') + '><span>Elegir en el plano</span></label></div><div id="nwMap"></div><details class="mt-more" id="nwPicksBox"><summary>Elegir de la lista</summary><div class="mt-picks" id="nwPicks"></div></details></div></details>' +
+      '<details class="mt-more"><summary>Cobro y tipo de reserva <em id="nwPaySum"></em></summary><div class="ad-grid">' +
       '<label class="ad-field"><span>Tipo de reserva</span><select id="nwKind"><option value="normal">Reserva normal</option><option value="walkin">Walk-in (sin reserva previa)</option><option value="group">Grupo</option><option value="private">Comida / evento privado</option></select></label>' +
       '<label class="ad-field"><span>Garantía / cobro</span><select id="nwType"><option value="free">Gratuita (queda confirmada al momento)</option><option value="card">Con tarjeta de garantía (no se cobra; se le envía un email)</option><option value="deposit">Con cobro / fianza (se le envía un email para pagar)</option><option value="transfer">Transferencia bancaria (queda confirmada; el pago se marca aparte)</option></select></label>' +
       '<label class="ad-field" id="nwAmtRow"><span>Importe total (€)</span><input type="number" id="nwAmt" min="1" step="0.5" value="20"></label>' +
       '<label class="ad-field" id="nwTrStRow" hidden><span>Estado de la transferencia</span><select id="nwTrSt"><option value="pending">Pendiente</option><option value="paid">Pagado</option></select></label>' +
       '<div class="ad-field full" id="nwTrFileRow" hidden><span>Comprobante de pago <b style="color:var(--red)">(obligatorio para marcar como pagado)</b></span><input type="file" id="nwTrFile" accept="image/jpeg,image/png,image/webp,application/pdf"></div>' +
       '</div><p class="ad-hint" id="nwTypeNote" style="margin:0.2rem 0 0.8rem"></p></details>' +
-      '<details class="mt-more"><summary>Alergias, etiquetas y notas</summary>' +
-      '<div class="ad-field"><span>Alergias, intolerancias y etiquetas</span>' + chips('nwAl', []) + '</div>' +
-      '<label class="ad-field"><span>Notas</span><textarea id="nwNotes" maxlength="500" placeholder="Ocasión, detalles…"></textarea></label>' +
-      '</details>' +
-      '<details class="mt-more" open><summary>Prescriptor</summary><div class="ad-grid">' +
-      '<label class="ad-field"><span>Prescriptor <b style="color:var(--red)">(obligatorio)</b></span><select id="nwPres" required>' + presOptions('', 'Elige prescriptor…') + '</select></label>' +
-      '</div></details>' +
-      '<label class="mt-check"><input type="checkbox" id="nwSeated"> Sentar ahora (cliente que ya está aquí)</label>' +
-      '<div class="mt-foot"><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button>' + (can('tables_blocks') ? '<button type="button" class="ad-btn is-ghost" id="nwHold" title="Retener la mesa sin crear la reserva">Bloquear mesa</button>' : '') + '<button type="submit" class="ad-btn" id="nwGo">Crear reserva</button></div></form>';
-    modal(html, function (m) {
+      '<details class="mt-more"><summary>Alergias y etiquetas</summary><div class="ad-field">' + chips('nwAl', []) + '</div></details>' +
+      '<div class="rc-sum"><div><b id="nwSum1"></b><span id="nwSum2"></span></div><div class="rc-sum-btns">' + (can('tables_blocks') ? '<button type="button" class="ad-btn is-ghost" id="nwHold" title="Retener la mesa sin crear la reserva">Bloquear mesa</button>' : '') + '<button type="submit" class="ad-btn" id="nwGo">Crear reserva</button></div></div></form>';
+
+    // Reservas y bloqueos del día que se está eligiendo (para las plazas libres y las mesas ocupadas).
+    var days = {};
+    days[S.date] = { rows: S.bookings, blocks: S.blocks };
+    function loadOther(date, done) {
+      if (days[date]) return;
+      days[date] = { rows: [], blocks: [], loading: true };
+      var from = A.madridToISO(date + 'T05:00'), to = A.madridToISO(addDays(date, 1) + 'T05:00');
+      Promise.all([
+        api('table_bookings?select=*,table_booking_tables(table_id)&starts_at=gte.' + encodeURIComponent(from) + '&starts_at=lt.' + encodeURIComponent(to) + '&order=starts_at'),
+        api('dining_blocks?select=*&starts_at=lt.' + encodeURIComponent(to) + '&ends_at=gt.' + encodeURIComponent(from) + '&order=starts_at')
+      ]).then(function (r) { days[date] = { rows: r[0] || [], blocks: r[1] || [] }; done(); }).catch(function () { delete days[date]; });
+    }
+    function freeSeats(date, zid, time, durMin) {
+      var d = days[date]; if (!d || d.loading) return null;
+      var st = new Date(at(date, time)).getTime(), en = st + durMin * 60000;
+      var hits = function (x) { return new Date(x.starts_at).getTime() < en && new Date(x.ends_at).getTime() > st; };
+      var busy = {};
+      d.rows.forEach(function (b) { if (holds(b) && hits(b)) (b.table_booking_tables || []).forEach(function (x) { busy[x.table_id] = 1; }); });
+      var zoneBlocked = false;
+      d.blocks.forEach(function (k) { if (k.zone_id === zid && hits(k)) { if (!k.table_ids) zoneBlocked = true; else k.table_ids.forEach(function (id) { busy[id] = 1; }); } });
+      if (zoneBlocked) return 0;
+      return S.tables.filter(function (t) { return t.zone_id === zid && t.active && !busy[t.id]; }).reduce(function (n, t) { return n + t.seats_max; }, 0);
+    }
+    A.ui.modal(html, function (m) {
       var q = function (id) { return m.querySelector('#' + id); };
       function pickSvc() {
         // El turno viene dado: la zona decide el espacio (alta = Restaurant & Cocktails, baja = Coffee, Bakery & Kitchen)
@@ -1615,16 +1793,18 @@
         var auto = m.querySelector('input[name="nwAuto"]:checked').value === 'auto';
         q('nwPicksBox').hidden = auto; q('nwMap').hidden = auto; if (auto) return;
         var starts = at(q('nwDate').value, q('nwTime').value), sv = S.services.filter(function (x) { return x.id === q('nwSvc').value; })[0], ends = new Date(new Date(starts).getTime() + (+q('nwDur').value || (sv ? sv.duration_min : 90)) * 60000).toISOString();
-        // Ocupadas: según las reservas y bloqueos ya cargados del día (si es otro día, el servidor lo comprueba al crear).
-        var busy = S.tables.filter(function (t) { return S.bookings.some(function (b) { return holds(b) && (b.table_booking_tables || []).some(function (x) { return x.table_id === t.id; }) && b.starts_at < ends && b.ends_at > starts; }); }).map(function (t) { return t.id; });
+        // Ocupadas: según las reservas del día elegido (el servidor lo vuelve a comprobar al crear).
+        var dayRows = (days[q('nwDate').value] || { rows: [] }).rows;
+        var busy = S.tables.filter(function (t) { return dayRows.some(function (b) { return holds(b) && (b.table_booking_tables || []).some(function (x) { return x.table_id === t.id; }) && b.starts_at < ends && b.ends_at > starts; }); }).map(function (t) { return t.id; });
         var keep = [].map.call(q('nwPicks').querySelectorAll('input:checked'), function (i) { return i.value; });
         if (!keep.length) keep = preIds;
         q('nwPicks').innerHTML = tablesPicker(q('nwZone').value, keep, busy);
         drawNw();
       }
-      function drawNw() { pickMapDraw(q('nwMap'), q('nwPicks'), q('nwZone').value, null, function () { var st = at(q('nwDate').value, q('nwTime').value), sv = S.services.filter(function (x) { return x.id === q('nwSvc').value; })[0]; return [st, new Date(new Date(st).getTime() + (+q('nwDur').value || (sv ? sv.duration_min : 90)) * 60000).toISOString()]; }); }
+      function drawNw() { pickMapDraw(q('nwMap'), q('nwPicks'), q('nwZone').value, null, function () { var st = at(q('nwDate').value, q('nwTime').value), sv = S.services.filter(function (x) { return x.id === q('nwSvc').value; })[0]; return [st, new Date(new Date(st).getTime() + (+q('nwDur').value || (sv ? sv.duration_min : 90)) * 60000).toISOString()]; }, (days[q('nwDate').value] || { rows: [] }).rows); }
       pickMapWire(q('nwMap'), q('nwPicks'), drawNw);
-      var want = pre.time || formTime() || optsT[0] || '13:00';
+      // Sin hora elegida: la de la franja del plano; si es hoy, la siguiente; otro día, las 21:00.
+      var want = pre.time || (onPlan ? formTime() : '') || (S.date === today() ? hm(new Date().toISOString()) : '21:00') || optsT[0] || '13:00';
       var slotsNow = webSlots(q('nwZone').value);
       timeField(m, 'nwTime', q('nwZone').value, toSlot(slotsNow, want), false);
       pickSvc(); depRow(); refreshPicks();
@@ -1641,6 +1821,49 @@
       q('nwKind').addEventListener('change', function () { if (q('nwKind').value === 'walkin') q('nwSeated').checked = true; depRow(); });
       q('nwSeated').addEventListener('change', depRow);
       [].forEach.call(m.querySelectorAll('input[name="nwAuto"]'), function (r) { r.addEventListener('change', refreshPicks); });
+      function paint() {
+        var date = q('nwDate').value, zid = q('nwZone').value, time = q('nwTime').value, party = +q('nwParty').value || 0, dur = +q('nwDur').value || 90, free = q('nwFree').checked;
+        if (date) loadOther(date, function () { if (document.body.contains(m)) { refreshPicks(); paint(); } });
+        [].forEach.call(m.querySelectorAll('[data-nwday]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.nwday === date)); });
+        [].forEach.call(m.querySelectorAll('[data-nwzone]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.nwzone === zid)); });
+        [].forEach.call(m.querySelectorAll('[data-party]'), function (b) { b.setAttribute('aria-pressed', String(+b.dataset.party === party)); });
+        var list = webSlots(zid), showGrid = !free && list.length > 0;
+        q('nwTimeBox').hidden = showGrid; q('nwSlots').hidden = !showGrid;
+        var groups = [], by = {};
+        list.forEach(function (t) {
+          var mn = +t.slice(0, 2) * 60 + +t.slice(3, 5); if (+t.slice(0, 2) < 6) mn += 1440;
+          var g = mn < 720 ? 'Mañana' : mn < 1020 ? 'Mediodía' : 'Tarde y noche';
+          if (!by[g]) { by[g] = []; groups.push(g); } by[g].push(t);
+        });
+        q('nwSlots').innerHTML = groups.map(function (g) {
+          return '<div class="rc-slotg"><span>' + g + '</span><div class="rc-slots">' + by[g].map(function (t) {
+            var n = date ? freeSeats(date, zid, t, dur) : null;
+            return '<button type="button" data-slot="' + t + '" aria-pressed="' + (t === time) + '" class="' + (n == null ? '' : n < party ? 'is-full' : n < party + 8 ? 'is-low' : '') + '"><b>' + t + '</b><small>' + (n == null ? '…' : n < party ? 'sin sitio' : n + ' libres') + '</small></button>';
+          }).join('') + '</div></div>';
+        }).join('');
+        var z = S.zones.filter(function (x) { return x.id === zid; })[0] || {}, ty = q('nwType').value, amt = Math.round((+q('nwAmt').value || 0) * 100);
+        var manual = m.querySelector('input[name="nwAuto"]:checked').value === 'manual';
+        var names = manual ? [].map.call(q('nwPicks').querySelectorAll('input:checked'), function (i) { return (tableById(i.value) || {}).name; }).filter(Boolean).join(' + ') : '';
+        var payTxt = ty === 'card' ? 'Tarjeta de garantía ' + eur(amt) + ' (se le envía email)' : ty === 'deposit' ? 'Cobro ' + eur(amt) + ' (se le envía email)' : ty === 'transfer' ? 'Transferencia ' + eur(amt) : 'Sin tarjeta: se confirma al momento';
+        q('nwMesaSum').textContent = manual ? names || 'sin elegir' : 'automática';
+        q('nwPaySum').textContent = ty === 'free' ? 'sin tarjeta' : eur(amt);
+        q('nwSum1').textContent = (date ? dayLabel(date) : '') + ' · ' + time + ' · ' + party + (party === 1 ? ' persona' : ' personas');
+        var n0 = date && time ? freeSeats(date, zid, time, dur) : null;
+        q('nwSum2').textContent = (z.name_es || '') + (names ? ' · mesa ' + names : '') + ' · ' + payTxt + (n0 != null && n0 < party ? ' · ⚠ no hay sitio libre a esa hora' : '');
+        q('nwSum2').className = n0 != null && n0 < party ? 'is-warn' : '';
+      }
+      var fire = function (el, type) { el.dispatchEvent(new Event(type, { bubbles: true })); };
+      m.addEventListener('click', function (e) {
+        var t = e.target.closest('button'); if (!t) return;
+        var d = t.dataset;
+        if (d.nwday) { q('nwDate').value = d.nwday; fire(q('nwDate'), 'change'); }
+        else if (d.step) { q('nwParty').value = Math.min(60, Math.max(1, (+q('nwParty').value || 1) + +d.step)); fire(q('nwParty'), 'input'); }
+        else if (d.party) { q('nwParty').value = d.party; fire(q('nwParty'), 'input'); }
+        else if (d.nwzone) { q('nwZone').value = d.nwzone; fire(q('nwZone'), 'change'); }
+        else if (d.slot) { q('nwTime').value = d.slot; fire(q('nwTime'), 'change'); }
+      });
+      m.addEventListener('change', paint); m.addEventListener('input', paint);
+      paint();
       if (q('nwHold')) q('nwHold').addEventListener('click', function () { var ids = [].map.call(q('nwPicks').querySelectorAll('input:checked'), function (i) { return i.value; }); m.remove(); openHold({ date: q('nwDate').value, time: q('nwTime').value, zone: q('nwZone').value, tables: ids.length ? ids : preIds }); });
       q('nwForm').addEventListener('submit', function (ev) {
         ev.preventDefault();
@@ -1680,7 +1903,7 @@
         }).catch(function (x) { q('nwGo').disabled = false; msg.textContent = errText(x); msg.hidden = false; });
         void zoneRow;
       });
-    });
+    }, { sheet: 'rc-new' });
   }
 
 
@@ -2175,7 +2398,7 @@
       var id = bt.dataset.hist, iso = bt.dataset.at, day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso));
       if (+hm(iso).slice(0, 2) < 6) day = addDays(day, -1);
       m.remove(); S.view = 'day'; S.date = day; S.time = ''; if (bt.dataset.z) S.zone = bt.dataset.z;
-      enter().then(function () { var bb = bk(id); if (bb) openEdit(bb); });
+      enter().then(function () { openDetail(bk(id)); });
     });
   }
 
