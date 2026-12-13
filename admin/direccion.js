@@ -104,6 +104,40 @@
       '</tbody></table></div><p class="bp-note">Mercancía al ' + Math.round(b.cogsPct * 100) + ' % y resto de gastos como en el plan. La tercera columna sale de muy pocos días: es una alarma, no una previsión.</p></section>';
   }
 
+  // ─── Caja ───────────────────────────────────────────────────────────
+  var VAT = 1.1;
+  function cash(b) {
+    var acc = D.accounts || [], pays = D.payments || [];
+    var free = sum(acc.filter(function (a) { return a.free; }), function (a) { return a.cents; });
+    var held = sum(acc.filter(function (a) { return !a.free; }), function (a) { return a.cents; });
+    var from = acc.filter(function (a) { return a.free; }).map(function (a) { return a.as_of; }).sort().pop() || D.today;
+    // Lo que deja cada día: la venta con IVA menos la mercancía que hay que reponer.
+    var perNow = b.avg * VAT * (1 - b.cogsPct), perPlan = (b.planDayNow || 0) * VAT * (1 - b.cogsPct), acum = 0;
+    var rows = pays.map(function (p) {
+      acum += +p.cents;
+      var days = Math.max(0, Math.round((Date.parse(p.due) - Date.parse(from)) / 864e5));
+      function left(per) { var v = free + per * days - acum; return '<td class="' + (v < 0 ? 'bp-neg' : '') + '">' + eur(v) + '</td>'; }
+      return '<tr><th scope="row">' + dayLabel(p.due) + '</th><td class="bp-src">' + esc(p.body) + '</td><td>' + eur(p.cents) + '</td>' + left(perNow) + left(perPlan) +
+        '<td><button type="button" class="ad-btn is-small is-ghost" data-paid="' + p.id + '">Pagado</button></td></tr>';
+    }).join('');
+    var P = {}; D.plan.forEach(function (p) { if (+p.year === 0) P[p.key] = +p.value; });
+    var deal = '';
+    if (P.beer_advance && P.beer_per_litre) {
+      var total = P.beer_advance / P.beer_per_litre, used = +D.litres || 0;
+      deal = '<p class="bp-note">Adelanto del distribuidor de cerveza: ' + eur(P.beer_advance) + ', que se devuelve comprando ' + num(total) + ' litros. Gastados según ventas: ' + num(used) + ' litros (' + pct(used, total) + ').</p>';
+    }
+    return '<section class="bp-card"><h3>Caja</h3>' +
+      '<div class="bp-tiles">' + tile('Disponible', eur(free), 'Saldo a ' + dayLabel(from), '') + tile('En garantía, no se puede usar', eur(held), acum ? 'Pagos apuntados: ' + eur(acum) : '', '') + '</div>' +
+      '<div class="bp-scroll"><table class="bp-table"><thead><tr><th scope="col">Cuenta o fondo</th><th scope="col">Saldo</th><th scope="col">A fecha</th><th scope="col" class="bp-left">Nota</th></tr></thead><tbody>' +
+      (acc.map(function (a) { return '<tr><th scope="row">' + esc(a.name) + (a.free ? '' : ' <span class="bp-muted">(en garantía)</span>') + '</th><td>' + eur(a.cents) + '</td><td>' + dayLabel(a.as_of) + '</td><td class="bp-src">' + esc(a.note) + '</td></tr>'; }).join('') || '<tr><td colspan="4">Sin cuentas apuntadas.</td></tr>') +
+      '</tbody></table></div>' +
+      '<div class="bp-scroll"><table class="bp-table"><thead><tr><th scope="col">Vence</th><th scope="col" class="bp-left">Pago</th><th scope="col">Importe</th><th scope="col">Quedaría al ritmo de hoy</th><th scope="col">Quedaría vendiendo como el plan</th><th></th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="6">Sin pagos apuntados.</td></tr>') + '</tbody></table></div>' +
+      '<p class="bp-note">«Quedaría» parte del saldo disponible, suma lo que dejan las ventas de cada día (con IVA y quitando la mercancía) y resta los pagos de la lista. No cuenta gastos que no estén apuntados.</p>' + deal +
+      '<div class="bp-cols bp-forms"><form id="bpPay" class="bp-form"><label>Vence<input type="date" name="due" required></label><label class="bp-wide">Pago<input name="body" required maxlength="160"></label><label>Importe (€)<input name="eur" inputmode="decimal" required></label><button class="ad-btn is-small" type="submit">Añadir pago</button></form>' +
+      '<form id="bpAcc" class="bp-form"><label class="bp-wide">Cuenta o fondo<select name="name">' + acc.map(function (a) { return '<option>' + esc(a.name) + '</option>'; }).join('') + '</select></label><label>Saldo hoy (€)<input name="eur" inputmode="decimal" required></label><button class="ad-btn is-small" type="submit">Actualizar saldo</button></form></div></section>';
+  }
+
   // ─── Gráfico: ventas por día ────────────────────────────────────────
   function chartSvg(b, W) {
     var list = b.sales.slice(-31), H = 250, L = 52, R = 8, T = 18, Btm = 28;
@@ -265,7 +299,7 @@
     var b = base();
     if (!month) month = D.today.slice(0, 7);
     root.innerHTML = '<div class="bp"><header class="bp-head"><h2>Dirección</h2><p>Lo real frente al plan de negocio. Todo sin IVA. Solo lo ve el nivel Admin.</p></header>' +
-      tiles(b) + notes() +
+      tiles(b) + cash(b) + notes() +
       '<section class="bp-card"><h3>Ventas por día</h3><div id="bpChart" class="bp-chart"></div></section>' +
       scenarios(b) +
       '<section class="bp-card"><h3>Mes a mes</h3><label class="bp-select">Mes <select id="bpMonth">' + months().map(function (m) { return '<option value="' + m + '"' + (m === month ? ' selected' : '') + '>' + monthLabel(m) + '</option>'; }).join('') + '</select></label><div id="bpMonthBox">' + monthTable() + '</div></section>' +
@@ -296,6 +330,19 @@
     root.querySelector('#bpNote').addEventListener('submit', function (e) {
       e.preventDefault(); var f = e.target.elements;
       save('bp_notes', { method: 'POST', body: { body: f.body.value.trim(), due: f.due.value || null }, prefer: 'return=minimal' }, 'Apuntado.');
+    });
+    root.querySelectorAll('[data-paid]').forEach(function (btn) {
+      btn.addEventListener('click', function () { save('bp_payments?id=eq.' + btn.dataset.paid, { method: 'PATCH', body: { paid_at: new Date().toISOString() }, prefer: 'return=minimal' }, 'Pagado. Actualiza también el saldo de la cuenta.'); });
+    });
+    root.querySelector('#bpPay').addEventListener('submit', function (e) {
+      e.preventDefault(); var g = e.target.elements, c = cents(g.eur.value, false);
+      if (c === null) { A.flash('Revisa el importe: solo números.', 'error'); return; }
+      save('bp_payments', { method: 'POST', body: { due: g.due.value, body: g.body.value.trim(), cents: c }, prefer: 'return=minimal' }, 'Pago apuntado.');
+    });
+    root.querySelector('#bpAcc').addEventListener('submit', function (e) {
+      e.preventDefault(); var g = e.target.elements, c = cents(g.eur.value, false);
+      if (c === null || !g.name.value) { A.flash('Revisa el saldo: solo números.', 'error'); return; }
+      save('bp_accounts?name=eq.' + encodeURIComponent(g.name.value), { method: 'PATCH', body: { cents: c, as_of: D.today }, prefer: 'return=minimal' }, 'Saldo actualizado.');
     });
     var sale = root.querySelector('#bpSale'), f = sale.elements;
     function prefill() {

@@ -14,7 +14,7 @@
 .bp-tile-s.is-good { color: #14703b; font-weight: 700; }
 .bp-card { padding: 1rem; min-width: 0; }
 .bp-card h3 { font-family: var(--display); font-size: 1.05rem; margin: 0 0 0.7rem; }
-.bp-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem; }
+.bp-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 1rem; }
 .bp-scroll { overflow-x: auto; }
 .bp-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .bp-table th, .bp-table td { padding: 0.4rem 0.55rem; text-align: right; border-bottom: 1px solid var(--pro-line); white-space: nowrap; }
@@ -49,3 +49,6 @@
 .bp-form button { justify-self: start; }
 /* Con un botón más, la barra de pestañas puede saltar de línea en pantallas medianas. */
 .ad-wrap .ad-tabs { flex-wrap: wrap; }
+.bp-card > .bp-tiles, .bp-card > .bp-scroll { margin-bottom: 0.8rem; }
+.bp-forms { margin-top: 0.8rem; }
+.bp-table thead th.bp-left { text-align: left; }

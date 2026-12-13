@@ -508,6 +508,8 @@ window.ROCE_LEARN = {
       parts: [
         ['h', 'Qué miras arriba'],
         ['words', [['Venta media por día abierto', 'Lo que se factura de media los días con ventas apuntadas, y qué parte es del plan.'], ['Venta diaria para no perder', 'Lo mínimo que hay que hacer cada día con la plantilla actual y los gastos del plan.'], ['Personal al año', 'Lo que cuesta al año la plantilla de hoy, con la Seguridad Social de la empresa.'], ['EBITDA', 'Lo que queda de las ventas después de mercancía, personal y gastos, antes del préstamo y de impuestos.']]],
+        ['h', 'Caja'],
+        ['list', ['Arriba, lo que hay **disponible** y lo que está **en garantía** (ese dinero no se puede usar).', 'Debajo, los **pagos que vienen** y cuánto quedaría después de cada uno, al ritmo de hoy y vendiendo como el plan.', 'Cuando pagues algo pulsa [[Pagado]] y después [[Actualizar saldo]] con lo que diga el banco. El saldo no se actualiza solo.']],
         ['h', 'Lo que tienes que apuntar'],
         ['steps', ['**Ventas de cada día**: abajo, en **Apuntar ventas de un día**. Pon los importes de la caja y deja marcado que llevan IVA.', '**Gastos del mes** (alquiler, suministros…): en **Apuntar un gasto del mes**, el total del mes sin IVA.', 'Lo que no apuntes sale como «sin apuntar», y para el EBITDA se toma la cifra del plan.']],
         ['warn', 'Las ventas todavía **no entran solas** desde Ágora. Si un día no lo apuntas, no cuenta.'],

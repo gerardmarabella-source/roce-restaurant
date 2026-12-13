@@ -36,10 +36,28 @@ create table if not exists public.bp_notes (
   created_at timestamptz not null default now()
 );
 
+-- Caja: saldos de cuentas y fondos (free = se puede usar) y pagos que vienen.
+create table if not exists public.bp_accounts (
+  name   text primary key,
+  cents  bigint not null,
+  free   boolean not null default true,
+  note   text not null default '',
+  as_of  date not null default current_date
+);
+
+create table if not exists public.bp_payments (
+  id         bigint generated always as identity primary key,
+  due        date not null,
+  body       text not null,
+  cents      bigint not null check (cents >= 0),
+  paid_at    timestamptz,
+  created_at timestamptz not null default now()
+);
+
 do $$
 declare t text;
 begin
-  foreach t in array array['bp_plan', 'bp_sales_day', 'bp_cost_month', 'bp_notes'] loop
+  foreach t in array array['bp_plan', 'bp_sales_day', 'bp_cost_month', 'bp_notes', 'bp_accounts', 'bp_payments'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon', t);
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
@@ -84,6 +102,14 @@ begin
     'sales', coalesce((select jsonb_agg(to_jsonb(s) order by s.day) from public.bp_sales_day s), '[]'),
     'costs', coalesce((select jsonb_agg(to_jsonb(c) order by c.month) from public.bp_cost_month c), '[]'),
     'notes', coalesce((select jsonb_agg(to_jsonb(n) order by n.due, n.id) from public.bp_notes n where n.done_at is null), '[]'),
+    'accounts', coalesce((select jsonb_agg(to_jsonb(a) order by a.free desc, a.cents desc) from public.bp_accounts a), '[]'),
+    'payments', coalesce((select jsonb_agg(to_jsonb(y) order by y.due, y.id) from public.bp_payments y where y.paid_at is null), '[]'),
+    -- Litros gastados de lo que sirve el distribuidor de cerveza (para el adelanto que se amortiza por litro).
+    'litres', (select coalesce(round(sum(-m.qty * case when i.unit = 'l' then 1
+          else coalesce(replace((regexp_match(i.name, '([0-9]+(,[0-9]+)?) cl'))[1], ',', '.')::numeric / 100, 0) end)), 0)
+        from public.stock_movements m join public.stock_items i on i.id = m.item_id
+        where m.kind in ('consumo', 'merma') and exists (select 1 from public.stock_offers o join public.stock_suppliers s on s.id = o.supplier_id
+          where o.item_id = i.id and s.name ilike 'Diresa%')),
     'staff', coalesce((select jsonb_agg(x order by x.cost_cents desc) from (
         select area, count(*) n, sum(gross_year_cents) gross_cents, round(sum(cost_year)) cost_cents
         from staff where active and mes = date_trunc('month', (select d from hoy))::date group by area) x), '[]'),
