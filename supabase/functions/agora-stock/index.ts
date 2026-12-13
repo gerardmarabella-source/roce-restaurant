@@ -16,7 +16,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const addDays = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const madridToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date());
 // Lo cobrado antes de las 7:00 pertenece al servicio de la noche anterior.
-const serviceDay = (local: string) => (Number(local.slice(11, 13)) < 7 ? addDays(local.slice(0, 10), -1) : local.slice(0, 10));
+const serviceDay = (local: string) => (local.length > 12 && Number(local.slice(11, 13)) < 7 ? addDays(local.slice(0, 10), -1) : local.slice(0, 10));
 
 // Líneas de un documento, con los complementos (leche, extra de Red Bull…) como líneas propias.
 function linesOf(doc: any): any[] {
@@ -77,12 +77,15 @@ Deno.serve(async (req) => {
       perDay[d] = invoices.length;
       for (const inv of invoices) {
         docs++;
-        const local = String(inv.Date ?? inv.BusinessDay ?? d);
-        const day = serviceDay(local);
+        const local = String(inv.Date ?? '');
+        // Si el formato no es el esperado no se escribe nada: es preferible parar a descontar mal.
+        if (!dry && (!inv.Serie || inv.Number == null || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(local))) throw new Error('Formato inesperado: documento sin serie, número o fecha con hora');
+        const day = serviceDay(local || d);
         if (day < SINCE) continue;
         const doc = `${inv.Serie}-${inv.Number}`;
         if (LOADED(doc) && !dry) continue;
         const lines = linesOf(inv);
+        if (!dry && lines.some((l) => l.ProductId == null || !Number.isFinite(Number(l.Quantity)))) throw new Error(`Formato inesperado en ${doc}: línea sin producto o cantidad`);
         if (dry && samples.length < 3 && (!samples.length || lines.some((l) => l.Addins?.length || /menu/i.test(l.ProductName ?? '')))) samples.push(scrub(inv));
         lines.forEach((l, i) => {
           const qty = Number(l.Quantity);
