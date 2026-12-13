@@ -10,7 +10,7 @@
    Cada tema: id, g (grupo), t (título), s (frase corta de la tarjeta), at (dónde está), perm (permiso que lo hace visible;
    'admin' = solo administradores; vacío = todos), lead (para qué sirve), parts. */
 window.ROCE_LEARN = {
-  updated: '2026-12-08',
+  updated: '2026-12-13',
   groups: [
     ['inicio', 'Para empezar'],
     ['eventos', 'Eventos'],
@@ -369,8 +369,11 @@ window.ROCE_LEARN = {
         ['img', 'st-esc', 'Escandallos agrupados por familias de la carta.'],
         ['p', 'La tabla dice, para cada plato: **ingredientes**, **coste**, **precio** (con IVA) y **margen**.'],
         ['steps', ['Pulsa [[Editar]] en el plato, o [[+ Escandallo]] para uno nuevo.', 'Añade cada **ingrediente** y la cantidad por ración (en gramos, mililitros o unidades).', 'Guarda. Verás su coste y su margen.']],
+        ['h', 'Ventas de Ágora'],
+        ['p', 'Las ventas de la caja **descuentan solas** el almacén según el escandallo de cada producto. La importación automática se hace cada noche (mientras Ágora tenga su conexión desactivada, no llegan).'],
+        ['list', ['Lo vendido **sin escandallo** se guarda y se descuenta en cuanto lo crees.', 'El stock puede quedar **en negativo**: se arregla al meter los albaranes o al recontar.', 'Mientras haya negativos, las propuestas de pedido pueden pedir de más.', 'Con pocos días de ventas la previsión es orientativa: tiene en cuenta que el fin de semana se vende más.']],
         ['h', 'Registrar ventas a mano'],
-        ['p', 'Debajo de la tabla está **Registrar ventas**. Mientras Ágora no mande las ventas sola, apunta aquí lo vendido: elige el plato, las raciones y el día, y pulsa [[Registrar venta]]. Descuenta del almacén los ingredientes. Si te equivocas, pulsa [[Anular]]. «Extraordinaria» = una venta rara (evento privado) que no cuenta para la previsión.'],
+        ['p', 'Debajo de la tabla está **Registrar ventas**, para lo que no pase por la caja (no apuntes aquí lo que ya entra por Ágora, o se restará dos veces). Apunta lo vendido: elige el plato, las raciones y el día, y pulsa [[Registrar venta]]. Descuenta del almacén los ingredientes. Si te equivocas, pulsa [[Anular]]. «Extraordinaria» = una venta rara (evento privado) que no cuenta para la previsión.'],
         ['warn', 'Si pones mal una cantidad, **el stock bajará mal** con cada venta. Revisa los gramos.']
       ]
     },

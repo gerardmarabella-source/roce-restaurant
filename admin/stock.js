@@ -129,9 +129,13 @@
     var w = Math.min(1, nd / 28), avg = nd ? tot / nd : 0, pr = dowPrior(it), sNow = seasonAt(it, t), sObs = seasonAt(it, addDays(t, -Math.round(Math.min(nd, 56) / 2) - 1)), R = [];
     for (var d = 1; d <= 7; d++) { var od = o[d], n = od ? od.n : 0, ratio = od && n >= 1 && avg > 0 ? (+od.s / n) / avg : pr.f[d - 1]; R.push((ratio * n + pr.f[d - 1] * K) / (n + K)); }
     R = meanOne(R);
+    // Nivel observado: lo consumido entre el peso de los días en que se midió. Así, si solo hay datos de fin de semana, no se toman como días normales.
+    var weight = 0; for (var e = 1; e <= 7; e++) if (o[e]) weight += o[e].n * R[e - 1];
+    var level = weight > 0 ? tot / weight : 0, own = (+it.daily_use || 0) > 0;
     var fn = function (date) {
-      var d2 = dow(date), sf = seasonAt(it, date), manual = (+it.daily_use || 0) * pr.f[d2 - 1] * sf / sNow, obs = avg * R[d2 - 1] * sf / sObs;
-      return Math.max(0, (manual * (1 - w) + obs * w) * upliftFor(it, date));
+      var d2 = dow(date), sf = seasonAt(it, date), manual = (+it.daily_use || 0) * pr.f[d2 - 1] * sf / sNow, obs = level * R[d2 - 1] * sf / sObs;
+      // Sin estimación tuya, mandan las ventas; con ella, van ganando peso según hay días.
+      return Math.max(0, (own ? manual * (1 - w) + obs * w : obs) * upliftFor(it, date));
     };
     fn.w = w; fn.days = nd; fn.prior = pr.src; fn.rel = function (date) { return seasonAt(it, date) / sNow; };
     return (S.dm[it.id] = fn);
