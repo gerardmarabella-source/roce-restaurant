@@ -15,7 +15,7 @@
 
   var STR = {
     es: {
-      party: 'Personas', date: 'Fecha', time: 'Hora', person: 'persona', people: 'personas', stub_h: 'Tu mesa', stub_day: 'Día', stub_time: 'Hora', stub_party: 'Personas', stub_where: 'Dónde', stub_where_v: 'Restaurant & Cocktails · Primera planta', stub_where_baja: 'Restaurant & Cocktails · Planta baja', zone_h: 'Dónde quieres cenar', zone_alta: 'Salón (planta 1)', zone_baja: 'Sala (planta baja)', zone_baja_party: 'Sala de la fiesta · luego hay fiesta', step_pick_time: 'Elige hora', step_pick_date: 'Elige día', pers: 'pers.', go_arrow: '→', change: 'Cambiar', sun: 'Comida', moon: 'Cena',
+      party: 'Personas', date: 'Fecha', time: 'Hora', person: 'persona', people: 'personas', stub_h: 'Tu mesa', stub_day: 'Día', stub_time: 'Hora', stub_party: 'Personas', stub_where: 'Dónde', stub_where_v: 'Restaurant & Cocktails · Primera planta', stub_where_baja: 'Restaurant & Cocktails · Planta baja', zone_h: 'Dónde quieres cenar', lunch_where: 'Se come en: {z}', dinner_where: 'Se cena en: {z}', zone_alta: 'Salón (planta 1)', zone_baja: 'Sala (planta baja)', zone_baja_party: 'Sala de la fiesta · luego hay fiesta', step_pick_time: 'Elige hora', step_pick_date: 'Elige día', pers: 'pers.', go_arrow: '→', change: 'Cambiar', sun: 'Comida', moon: 'Cena',
       months: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
       dows: ['L', 'M', 'X', 'J', 'V', 'S', 'D'],
       prev: 'Mes anterior', next: 'Mes siguiente', meal_lunch: 'Comida', meal_dinner: 'Cena', cal_closed: 'Cerrado', cal_full: 'Completo', cal_partial: 'Algún turno completo o cerrado', cal_full_in: 'Completo: {n}', cal_closed_in: 'Cerrado: {n}',
@@ -51,7 +51,7 @@
       go_card: 'Continuar', e_card: 'Debes autorizar la garantía con tarjeta.', day_notice: 'Aviso'
     },
     en: {
-      party: 'Guests', date: 'Date', time: 'Time', person: 'guest', people: 'guests', stub_h: 'Your table', stub_day: 'Day', stub_time: 'Time', stub_party: 'Guests', stub_where: 'Where', stub_where_v: 'Restaurant & Cocktails · First floor', stub_where_baja: 'Restaurant & Cocktails · Ground floor', zone_h: 'Where would you like to dine', zone_alta: 'Main room (1st floor)', zone_baja: 'Room (ground floor)', zone_baja_party: 'Party room · party afterwards', step_pick_time: 'Pick time', step_pick_date: 'Pick day', pers: 'guests', go_arrow: '→', change: 'Change', sun: 'Lunch', moon: 'Dinner',
+      party: 'Guests', date: 'Date', time: 'Time', person: 'guest', people: 'guests', stub_h: 'Your table', stub_day: 'Day', stub_time: 'Time', stub_party: 'Guests', stub_where: 'Where', stub_where_v: 'Restaurant & Cocktails · First floor', stub_where_baja: 'Restaurant & Cocktails · Ground floor', zone_h: 'Where would you like to dine', lunch_where: 'Lunch is served in: {z}', dinner_where: 'Dinner is served in: {z}', zone_alta: 'Main room (1st floor)', zone_baja: 'Room (ground floor)', zone_baja_party: 'Party room · party afterwards', step_pick_time: 'Pick time', step_pick_date: 'Pick day', pers: 'guests', go_arrow: '→', change: 'Change', sun: 'Lunch', moon: 'Dinner',
       months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
       dows: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
       prev: 'Previous month', next: 'Next month', meal_lunch: 'Lunch', meal_dinner: 'Dinner', cal_closed: 'Closed', cal_full: 'Fully booked', cal_partial: 'A service is full or closed', cal_full_in: 'Fully booked: {n}', cal_closed_in: 'Closed: {n}',
@@ -258,6 +258,7 @@
           // Con horas concretas solo se avisa si alguna de ellas sigue libre, y esas horas llevan una estrella.
           var dinRows = rows.filter(function (r) { return r.o_service === sv; });
           var zs = []; dinRows.forEach(function (r) { if (zs.indexOf(r.o_zone) === -1) zs.push(r.o_zone); });
+          if (zs.length === 1) h += '<p class="mz-zone-h">' + esc(t(sv === 'night-lunch' ? 'lunch_where' : 'dinner_where', { z: zoneLabel(zs[0]) })) + '</p>';
           if (sv !== 'night-lunch' && zs.length > 1) {
             if (zs.indexOf(st.zone) === -1) st.zone = zs[0];
             h += '<p class="mz-zone-h">' + esc(t('zone_h')) + '</p><div class="mz-zones" role="group" aria-label="' + esc(t('zone_h')) + '">' + zs.map(function (z) { return '<button type="button" class="mz-zone' + (z === st.zone ? ' is-on' : '') + '" data-mzzone="' + esc(z) + '" aria-pressed="' + (z === st.zone) + '">' + esc(zoneLabel(z)) + '</button>'; }).join('') + '</div>';
@@ -308,7 +309,7 @@
 
   function waitFormHtml() {
     var w = st.wait;
-    var times = ['', '13:00', '14:00', '15:00', '20:00', '21:00', '22:00', '23:00'];
+    var times = ['', '13:00', '14:00', '15:00', '20:00', '21:00', '22:00'];
     return '<form class="mz-form mz-wait" id="mzWait" novalidate><h3 class="mz-h">' + esc(t('wl_h')) + '</h3>' +
       '<p class="mz-summary">' + esc(t('wl_intro', { n: partyLabel(st.party), date: dateLabel(st.date) })) + '</p>' +
       '<label class="mz-sel"><span>' + esc(t('wl_time')) + '</span><select name="time">' + times.map(function (x) { return '<option value="' + x + '"' + (x === (w.time || '') ? ' selected' : '') + '>' + (x || esc(t('wl_any'))) + '</option>'; }).join('') +

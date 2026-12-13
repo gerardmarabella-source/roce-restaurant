@@ -125,22 +125,29 @@ window.ROCE_LEARN = {
 
     /* ─────────── ROCECOVER ─────────── */
     {
-      id: 'cover-dia', g: 'cover', t: 'Día: las reservas de mesa', s: 'El plano, la línea de tiempo y cómo sentar, cobrar y limpiar.', at: 'RoceCover → Día', perm: 'tables',
-      lead: 'Es la pantalla del día a día en sala. Ves qué mesas están libres, quién viene y a qué hora.',
+      id: 'cover-dia', g: 'cover', t: 'Día: las reservas de mesa', s: 'La lista del día, la ficha de cada reserva, cómo crear una y cómo sentar, cobrar y limpiar.', at: 'RoceCover → Día', perm: 'tables',
+      lead: 'Es la pantalla del día a día en sala. Ves quién viene, a qué hora, en qué mesa y qué toca hacer con cada reserva.',
       parts: [
-        ['img', 'cover-dia', 'El plano del día. Cada mesa tiene un color según su estado.'],
-        ['h', 'Elegir día y turno'],
-        ['list', ['Las flechas de arriba cambian de **día**. Las de al lado, de **franja** (hora).', 'Puedes ver el día como **Mapa** (el plano del local) o como **Línea de tiempo** (por horas).']],
+        ['img', 'cover-dia', 'La vista «Lista»: la semana arriba, el resumen del día y las reservas con su siguiente paso.'],
+        ['h', 'Ver las reservas'],
+        ['list', ['La **tira de 7 días** enseña cuánta gente hay cada día: toca uno para verlo. Las flechas, la fecha y [[Hoy]] siguen arriba.', 'Los cuadros de **Comida**, **Cena**, **Por llegar** y **En el local** cuentan personas. Tócalos para ver solo esas reservas (tócalos otra vez para quitarlo).', 'Debajo del buscador: [[Todas]], [[Por llegar]], [[En el local]], [[Terminadas]] y [[Anuladas]]. El buscador encuentra por nombre, teléfono, email o mesa.', 'Cada fila tiene el color de su estado y **un solo botón**: el siguiente paso ([[Ha llegado]], [[Sentar]], [[Cuenta pedida]], [[Terminada]], [[Mesa limpia]]).', 'Puedes cambiar de vista: [[Lista]], [[Mapa]] (el plano), [[Línea de tiempo]] o [[Por horas]]. En el mapa, las flechas de **franja** cambian de hora.']],
+        ['h', 'La ficha de la reserva'],
+        ['list', ['Toca una reserva (en la lista, el mapa, la línea de tiempo o por horas) y se abre su **ficha** a un lado.', 'Arriba salen hora, personas, mesa y planta, y los botones de sala en grande.', 'Debajo: alergias, notas, [[Llamar]], [[WhatsApp]], [[Email]], visitas del cliente y el pago o garantía.', 'En «Gestionar»: [[Editar / ampliar]] (el formulario completo) y [[Cambiar de mesa]]. Al final, lo de anular o «No vino».']],
         ['h', 'Qué significan los colores'],
         ['words', [['Libre', 'Nadie la tiene. Se puede reservar o sentar.'], ['Reservada', 'Alguien viene a esa hora.'], ['Pendiente de pago', 'Reservó pero falta pagar la fianza.'], ['En mesa', 'Ya están sentados.'], ['Postre', 'Están en el postre (morado).'], ['Cuenta pedida', 'Han pedido la cuenta. Se va a liberar.'], ['Bloqueada', 'No se puede usar (ver «Bloqueos»).']]],
         ['p', 'En la **línea de tiempo**, cada barra es una reserva: **negra** = reservada, **rayada** = falta pagar la fianza, **verde** = ya están sentados, **gris** = terminada. Una barra con borde rojo y **¿llega?** es que ya pasó su hora y no ha llegado.'],
         ['h', 'Hacer una reserva nueva'],
-        ['steps', ['Pulsa [[+ Nueva reserva]].', 'Escribe nombre, teléfono, email y **cuántos son**.', 'Elige hora y mesa (o deja que se asigne sola).', 'Guarda. Si hace falta fianza, el cliente recibe el enlace para pagar.']],
+        ['steps', ['Pulsa [[+ Nueva reserva]] (en el móvil, el botón flotante).', 'Toca el **día**, las **personas**, la **planta** y la **hora**. Cada hora dice cuántas **plazas libres** quedan (en rojo, sin sitio).', 'En «Quién», escribe el nombre: si el cliente ya existe, tócalo y se rellena solo. Elige el **prescriptor** (obligatorio).', 'Si hace falta, despliega **Mesas** (automática o elegirlas en el plano), **Cobro y tipo de reserva** o **Alergias y etiquetas**.', 'Mira el resumen de abajo y pulsa [[Crear reserva]].']],
         ['h', 'Cuando llega el cliente'],
-        ['steps', ['Pulsa su reserva (en la barra, en el mapa o en «Reservas del día»).', 'Pulsa [[Ha llegado]] y luego [[Sentar]].', 'Cuando pidan la cuenta, pulsa [[Cuenta pedida]].', 'Cuando se vayan, [[Terminada]] y después [[Limpiar mesa]] / [[Mesa limpia]].']],
-        ['tip', 'Más rápido: **pincha la mesa** en el mapa y, en la ventana que se abre, usa el desplegable **Estado de la reserva**: [[Ha llegado]], [[Sentado]], [[Postre]], [[Cuenta pedida]] o [[Liberar mesa]]. Se aplica al elegirlo. **Liberar mesa** sirve cuando alguien entra de paso y se va sin tomar nada: la reserva se marca como terminada y la mesa queda libre al momento.'],
-        ['tip', '**Nada es definitivo**: si pulsas un estado sin querer, en el mismo desplegable **Estado de la reserva** puedes volver atrás ([[Quitar «postre»]], [[Quitar «cuenta pedida»]], [[Volver a Confirmada]]). Y si liberas una mesa por error, en **Reservas del día** pulsa [[Volver a sentada]] (o elígelo en el desplegable).'],
+        ['steps', ['Busca su reserva en la lista (o tócala en el mapa).', 'Pulsa [[Ha llegado]] y luego [[Sentar]].', 'Cuando pidan la cuenta, pulsa [[Cuenta pedida]].', 'Cuando se vayan, [[Terminada]] y después [[Limpiar mesa]] / [[Mesa limpia]].']],
+        ['tip', 'Desde el mapa: **pincha la mesa** y usa los botones de su ficha. En [[Editar / ampliar]] está además el desplegable **Estado de la reserva**, con [[Liberar mesa]], que sirve cuando alguien entra de paso y se va sin tomar nada: la reserva se marca como terminada y la mesa queda libre al momento.'],
+        ['tip', '**Nada es definitivo**: si pulsas un estado sin querer, en el mismo desplegable **Estado de la reserva** puedes volver atrás ([[Quitar «postre»]], [[Quitar «cuenta pedida»]], [[Volver a Confirmada]]). Y si liberas una mesa por error, abre su ficha y pulsa [[Volver a sentada]].'],
         ['tip', 'Las reservas solo se piden en punto, y cuarto, y media o menos cuarto (19:00, 19:15, 19:30…). Encima del mapa ves cuántas **personas llegan cada hora** (en rojo si pasan el límite del turno) y, bajo el mapa, la lista de lo que hay en la franja: pulsa un nombre para abrir su reserva. Al editar, el botón principal es [[Guardar]]; [[Guardar y sentar]] es el secundario.'],
+        ['tip', '**Por horas**: junto a «Mapa» está la vista [[Por horas]]: a cada hora, los grupos que llegan (2p, 4p…), su nombre y mesa, y el total de reservas y personas. Salen las dos plantas. Pulsa uno para abrir su reserva.'],
+        ['tip', '**La hora y la duración**: al crear o editar salen las mismas horas que en la web; si hace falta otra, marca **Otra hora**. Debajo de la duración ves «Mesa ocupada de … a …»: cámbiala si esa mesa va a estar más o menos rato.'],
+        ['tip', '**El mapa**: cada mesa libre enseña su número y cuántos caben, por ejemplo 15 (3p); las ocupadas, el nombre y la hora. En el móvil, desliza el plano hacia los lados. Las **franjas** son los turnos (comida, cena); puedes cambiarlas con «Personalizar franjas».'],
+        ['tip', '**Web: sin tarjeta y con tope**: de momento las reservas de la web (hasta 8 personas) no piden tarjeta de garantía. Los **grupos de más de 8** se meten desde el panel y sí la ponen: al crearlas ya sale «tarjeta de garantía» propuesta. En la planta alta la web deja de dar horas al llegar al **80 % de las plazas** (72 personas) en cada turno de comida o de cena. Las reservas del panel cuentan para ese total, pero vosotros sí podéis pasaros.'],
+        ['tip', '**Cierre automático**: si una mesa sigue abierta (sentada, o con la llegada anotada) **4 horas** después de su hora, se cierra sola y al cliente le llega la petición de reseña. Las reservas sin llegada anotada no se tocan: márcalas tú.'],
         ['tip', '**Anulaciones gratis (excepción)**: dentro de plazo la anulación es gratis sin más. Fuera de plazo, [[Anular]] te deja elegir entre cobrar o [[Anular SIN coste (excepción)]]; lo mismo con [[No vino · sin cobrar]], [[Perdonar: no cobrar]] y devolver una fianza fuera de plazo. En todas **es obligatorio escribir por qué**: el motivo queda en la reserva (etiqueta «Sin coste») y en su historial.'],
         ['tip', '**Cambiar de mesa**: «están en la 5 y quieren la 8». En la reserva pulsa [[Cambiar de mesa]]: ves el **plano de la sala** (la mesa actual, en amarillo). Con los botones de arriba cambias de planta (**también puedes pasar o intercambiar entre arriba y abajo**: la reserva pasa a la planta de su nueva mesa). Toca **una o varias mesas** de destino (otra vez para quitarla): se mueven a las que elijas, aunque estén ocupadas (avisa del solape y te deja hacerlo igualmente). Si eliges las mesas de otra reserva, también puedes [[Intercambiar]]: cada una pasa a la mesa de la otra. Queda anotado en el historial.'],
         ['tip', '**Colores de la mesa**: negro = reservada; **azul = ha llegado** (o está en la barra) y aún no se ha sentado; verde = en mesa; morado = postre; amarillo = cuenta pedida. Cambia sola en cuanto pulsas [[Ha llegado]].'],
@@ -149,9 +156,11 @@ window.ROCE_LEARN = {
         ['tip', '**Dos reservas en una mesa**: si en la franja que miras una mesa tiene dos reservas, en el plano sale **partida en diagonal**, una mitad para cada una (con su color, nombre y hora). Tócala para elegir cuál abrir.'],
         ['tip', '**¿Le llegó el correo?** Abre la reserva y despliega **Correos enviados al cliente**: ves cada correo que la web le ha mandado (confirmación, tarjeta, anulación…) y, con [[Comprobar entrega]], si Brevo lo entregó, lo abrió o rebotó. Solo constan los enviados desde que se activó el registro, y Brevo guarda el estado unos 30 días.'],
         ['h', 'Otros botones útiles'],
-        ['list', ['[[Editar / ampliar]]: cambia la reserva o une más mesas si son muchos.', '[[Anular]]: cancela la reserva.', '[[No vino]]: marca que no se presentó. Puede cobrarse la fianza (si tienes permiso). [[Perdonar: no cobrar]] la devuelve.', '[[Bloquear mesa]]: la quita un rato (rota, reservada para alguien…).', '[[Llamar]] y [[Escribir email]]: contactan con el cliente.', '[[Imprimir día]]: saca el listado en papel.', '[[Personalizar franjas]]: elige qué horas se ven en el mapa.']],
+        ['list', ['[[Editar / ampliar]] (en la ficha): cambia la reserva o une más mesas si son muchos.', '[[Anular]]: cancela la reserva.', '[[No vino]]: marca que no se presentó. Puede cobrarse la fianza (si tienes permiso). [[Perdonar: no cobrar]] la devuelve.', '[[Bloquear mesa]]: la quita un rato (rota, reservada para alguien…).', '[[Llamar]], [[WhatsApp]] y [[Email]] (en la ficha): contactan con el cliente.', '[[Imprimir día]]: saca el listado en papel.', '[[Personalizar franjas]]: elige qué horas se ven en el mapa.']],
+        ['warn', '**Si la anulamos nosotros**, pulsa [[Anular por el restaurante]] (en la ficha o dentro de «Editar»): no hace falta sentarla ni liberarla, no se cobra nada (si había fianza pagada, se devuelve), no cuenta como anulación del cliente ni en las estadísticas, y le llega un email pidiendo disculpas.'],
+        ['tip', '**Email mal escrito**: corrígelo en la reserva y pulsa [[Guardar]]: la confirmación (o el enlace de la tarjeta) sale sola a la dirección nueva. Si solo hay que volver a mandarla, usa [[Reenviar email]].'],
         ['warn', 'Cobrar una fianza por «No vino» es dinero del cliente. Solo se hace con el permiso de **Cobrar tarjetas**. Si dudas, pregunta antes.'],
-        ['fix', [['No encuentro la reserva', 'Escribe en **Buscar en las reservas del día** su nombre, teléfono o email. Mira que estés en el día correcto.'], ['Una mesa sale ocupada y ya se fueron', 'Pulsa la mesa y [[Terminada]] / [[Limpiar mesa]].'], ['Muevo mesas en el plano y se descolocan', 'El plano solo se cambia con [[Editar plano]] (en Configuración). En el día normal no se mueve nada.']]]
+        ['fix', [['No encuentro la reserva', 'Escribe en el **buscador del día** su nombre, teléfono o email. Mira que estés en el día correcto.'], ['Una mesa sale ocupada y ya se fueron', 'Abre su ficha y pulsa [[Terminada]] / [[Mesa limpia]].'], ['Muevo mesas en el plano y se descolocan', 'El plano solo se cambia con [[Editar plano]] (en Configuración). En el día normal no se mueve nada.']]]
       ]
     },
     {
@@ -171,7 +180,8 @@ window.ROCE_LEARN = {
       parts: [
         ['img', 'cover-espera', 'La lista de espera.'],
         ['p', 'Cuando se anula una reserva, el panel avisa solo a las primeras personas de la lista que ya tengan sitio. Tú también puedes avisar a mano.'],
-        ['steps', ['Mira quién espera, para qué día, a qué hora y cuántos son.', 'Si hay sitio, pulsa [[Reservar]] y se abre una reserva con sus datos.', 'O pulsa [[Avisar ya]]: le llega un email diciendo que hay mesa. Te pregunta antes de enviarlo.', 'Si ya no hace falta, pulsa [[Quitar]].']]
+        ['steps', ['Mira quién espera, para qué día, a qué hora y cuántos son.', 'Si hay sitio, pulsa [[Reservar]] y se abre una reserva con sus datos.', 'O pulsa [[Avisar ya]]: le llega un email diciendo que hay mesa. Te pregunta antes de enviarlo.', 'Si ya no hace falta, pulsa [[Quitar]].']],
+        ['tip', 'Para apuntar a alguien que llama o pregunta en la puerta, pulsa [[+ Apuntar a la lista de espera]]. Con teléfono basta; si pones email, le llegan los avisos solos (sin email, llámale tú con [[Llamar]]).'],
       ]
     },
     {
@@ -180,6 +190,7 @@ window.ROCE_LEARN = {
       parts: [
         ['img', 'cover-clientes', 'La lista de clientes y su nivel.'],
         ['list', ['Busca por nombre, teléfono o email.', 'Pulsa un cliente para ver su ficha: visitas, anulaciones, última visita, pedidos de la app, de dónde nos conoció.', 'Puedes añadir **notas** (por ejemplo, «le gusta la mesa de la ventana») y **etiquetas** (VIP, prensa…).', 'Las **alergias** se ven en rojo: míralas siempre.', 'El **nivel** del cliente sale de sus visitas y lo que ha gastado.']],
+        ['tip', 'En la ficha está **Reservas y visitas**: las próximas y las anteriores. Pulsa una y se abre ese día con la reserva lista para cambiarla.'],
         ['warn', '**Bloquear a un cliente** impide que reserve por la web. Hazlo solo si de verdad hace falta y deja el motivo escrito.'],
         ['tip', 'Si apuntas bien las alergias, el equipo de cocina se entera al preparar la mesa.']
       ]
@@ -208,6 +219,7 @@ window.ROCE_LEARN = {
       parts: [
         ['img', 'cover-bloqueos', 'Los bloqueos activos y próximos.'],
         ['steps', ['Pulsa **Nuevo bloqueo**.', 'Elige una o varias mesas, o bloquea toda la zona.', 'Pon desde cuándo y hasta cuándo, y una nota.', 'Guarda. Para quitarlo, pulsa **Quitar** en la lista. Las mesas vuelven a poder reservarse.']],
+        ['tip', 'Al bloquear sale el **plano** de la zona: toca las mesas que quieras quitar (amarillo = elegida, negro = ocupada a esa hora). La lista sigue debajo, plegada.'],
         ['tip', 'Un bloqueo con fecha de fin se acaba solo; no hace falta acordarse de quitarlo.']
       ]
     },
