@@ -6,6 +6,10 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const SINCE = '2026-12-11';   // primer día de ventas que se importa
+// Ya cargados a mano desde los informes de Ágora (agora_ventas_carga_1.sql): no se vuelven a importar.
+const LOADED = (doc: string) => doc === 'F-1' || doc === 'TD-1' || (/^T-\d+$/.test(doc) && Number(doc.slice(2)) <= 64);
+// Un refresco apuntado como complemento es el mixer de la copa, que su escandallo ya descuenta.
+const MIXER = /^(PEPSI|KAS |7UP|AQUARADE|TONICA|LIPTON)/i;
 const WINDOW = 14;            // días laborables que se vuelven a mirar (si un día no se cierra en caja, Ágora sigue apuntando en él)
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -20,7 +24,7 @@ function linesOf(doc: any): any[] {
   for (const item of doc.InvoiceItems ?? [doc]) {
     for (const l of item.Lines ?? []) {
       out.push(l);
-      for (const a of l.Addins ?? []) out.push({ ...a, Quantity: (Number(a.Quantity) || 1) * (Number(l.Quantity) || 0) });
+      for (const a of l.Addins ?? []) if (!MIXER.test(String(a.ProductName ?? a.Name ?? ''))) out.push({ ...a, Quantity: (Number(a.Quantity) || 1) * (Number(l.Quantity) || 0) });
     }
   }
   return out;
@@ -77,6 +81,7 @@ Deno.serve(async (req) => {
         const day = serviceDay(local);
         if (day < SINCE) continue;
         const doc = `${inv.Serie}-${inv.Number}`;
+        if (LOADED(doc) && !dry) continue;
         const lines = linesOf(inv);
         if (dry && samples.length < 3 && (!samples.length || lines.some((l) => l.Addins?.length || /menu/i.test(l.ProductName ?? '')))) samples.push(scrub(inv));
         lines.forEach((l, i) => {
