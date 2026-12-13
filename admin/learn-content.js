@@ -17,6 +17,7 @@ window.ROCE_LEARN = {
     ['cover', 'RoceCover · mesas'],
     ['stock', 'Trastienda · compras y almacén'],
     ['hr', 'Personal'],
+    ['direccion', 'Dirección'],
     ['equipo', 'Equipo y cuenta'],
     ['ayuda', 'Ayuda']
   ],
@@ -179,7 +180,7 @@ window.ROCE_LEARN = {
       parts: [
         ['img', 'cover-espera', 'La lista de espera.'],
         ['p', 'Cuando se anula una reserva, el panel avisa solo a las primeras personas de la lista que ya tengan sitio. Tú también puedes avisar a mano.'],
-        ['steps', ['Mira quién espera, para qué día, a qué hora y cuántos son.', 'Si hay sitio, pulsa [[Reservar]] y se abre una reserva con sus datos.', 'O pulsa [[Avisar ya]]: le llega un email diciendo que hay mesa. Te pregunta antes de enviarlo.', 'Si ya no hace falta, pulsa [[Quitar]].']]
+        ['steps', ['Mira quién espera, para qué día, a qué hora y cuántos son.', 'Si hay sitio, pulsa [[Reservar]] y se abre una reserva con sus datos.', 'O pulsa [[Avisar ya]]: le llega un email diciendo que hay mesa. Te pregunta antes de enviarlo.', 'Si ya no hace falta, pulsa [[Quitar]].']],
         ['tip', 'Para apuntar a alguien que llama o pregunta en la puerta, pulsa [[+ Apuntar a la lista de espera]]. Con teléfono basta; si pones email, le llegan los avisos solos (sin email, llámale tú con [[Llamar]]).'],
       ]
     },
@@ -349,7 +350,7 @@ window.ROCE_LEARN = {
         ['img', 'st-caja', 'Caja: salida de dinero por semana.'],
         ['list', ['Arriba, el **flujo de caja de las próximas 8 semanas**: barras verdes = cobros estimados, rojas = pagos, y la línea es tu **saldo**. Un recuadro dice si la caja está cubierta.', 'Marca **Incluir compras recomendadas** para ver cómo quedaría si haces los pedidos.', 'Abajo, una tabla por semana: cobros, proveedores, **gastos fijos**, neto y saldo.', 'En **Gastos fijos mensuales** apuntas alquiler, nóminas, etc. con [[+ Gasto fijo]].', 'Escribe el **saldo del banco** y las **ventas diarias** estimadas para que el cálculo se acerque a la realidad.']],
         ['h', 'Comprobar con el banco'],
-        ['steps', ['Pulsa **Subir extracto bancario** y elige el archivo (PDF o CSV).', 'El panel lee los cargos y los compara con los pedidos recibidos.', 'Marca solo los que veas correctos. Un pedido solo pasa a **pagado** cuando su recibo aparece en el extracto.']],
+        ['steps', ['Pulsa **Subir extracto bancario** y elige el archivo (PDF o CSV).', 'El panel lee los cargos y los compara con los pedidos recibidos. El PDF de BBVA vale tal como se descarga.', 'Marca solo los que veas correctos. Un pedido solo pasa a **pagado** cuando su recibo aparece en el extracto.']],
         ['tip', 'Haz esto una vez al mes, a final de mes.']
       ]
     },
@@ -381,8 +382,11 @@ window.ROCE_LEARN = {
         ['img', 'st-esc', 'Escandallos agrupados por familias de la carta.'],
         ['p', 'La tabla dice, para cada plato: **ingredientes**, **coste**, **precio** (con IVA) y **margen**.'],
         ['steps', ['Pulsa [[Editar]] en el plato, o [[+ Escandallo]] para uno nuevo.', 'Añade cada **ingrediente** y la cantidad por ración (en gramos, mililitros o unidades).', 'Guarda. Verás su coste y su margen.']],
+        ['h', 'Ventas de Ágora'],
+        ['p', 'Las ventas de la caja **descuentan solas** el almacén según el escandallo de cada producto. La importación automática se hace cada noche (mientras Ágora tenga su conexión desactivada, no llegan).'],
+        ['list', ['Lo vendido **sin escandallo** se guarda y se descuenta en cuanto lo crees.', 'El stock puede quedar **en negativo**: se arregla al meter los albaranes o al recontar.', 'Mientras haya negativos, las propuestas de pedido pueden pedir de más.', 'Con pocos días de ventas la previsión es orientativa: tiene en cuenta que el fin de semana se vende más.']],
         ['h', 'Registrar ventas a mano'],
-        ['p', 'Debajo de la tabla está **Registrar ventas**. Mientras Ágora no mande las ventas sola, apunta aquí lo vendido: elige el plato, las raciones y el día, y pulsa [[Registrar venta]]. Descuenta del almacén los ingredientes. Si te equivocas, pulsa [[Anular]]. «Extraordinaria» = una venta rara (evento privado) que no cuenta para la previsión.'],
+        ['p', 'Debajo de la tabla está **Registrar ventas**, para lo que no pase por la caja (no apuntes aquí lo que ya entra por Ágora, o se restará dos veces). Apunta lo vendido: elige el plato, las raciones y el día, y pulsa [[Registrar venta]]. Descuenta del almacén los ingredientes. Si te equivocas, pulsa [[Anular]]. «Extraordinaria» = una venta rara (evento privado) que no cuenta para la previsión.'],
         ['warn', 'Si pones mal una cantidad, **el stock bajará mal** con cada venta. Revisa los gramos.']
       ]
     },
@@ -506,6 +510,24 @@ window.ROCE_LEARN = {
         ['h', 'Para quien gestiona'],
         ['steps', ['En **Personal → Personas**, abre la ficha de cada persona y pulsa **Poner PIN**.', 'En **Personal → Fichajes**, en **Dispositivo para fichar**, pulsa [[Activar fichaje]] y luego [[Copiar enlace]].', 'Abre ese enlace **una vez** en la tablet del local. Ya no hace falta volver a hacerlo.', 'Si el enlace se filtra, pulsa [[Cambiar clave (anula el enlace actual)]]: el anterior deja de valer.']],
         ['tip', 'Si quieres que solo se pueda fichar desde el **wifi del local**, escribe la IP del local en «Solo desde el wifi del local» y guarda.']
+      ]
+    },
+
+    /* ─────────── DIRECCIÓN ─────────── */
+    {
+      id: 'dir', g: 'direccion', t: 'Dirección: lo real frente al plan', s: 'Ventas, personal y gastos comparados con el plan de negocio.', at: 'Dirección', perm: 'admin',
+      lead: 'Solo los **administradores** ven esta pestaña. Compara lo que está pasando con lo que decía el plan de negocio. Todo sin IVA.',
+      parts: [
+        ['h', 'Qué miras arriba'],
+        ['words', [['Venta media por día abierto', 'Lo que se factura de media los días con ventas apuntadas, y qué parte es del plan.'], ['Venta diaria para no perder', 'Lo mínimo que hay que hacer cada día con la plantilla actual y los gastos del plan.'], ['Personal al año', 'Lo que cuesta al año la plantilla de hoy, con la Seguridad Social de la empresa.'], ['EBITDA', 'Lo que queda de las ventas después de mercancía, personal y gastos, antes del préstamo y de impuestos.']]],
+        ['h', 'Caja'],
+        ['list', ['Arriba, lo que hay **disponible** y lo que está **en garantía** (ese dinero no se puede usar).', 'Debajo, los **pagos que vienen** y cuánto quedaría después de cada uno, al ritmo de hoy y vendiendo como el plan.', 'Cuando pagues algo pulsa [[Pagado]] y después [[Actualizar saldo]] con lo que diga el banco. El saldo no se actualiza solo.']],
+        ['h', 'Lo que tienes que apuntar'],
+        ['steps', ['**Ventas de cada día**: abajo, en **Apuntar ventas de un día**. Pon los importes de la caja y deja marcado que llevan IVA.', '**Gastos del mes** (alquiler, suministros…): en **Apuntar un gasto del mes**, el total del mes sin IVA.', 'Lo que no apuntes sale como «sin apuntar», y para el EBITDA se toma la cifra del plan.']],
+        ['warn', 'Las ventas todavía **no entran solas** desde Ágora. Si un día no lo apuntas, no cuenta.'],
+        ['h', 'Lo que sale solo'],
+        ['list', ['**Personal**: de las fichas de la pestaña Personal; si hay nóminas importadas, mandan las nóminas.', '**Mercancía**: el consumo teórico según los escandallos. Mientras falten escandallos y precios sale por debajo de lo real.', '**Compras**, **reservas** y **entradas de eventos**: de las otras pestañas.']],
+        ['tip', 'En **Pendiente** puedes apuntarte cosas con fecha y marcarlas como **Hecho**.']
       ]
     },
 
