@@ -979,13 +979,29 @@
     inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; if (f) runStatement(f); });
     inp.click();
   }
+  // BBVA (banca de empresas) descarga a veces el PDF metido en un envoltorio «multipart», y así no se puede leer.
+  // Devuelve dónde empieza y acaba el PDF de dentro, o null si el archivo ya está limpio (o no lleva ningún PDF).
+  function findPdf(b) {
+    function at(i, t) { for (var k = 0; k < t.length; k++) if (b[i + k] !== t.charCodeAt(k)) return false; return true; }
+    var start = -1, i, end = b.length;
+    for (i = 0; i < Math.min(b.length, 4096); i++) if (at(i, '%PDF-')) { start = i; break; }
+    if (start <= 0) return null;
+    for (i = b.length - 5; i > start; i--) if (at(i, '%%EOF')) { end = i + 5; break; }
+    return [start, end];
+  }
+  function cleanPdf(f) {
+    return f.arrayBuffer().then(function (buf) {
+      var b = new Uint8Array(buf), r = findPdf(b);
+      return r ? new Blob([b.subarray(r[0], r[1])], { type: 'application/pdf' }) : f;
+    });
+  }
   function runStatement(f) {
     var ext = (f.name.split('.').pop() || '').toLowerCase();
     if (/^(xls|xlsx|ods|numbers)$/.test(ext)) { flash('Ese formato no lo leo: descarga el extracto del banco en PDF o CSV.', 'error'); return; }
     if (!S.orders.some(function (o) { return o.status === 'recibido' && !o.paid_at; })) { flash('No hay pedidos recibidos pendientes de pago con los que comparar el extracto.', 'error'); return; }
     var wait = modal('<h2>Leyendo extracto…</h2><p class="ad-meta">Puede tardar hasta un minuto. El archivo solo se usa para leerlo y no se guarda.</p>');
     var asText = /^(csv|txt|tsv|n43|q43)$/.test(ext) || /^text\//.test(f.type);
-    var get = asText ? f.text().then(function (t) { return { kind: 'text', data: t }; }) : new Promise(function (ok, ko) { var r = new FileReader(); r.onload = function () { ok({ kind: 'file', data: String(r.result).split(',')[1], media_type: ext === 'pdf' || f.type === 'application/pdf' ? 'application/pdf' : (f.type || 'image/jpeg') }); }; r.onerror = function () { ko(new Error('No se ha podido abrir el archivo.')); }; r.readAsDataURL(f); });
+    var get = asText ? f.text().then(function (t) { return { kind: 'text', data: t }; }) : cleanPdf(f).then(function (clean) { return new Promise(function (ok, ko) { var r = new FileReader(); r.onload = function () { ok({ kind: 'file', data: String(r.result).split(',')[1], media_type: ext === 'pdf' || f.type === 'application/pdf' ? 'application/pdf' : (f.type || 'image/jpeg') }); }; r.onerror = function () { ko(new Error('No se ha podido abrir el archivo.')); }; r.readAsDataURL(clean); }); });
     var names = S.sup.filter(function (x) { return x.active; }).map(function (x) { return { name: x.name, alias: x.bank_alias || '' }; });
     get.then(function (pl) { return callFn('stock-extracto', Object.assign({ suppliers: names }, pl)); }).then(function (r) {
       wait.remove();
