@@ -632,7 +632,7 @@ const TT = {
     updSubject: (w: string) => `Reserva actualizada · ROCE · ${w}`, updTitle: "Reserva actualizada",
     depTxt: (m: string, h: number) => `La fianza de ${m} es a cuenta de tu consumición. Si anulas con al menos ${h} h de antelación te la devolvemos; si no, no se devuelve.`,
     age: "Zona solo para mayores de 18 años.", late: "Si vas a llegar tarde o no puedes venir, avísanos en reservas@roce.es o anula desde el enlace.",
-    cxSubject: (w: string) => `Reserva anulada · ROCE · ${w}`, cxTitle: "Reserva anulada", cxIntro: "Hemos anulado tu reserva.",
+    cxSubject: (w: string) => `Reserva anulada · ROCE · ${w}`, cxTitle: "Reserva anulada", cxIntro: "Hemos anulado tu reserva.", cxByUs: "Lo sentimos mucho: hemos tenido que anular tu reserva. No se te cobra nada. Si quieres otro día, respóndenos a este correo.",
     cxRefund: (m: string) => `Te devolvemos la fianza de ${m} a tu tarjeta; según tu banco puede tardar unos días.`, cxKept: (m: string) => `Como la anulación se hizo con poca antelación, la fianza de ${m} no se devuelve.`,
     rfSubject: "Fianza devuelta · ROCE", rfTitle: "Fianza devuelta", rfIntro: (m: string) => `Hemos devuelto la fianza de ${m} a tu tarjeta. Según tu banco puede tardar unos días en verse reflejada.`,
     privacy: "BRUNCH DINNER ETC. SL (ROCE) trata tus datos para gestionar tu reserva. Más información y tus derechos en https://roce.es/privacidad.html o escribiendo a reservas@roce.es.",
@@ -656,7 +656,7 @@ const TT = {
     updSubject: (w: string) => `Booking updated · ROCE · ${w}`, updTitle: "Booking updated",
     depTxt: (m: string, h: number) => `The ${m} deposit goes towards your bill. If you cancel at least ${h} h in advance we refund it; otherwise it is not refunded.`,
     age: "This area is for guests aged 18 or over.", late: "If you'll be late or can't come, tell us at reservas@roce.es or cancel from the link.",
-    cxSubject: (w: string) => `Booking cancelled · ROCE · ${w}`, cxTitle: "Booking cancelled", cxIntro: "We have cancelled your booking.",
+    cxSubject: (w: string) => `Booking cancelled · ROCE · ${w}`, cxTitle: "Booking cancelled", cxIntro: "We have cancelled your booking.", cxByUs: "We are very sorry: we have had to cancel your booking. Nothing is charged. If you would like another day, just reply to this email.",
     cxRefund: (m: string) => `We are refunding the ${m} deposit to your card; depending on your bank it can take a few days.`, cxKept: (m: string) => `As the cancellation was made at short notice, the ${m} deposit is not refunded.`,
     rfSubject: "Deposit refunded · ROCE", rfTitle: "Deposit refunded", rfIntro: (m: string) => `We have refunded the ${m} deposit to your card. Depending on your bank it can take a few days to show up.`,
     privacy: "BRUNCH DINNER ETC. SL (ROCE) processes your data to manage your booking. More information and your rights at https://roce.es/privacidad.html or by writing to reservas@roce.es.",
@@ -706,7 +706,7 @@ async function sendTableEmail(kind: "ok" | "pay" | "cancel" | "refund" | "charge
     title = t.payTitle; intro = card ? t.cardPayIntro(money(dep), until, hours) : t.payIntro(money(dep), until); subject = t.paySubject(amb, when); button = btnHtml(page, card ? t.cardPayBtn : t.payBtn);
   } else if (kind === "cancel") {
     title = t.cxTitle; subject = t.cxSubject(when);
-    intro = t.cxIntro + (card && b.payment_status === "released" ? " " + t.cxReleased : card && b.late_cancel ? " " + t.cxLate(money(dep)) : dep > 0 && b.payment_status === "retained" ? " " + t.cxKept(money(dep)) : b.refund_due ? " " + t.cxRefund(money(dep)) : "");
+    intro = b.cancelled_by === "restaurant" ? t.cxByUs : t.cxIntro + (card && b.payment_status === "released" ? " " + t.cxReleased : card && b.late_cancel ? " " + t.cxLate(money(dep)) : dep > 0 && b.payment_status === "retained" ? " " + t.cxKept(money(dep)) : b.refund_due ? " " + t.cxRefund(money(dep)) : "");
     button = "";
   } else if (kind === "refund") {
     title = t.rfTitle; intro = t.rfIntro(money(dep)); subject = t.rfSubject; button = "";
@@ -833,7 +833,7 @@ async function notifyWaitlistFor(b: any): Promise<void> {
     const local = new Date(new Date(b.starts_at).toLocaleString("en-US", { timeZone: "Europe/Madrid" }));
     if (local.getHours() < 6) local.setDate(local.getDate() - 1); // la madrugada pertenece al día anterior
     const ymd = `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, "0")}-${String(local.getDate()).padStart(2, "0")}`;
-    const { data: list } = await sb.from("dining_waitlist").select("id, party, ambience").eq("want_date", ymd).eq("status", "waiting").order("created_at").limit(8);
+    const { data: list } = await sb.from("dining_waitlist").select("id, party, ambience").eq("want_date", ymd).eq("status", "waiting").neq("email", "").order("created_at").limit(8);   // sin email no hay a quién avisar: se le llama desde el panel
     if (!list || !list.length) return;
     const anon = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!);
     let sent = 0;
@@ -869,6 +869,11 @@ async function handleTableBooking(p: any): Promise<Response> {
     if (n.status === o.status && ["confirmed", "pending"].includes(n.status) && !String(n.notes ?? "").startsWith("Pedido de la app") && (n.starts_at !== o.starts_at || n.party !== o.party)) {
       const fm = (iso: string) => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
       await notifyTableStaff(n, "Reserva de mesa modificada", "table_changed", `<p>Antes: ${esc(fm(o.starts_at))} · ${esc(String(o.party))} persona(s)<br>Ahora: ${esc(fm(n.starts_at))} · ${esc(String(n.party))} persona(s)</p>`);
+    }
+    // Email corregido desde el panel: la confirmación (o la petición de tarjeta) sale sola a la dirección nueva.
+    if (n.email && String(o.email ?? "").toLowerCase() !== String(n.email).toLowerCase() && n.status === o.status && new Date(n.starts_at).getTime() > Date.now()) {
+      if (n.status === "confirmed") return await sendTableEmail("ok", n);
+      if (n.status === "pending" && n.source === "admin") return await sendTableEmail("pay", n);
     }
     // Ampliación propuesta por el equipo: se le pide al cliente que acepte la nueva garantía.
     if (n.status === "confirmed" && n.grow_party && (n.grow_party !== o.grow_party || n.grow_deposit_cents !== o.grow_deposit_cents)) return await sendTableEmail("grow", n);
@@ -1258,6 +1263,14 @@ Deno.serve(async (req) => {
   if (payload.action === "email_status") {
     if (!(await staffHasTab(req, "tables"))) return jsonRes({ ok: false, error: "forbidden" }, 403);
     return await emailStatus(Array.isArray(payload.message_ids) ? payload.message_ids.map(String) : []);
+  }
+  // «Reenviar email» desde la ficha de una reserva (solo equipo con acceso a mesas).
+  if (payload.action === "table_resend") {
+    if (!(await staffHasTab(req, "tables"))) return jsonRes({ ok: false, error: "forbidden" }, 403);
+    const { data: b } = await serviceClient().from("table_bookings").select("*").eq("id", String(payload.booking_id ?? "")).maybeSingle();
+    if (!b || !b.email || !["confirmed", "pending"].includes(b.status)) return jsonRes({ ok: false, error: "not_sendable" }, 400);
+    const r = await sendTableEmail(b.status === "pending" ? "pay" : "ok", { ...b, marketing_optin: false });
+    return jsonRes({ ok: r.ok }, r.ok ? 200 : 502);
   }
   if (payload.action === "topup_notify") {
     if (!(await topupStaffOk(req))) return jsonRes({ ok: false, error: "forbidden" }, 403);

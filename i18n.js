@@ -107,7 +107,7 @@
     reservar_h1: { es: 'Reserva<br>tu mesa', en: 'Book<br>your table' },
     rz_label: { es: '1 · Elige dónde quieres reservar', en: '1 · Choose where to book' },
     rz_up: { es: 'Primera planta', en: 'First floor' },
-    rz_night_desc: { es: 'Comida 13:00–16:00 · Cena 20:00–02:00', en: 'Lunch 13:00–16:00 · Dinner 20:00–02:00' },
+    rz_night_desc: { es: 'Comida 13:00–16:00 (reservas hasta las 15:30) · Cena 20:00–02:00 (reservas hasta las 22:30)', en: 'Lunch 13:00–16:00 (bookings until 15:30) · Dinner 20:00–02:00 (bookings until 22:30)' },
 
     // Aviso de grupos grandes (reservar.html)
     group_notice: {

@@ -49,6 +49,27 @@ window.ROCE_CARTA = (function () {
       ] }
     ] },
 
+    /* Menú de 30 € (PDF «MENU 30€ A5»). Sin alérgenos por plato: el PDF no los trae. */
+    { id: 'menufijo', title: 't-menu', tone: 'food', label: { es: 'Menú 30€', en: '€30 menu' },
+      foot: { es: '30€ Incluye café · Bebida no incluida', en: '€30 Coffee included · Drinks not included' },
+      note: { es: 'Consulta los alérgenos con nuestro equipo.', en: 'Please ask our team about allergens.' },
+      sections: [
+      { h: 'menu-entrantes', t: 'Primeros', lead: 'A elegir uno', items: [
+        D('Croqueta Pekín y croqueta de boletus salvaje', '', 'Pato confitado con salsa Pekín y boletus con mantequilla de avellana y parmesano.', 'Duck confit with Peking sauce, and wild porcini with hazelnut butter and Parmesan.'),
+        D('Alcachofa crujiente', '', 'Crema de parmesano, limón quemado, avellana tostada y aceite verde.', 'Parmesan cream, burnt lemon, toasted hazelnut and green oil.'),
+        D('Ensalada ROCE', '', 'Hojas verdes, aguacate, cherry, queso de cabra y frutos secos con vinagreta cítrica.', 'Mixed leaves, avocado, cherry tomatoes, goat’s cheese and nuts with citrus vinaigrette.')
+      ] },
+      { h: 'menu-principal', t: 'Segundos', lead: 'A elegir uno', items: [
+        D('Salmón marinado en miso', '', 'Verduras a la brasa, salsa cítrica, sésamo y cebolla encurtida.', 'Chargrilled vegetables, citrus sauce, sesame and pickled onion.'),
+        D('Pollo braseado', '', 'Pollo de corral a la brasa con crema de maíz y lima, ajo asado y salsa Fuego ROCE.', 'Chargrilled free-range chicken with sweetcorn and lime cream, roasted garlic and ROCE fire sauce.'),
+        D('Forest Walk', '', 'Quinoa, kale, espinaca, aguacate, edamame, pepino, manzana, semillas y hierbas frescas.', 'Quinoa, kale, spinach, avocado, edamame, cucumber, apple, seeds and fresh herbs.')
+      ] },
+      { h: 'postres', t: 'Postres', lead: 'A elegir uno', items: [
+        D('Tarta de queso casera', '', 'Ligeramente tostada y de interior fundente.', 'Homemade cheesecake, lightly toasted with a melting centre.'),
+        D('Flan casero de turrón', '', 'Caramelo y almendra tostada.', 'Homemade Spanish almond nougat crème caramel with toasted almonds.')
+      ] }
+    ] },
+
     { id: 'celebracion', title: 't-celebracion', tone: 'fiesta', label: { es: 'Celebración', en: 'Celebration' },
       foot: { es: '60€ Incluye postre, dos bebidas y una botella de vino para 4 personas', en: '60€ Incluye postre, dos bebidas y una botella de vino para 4 personas' },
       note: { es: 'Consulta los alérgenos con nuestro equipo.', en: 'Please ask our team about allergens.' },

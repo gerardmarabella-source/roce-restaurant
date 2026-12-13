@@ -31,9 +31,8 @@
   function load(body) {
     var r = range(); X.loading = true; X.err = '';
     var from = A.madridToISO(r.from + 'T00:00'), to = A.madridToISO(addDays(r.to, 1) + 'T00:00');
-    var cols = 'id,ref,name,email,phone,starts_at,created_at,party,status,source,ambience,zone_id,service_id,kind,prescriber,spend_cents,late_cancel,payment_status,allergy_tags,reconfirmed_at,reminder_sent_at,review_sent_at,arrived_at,finished_at';
     return Promise.all([
-      api('table_bookings?select=' + cols + '&starts_at=gte.' + encodeURIComponent(from) + '&starts_at=lt.' + encodeURIComponent(to) + '&order=starts_at&limit=5000'),
+      api('table_bookings?select=*&starts_at=gte.' + encodeURIComponent(from) + '&starts_at=lt.' + encodeURIComponent(to) + '&order=starts_at&limit=5000'),
       api('dining_waitlist?select=status,created_at,want_date&created_at=gte.' + encodeURIComponent(from) + '&created_at=lt.' + encodeURIComponent(to) + '&limit=5000').catch(function () { return []; }),
       api('dining_booking_log?select=*,table_bookings(ref,name)&order=at.desc&limit=80').catch(function () { return null; })
     ]).then(function (res) { X.data = { rows: res[0] || [], wait: res[1] || [], log: res[2], r: r }; X.loading = false; render(body); })
@@ -42,7 +41,7 @@
 
   // ─── Cálculo ────────────────────────────────────────────────────────
   function compute() {
-    var d = X.data, rows = d.rows.filter(function (b) { return X.amb === 'all' || b.ambience === X.amb; });
+    var d = X.data, rows = d.rows.filter(function (b) { return (X.amb === 'all' || b.ambience === X.amb) && !(b.status === 'cancelled' && b.cancelled_by === 'restaurant'); });   // las que anulamos nosotros no cuentan
     var S = (A.mesasState && A.mesasState()) || { zones: [], services: [], prescribers: [] };
     var c = { rows: rows, n: rows.length };
     var live = rows.filter(function (b) { return ['confirmed', 'seated', 'completed'].indexOf(b.status) !== -1; });
