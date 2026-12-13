@@ -1,8 +1,35 @@
 -- ROCE · Sin tarjeta de garantía (de momento) y tope de ocupación de la planta alta por turno. Se puede ejecutar más de una vez.
--- Si se vuelve a ejecutar mesas_tarjeta.sql, mesas_espera.sql o mesas_ritmo.sql, ejecutar este después.
+-- Si se vuelve a ejecutar mesas_tarjeta.sql, mesas_extras.sql, mesas_espera.sql o mesas_ritmo.sql, ejecutar este después.
 
--- 1) Sin tarjeta de garantía. Para volver a pedirla: RoceCover → Configuración → Zonas → «Cómo se garantiza» → Tarjeta de garantía.
-update public.dining_zones set payment_mode = 'none' where payment_mode = 'card';
+-- 1) Las reservas de la web (hasta 8 personas) no piden tarjeta de garantía. La zona sigue en «Tarjeta de garantía»:
+--    los grupos grandes se meten a mano desde el panel y SÍ la ponen. Para volver a pedirla en la web:
+--    update public.dining_zones set web_card = true;
+alter table public.dining_zones add column if not exists web_card boolean not null default true;
+update public.dining_zones set payment_mode = 'card' where payment_mode = 'none';
+update public.dining_zones set web_card = false;
+
+do $$
+declare
+  f text; d text;
+  a constant text := 'if public.dining_closed(p_date, s.id, z.id) then continue; end if;';
+  b constant text := 'v_dep := case when z.payment_mode = ''none'' then 0';
+  nocard constant text := 'if not z.web_card then z.payment_mode := ''none''; end if;';
+begin
+  foreach f in array array['public.dining_slots(date,integer,text)', 'public.dining_grid(date,integer,text)'] loop
+    select pg_get_functiondef(f::regprocedure) into d;
+    if position('web_card' in d) = 0 then
+      if position(a in d) = 0 then raise exception '% ha cambiado: revisar este script', f; end if;
+      execute replace(d, a, nocard || ' ' || a);
+    end if;
+  end loop;
+  for f in select oid::regprocedure::text from pg_proc where pronamespace = 'public'::regnamespace and proname = 'book_table' loop
+    select pg_get_functiondef(f::regprocedure) into d;
+    if position('web_card' in d) = 0 then
+      if position(b in d) = 0 then raise exception '% ha cambiado: revisar este script', f; end if;
+      execute replace(d, b, nocard || ' ' || b);
+    end if;
+  end loop;
+end $$;
 
 -- 2) Por web no se reserva más de este % de las plazas de la zona en cada turno de comida o de cena (Restaurant & Cocktails).
 --    Las reservas del equipo cuentan para el total, pero el equipo puede pasarse.

@@ -1589,11 +1589,17 @@
       function depRow() {
         var z = S.zones.filter(function (x) { return x.id === q('nwZone').value; })[0] || {};
         // Quien llega sin reserva (walk-in) o se sienta ya no necesita tarjeta de garantía: se crea gratuita.
-        q('nwType').value = q('nwKind').value === 'walkin' || q('nwSeated').checked ? 'free' : z.payment_mode === 'card' ? 'card' : z.payment_mode === 'deposit' ? 'deposit' : 'free';
-        amtTouched = false; defAmt(z); typeUi();
+        amtTouched = false; defType(z); defAmt(z); typeUi();
       }
       // Importe por defecto = el de la zona; si la zona cobra por persona, se multiplica por las personas de la reserva (antes salía solo el de una persona).
-      var amtTouched = false;
+      var amtTouched = false, typeTouched = false;
+      // Si la web de esa zona no pide tarjeta (web_card = false), aquí tampoco hasta 8 personas: a partir de 9 se propone la garantía.
+      function defType(z) {
+        z = z || S.zones.filter(function (x) { return x.id === q('nwZone').value; })[0] || {};
+        var walk = q('nwKind').value === 'walkin' || q('nwSeated').checked;
+        var noCard = z.web_card === false && z.payment_mode === 'card' && (+q('nwParty').value || 1) <= 8;
+        q('nwType').value = walk || noCard ? 'free' : z.payment_mode === 'card' ? 'card' : z.payment_mode === 'deposit' ? 'deposit' : 'free';
+      }
       function defAmt(z) {
         z = z || S.zones.filter(function (x) { return x.id === q('nwZone').value; })[0] || {};
         var n = Math.max(1, +q('nwParty').value || 1);
@@ -1622,7 +1628,7 @@
       var slotsNow = webSlots(q('nwZone').value);
       timeField(m, 'nwTime', q('nwZone').value, toSlot(slotsNow, want), false);
       pickSvc(); depRow(); refreshPicks();
-      if (pre.prefill) { q('nwName').value = pre.prefill.name || ''; q('nwEmail').value = pre.prefill.email || ''; q('nwPhone').value = pre.prefill.phone || ''; q('nwParty').value = pre.prefill.party || 2; defAmt(); }
+      if (pre.prefill) { q('nwName').value = pre.prefill.name || ''; q('nwEmail').value = pre.prefill.email || ''; q('nwPhone').value = pre.prefill.phone || ''; q('nwParty').value = pre.prefill.party || 2; defType(); typeUi(); defAmt(); }
       attachSuggest(m, 'nw');
       m.addEventListener('change', function (e) { if (e.target.id === 'nwTime' || e.target.id === 'nwDate') { pickSvc(); refreshPicks(); } });
       q('nwFree').addEventListener('change', function () { var v = q('nwTime').value; timeField(m, 'nwTime', q('nwZone').value, q('nwFree').checked ? v : toSlot(webSlots(q('nwZone').value), v), q('nwFree').checked); pickSvc(); refreshPicks(); });
@@ -1630,7 +1636,8 @@
       q('nwZone').addEventListener('change', function () { var v = q('nwTime').value; timeField(m, 'nwTime', q('nwZone').value, q('nwFree').checked ? v : toSlot(webSlots(q('nwZone').value), v), q('nwFree').checked); pickSvc(); depRow(); q('nwPicks').innerHTML = ''; refreshPicks(); });
       q('nwType').addEventListener('change', typeUi); q('nwTrSt').addEventListener('change', typeUi);
       q('nwAmt').addEventListener('input', function () { amtTouched = true; });
-      q('nwParty').addEventListener('input', function () { if (!amtTouched) defAmt(); });   // al cambiar las personas se recalcula, salvo que ya hayas escrito tú el importe
+      q('nwType').addEventListener('change', function () { typeTouched = true; });
+      q('nwParty').addEventListener('input', function () { if (!typeTouched) { defType(); typeUi(); } if (!amtTouched) defAmt(); });   // al cambiar las personas se recalcula, salvo que ya hayas escrito tú el importe
       q('nwKind').addEventListener('change', function () { if (q('nwKind').value === 'walkin') q('nwSeated').checked = true; depRow(); });
       q('nwSeated').addEventListener('change', depRow);
       [].forEach.call(m.querySelectorAll('input[name="nwAuto"]'), function (r) { r.addEventListener('change', refreshPicks); });
