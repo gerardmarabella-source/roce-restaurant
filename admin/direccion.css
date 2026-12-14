@@ -52,3 +52,20 @@
 .bp-card > .bp-tiles, .bp-card > .bp-scroll { margin-bottom: 0.8rem; }
 .bp-forms { margin-top: 0.8rem; }
 .bp-table thead th.bp-left { text-align: left; }
+/* De un vistazo */
+.bp-glance-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.bp-glance-head h3 { margin: 0; }
+.bp-period { display: flex; flex-wrap: wrap; }
+.bp-period button { min-height: 2.5rem; padding: 0.4rem 0.8rem; border: 1px solid var(--pro-line); margin-left: -1px; background: var(--pro-card); color: var(--fg); font: inherit; font-size: 0.82rem; cursor: pointer; }
+.bp-period button[aria-pressed="true"] { position: relative; background: var(--fg); border-color: var(--fg); color: var(--bg); font-weight: 700; }
+.bp-verdict { margin: 0.8rem 0; padding: 0.7rem 0.9rem; border-left: 4px solid; font-size: 0.98rem; font-weight: 700; }
+.bp-verdict.is-bad { border-color: #b4271d; }
+.bp-verdict.is-good { border-color: #14703b; }
+@media (max-width: 520px) {
+  .bp-glance { padding: 0.75rem; }
+  .bp-period { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .bp-glance .bp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; margin-bottom: 0.4rem; }
+  .bp-glance .bp-tile { padding: 0.6rem; min-width: 0; }
+  .bp-glance .bp-tile-v { font-size: 1.45rem; }
+  .bp-glance .bp-tile-s { font-size: 0.74rem; }
+}

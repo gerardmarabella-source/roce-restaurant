@@ -20,7 +20,7 @@
   function inLoc(it, k) { return it.location === k || locsOf(it).some(function (x) { return x.loc === k && x.stock > 0; }); }
   var ST = { borrador: 'Borrador', aprobado: 'Aprobado', enviado: 'Enviado', recibido: 'Recibido', cancelado: 'Cancelado' };
   var HORIZON = 45;   // días que se proyectan hacia delante
-  var S = { view: 'panel', loaded: false, clos: [], sup: [], items: [], offers: [], recipes: [], lines: [], orders: [], sales: [], locs: [], upl: [], agF: [], agP: [], agOpen: {}, agQ: '', agNo: false, moves: [], cons: {}, set: {}, q: '', loc: '', risk: false, cat: '', stf: '', sst: '', fsup: '', sort: '', count: false, drop: {}, edit: {}, fsel: '', fcSel: '', ordG: '' };
+  var S = { view: 'panel', loaded: false, clos: [], sup: [], items: [], offers: [], recipes: [], lines: [], orders: [], sales: [], locs: [], upl: [], agF: [], agP: [], agOpen: {}, agQ: '', agNo: false, moves: [], cons: {}, set: {}, q: '', loc: '', risk: false, cat: '', stf: '', sst: '', fsup: '', sort: '', count: false, drop: {}, edit: {}, force: {}, fsel: '', fcSel: '', ordG: '' };
 
   // ─── Utilidades ─────────────────────────────────────────────────────
   function today() { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()); }
@@ -156,7 +156,8 @@
     if (S.pr[it.id]) return S.pr[it.id];
     var dm = model(it), inc = incoming(it), t = today(), st = +it.stock, p = { dates: [], start: [], end: [], dem: [], inc: [] };
     for (var i = 0; i < HORIZON; i++) {
-      var d = addDays(t, i), add = inc[d] || 0; st += add;
+      // Un stock en negativo es algo ya gastado sin apuntar la entrada: no está en el almacén ni hay que volver a comprarlo.
+      var d = addDays(t, i), add = inc[d] || 0; st = Math.max(st, 0) + add;
       var q = dm(d); p.dates.push(d); p.inc.push(add); p.start.push(st); p.dem.push(q); st -= q; p.end.push(st);
     }
     return (S.pr[it.id] = p);
@@ -212,10 +213,19 @@
     if (q <= 1e-9) return null;
     if (it.shelf_life_days) { var cap = sumDem(p, i1, i1 + +it.shelf_life_days) + +it.safety - Math.max(start, 0); if (cap < q) { q = Math.max(cap, 0); capped = true; } }
     if (q <= 1e-9) return null;
-    var packs = Math.max(of.min_packs, Math.ceil(q / of.pack_qty - 1e-9)), cash = packs * of.price_cents;
+    var packs = Math.max(of.min_packs, Math.ceil(q / of.pack_qty - 1e-9)), trimmed = 0, skip = false;
+    // Perecederos: si el último envase va a caducar, se pide menos y se repone en el siguiente reparto.
+    var sr = it.shelf_life_days ? shelfRisk(it, del[0].deliver, packs * of.pack_qty) : null;
+    if (sr && sr.bad) {
+      var least = Math.max(1, +of.min_packs || 1);
+      while (packs > least && (sr.usable - (packs - 1) * of.pack_qty) / of.pack_qty < 0.5) { packs--; trimmed++; }
+      // Ni el envase más pequeño se llega a gastar: no entra solo en el pedido, se pregunta.
+      skip = +it.shelf_life_days <= 10 && sr.usable < 0.35 * packs * of.pack_qty && !(S.force && S.force[it.id + '|' + s.id]);
+    }
+    var cash = packs * of.price_cents;
     var pv = cash / Math.pow(1 + rate(), (+s.payment_days || 0) / 365);
     return { item: it, sup: s, offer: of, deliver: del[0].deliver, order: del[0].order, next: del[1] || null, packs: packs, q: q, demand: dem, cash: cash, pv: pv, eff: pv * (1 + (1 - supRel(s)) * 0.5),
-      upl: upliftMax(it, del[0].deliver, del[1] ? del[1].deliver : addDays(del[0].deliver, 7)), short: short, start: start, afterD2: start - dem, capped: capped, rupt: ruptureDate(it) };
+      upl: upliftMax(it, del[0].deliver, del[1] ? del[1].deliver : addDays(del[0].deliver, 7)), short: short, start: start, afterD2: start - dem, capped: capped, trimmed: trimmed, skip: skip, waste: skip ? sr : null, rupt: ruptureDate(it) };
   }
   // Días que cubre un pedido: stock al llegar + lo que se pide, consumido según la demanda prevista desde el día de entrega.
   function coverFrom(it, deliver, addQty) {
@@ -228,9 +238,11 @@
   function shelfRisk(it, deliver, qty) {
     var life = +it.shelf_life_days; if (!life) return null;
     var p = project(it), i0 = p.dates.indexOf(deliver); if (i0 < 0) return null;
-    var used = 0; for (var i = i0; i < Math.min(HORIZON, i0 + life); i++) used += p.dem[i];
+    var end = Math.min(HORIZON, i0 + life), used = 0; for (var i = i0; i < end; i++) used += p.dem[i];
+    if (i0 + life > HORIZON && end > i0) used += used / (end - i0) * (i0 + life - HORIZON);   // dura más que la previsión: se prolonga el ritmo medio
     var old = Math.max(0, p.start[i0]), usable = Math.max(0, used - old), waste = Math.max(0, qty - usable);
-    return { life: life, waste: waste, usable: usable, bad: waste > Math.max(0.05 * qty, 1e-6) && waste > 1e-6 };
+    var bad = waste > Math.max(0.05 * qty, 1e-6) && waste > 1e-6;
+    return { life: life, waste: waste, usable: usable, bad: bad, heavy: bad && waste > 0.5 * qty };
   }
   function lineInfo(l) {
     var qty = l.packs * l.offer.pack_qty, cv = coverFrom(l.item, l.deliver, qty), sr = shelfRisk(l.item, l.deliver, qty), packQ = +l.offer.pack_qty || 1;
@@ -243,6 +255,10 @@
     else t.push('Llega el ' + fmtD(c.deliver) + ' y cubre hasta ' + (c.next ? fmtD(c.next.deliver) : '7 días') + ': ' + num(c.demand) + ' ' + u + ' previstos' + (+c.item.safety ? ' + ' + num(+c.item.safety) + ' de seguridad' : ''));
     if (Math.abs(c.upl - 1) > 0.005) t.push('incluye ' + (c.upl > 1 ? '+' : '') + num((c.upl - 1) * 100, 0) + ' % del calendario de demanda');
     if (c.capped) t.push('limitado por caducidad (' + c.item.shelf_life_days + ' días)');
+    if (c.trimmed) {
+      var cv = coverFrom(c.item, c.deliver, c.packs * c.offer.pack_qty), gap = cv && !cv.open && c.next && cv.until < c.next.deliver;
+      t.push('se pide ' + (c.trimmed === 1 ? 'un envase' : c.trimmed + ' envases') + ' menos para que no caduque' + (gap ? ': puede faltar hacia el ' + fmtD(cv.until) + ' y el siguiente reparto es el ' + fmtD(c.next.deliver) : ''));
+    }
     if (c.topup) t.push('+' + c.topup + ' envase' + (c.topup > 1 ? 's' : '') + ' para llegar al mínimo del proveedor');
     if (c.moved) t.push('pasado a este proveedor para alcanzar el mínimo');
     return t.join(' · ');
@@ -250,13 +266,15 @@
   // Optimizador de la cesta completa: cada producto al proveedor de menor coste efectivo (precio con aplazamiento y fiabilidad) entre los que
   // llegan a tiempo; después se revisan los proveedores que no alcanzan su pedido mínimo: aplazar (si no hay riesgo), pasar los productos a otro o completar con stock duradero.
   function recommend() {
-    var sel = [], noOffer = [], deferred = [];
+    var sel = [], noOffer = [], deferred = [], waste = [];
     activeItems().forEach(function (it) {
       var cands = [], offers = S.offers.filter(function (o) { return o.item_id === it.id && o.active; });
       offers.forEach(function (of) { var s = byId(S.sup, of.supplier_id); if (s && s.active) { var n = need(it, s, of); if (n) cands.push(n); } });
       if (!cands.length) { if (!offers.length && hasDemand(it) && coverage(it) < 7) noOffer.push(it); return; }
+      var fit = cands.filter(function (c) { return !c.skip; }); if (fit.length) cands = fit;
       var m = Math.min.apply(null, cands.map(function (c) { return c.short; }));
       cands = cands.filter(function (c) { return c.short === m; }).sort(function (a, b) { return a.eff - b.eff; });
+      if (cands[0].skip) { waste.push(cands[0]); return; }
       sel.push({ it: it, cands: cands, cur: cands[0] });
     });
     function baskets() { var m = {}; sel.forEach(function (x) { if (x.deferred) return; var id = x.cur.sup.id; (m[id] = m[id] || { sup: x.cur.sup, lines: [], total: 0 }); m[id].lines.push(x); m[id].total += x.cur.cash; }); return m; }
@@ -293,7 +311,8 @@
     var out = Object.keys(groups).map(function (k) { return groups[k]; }).filter(function (g) { return g.lines.length; });
     out.forEach(function (g) { g.due = addDays(g.deliver, +g.sup.payment_days || 0); g.minOk = !(+g.sup.min_order_cents) || g.total >= +g.sup.min_order_cents; g.urgent = g.lines.some(function (l) { return l.short > 0 || l.start < 0; }); });
     out.sort(function (a, b) { return (b.urgent - a.urgent) || a.deliver.localeCompare(b.deliver); });
-    return { groups: out, deferred: deferred, noOffer: noOffer };
+    waste.sort(function (a, b) { return ((+a.item.stock > 0) - (+b.item.stock > 0)) || a.item.name.localeCompare(b.item.name); });
+    return { groups: out, deferred: deferred, noOffer: noOffer, waste: waste };
   }
   function reco() { if (!S.rec) S.rec = recommend(); return S.rec; }
 
@@ -568,18 +587,22 @@
   function vBuy(b) {
     if (noData()) { b.innerHTML = emptyState(); return; }
     var R = reco();
-    b.innerHTML = demoBar() + '<div class="sk-head"><div><h2 class="ad-sub">Pedidos recomendados</h2><p class="ad-meta st-help">El motor elige a quién pedir cada cosa para que llegue a tiempo al menor coste real (precio, plazo de pago, fiabilidad y mínimo). Cambia cantidades si quieres y aprueba.</p></div></div>' +
+    var late = S.orders.filter(function (o) { return (o.status === 'aprobado' || o.status === 'enviado') && o.expected_on && o.expected_on < today(); });
+    var lateBox = late.length ? '<div class="sk-expire is-top"><b>Hay pedidos que ya deberían haber llegado y no están recibidos:</b> ' + late.map(function (o) { var sp = byId(S.sup, o.supplier_id); return esc(sp ? sp.name : 'proveedor') + ' (' + fmtD(o.expected_on) + ')'; }).join(', ') + '. La previsión los cuenta como si llegaran hoy. Recíbelos abajo, en Pedidos, o cancélalos.</div>' : '';
+    b.innerHTML = demoBar() + lateBox + '<div class="sk-head"><div><h2 class="ad-sub">Pedidos recomendados</h2><p class="ad-meta st-help">El motor elige a quién pedir cada cosa para que llegue a tiempo al menor coste real (precio, plazo de pago, fiabilidad y mínimo). Cambia cantidades si quieres y aprueba.</p></div></div>' +
       (R.groups.length ? R.groups.map(function (g, gi) {
         var d = deadline(g), minPct = +g.sup.min_order_cents ? Math.min(100, Math.round(g.total * 100 / g.sup.min_order_cents)) : 100;
         return '<section class="st-card sk-po' + (g.urgent ? ' is-urgent' : '') + '"><header class="sk-po-h"><div><h3>' + esc(g.sup.name) + (g.urgent ? ' <span class="sk-tag sk-red">urgente</span>' : '') + '</h3>' +
-          '<div class="sk-chips"><span class="sk-chip">Llega <b>' + fmtD(g.deliver) + '</b></span><span class="sk-chip ' + (d ? d.cls : '') + '">Pedir ' + (d ? d.txt : 'el <b>' + fmtD(g.order) + '</b>' + (g.sup.cutoff_min ? ' antes de las ' + mins(g.sup.cutoff_min) : '')) + '</span><span class="sk-chip">' + (+g.sup.payment_days ? 'Pago a ' + g.sup.payment_days + ' días · vence ' + fmtD(g.due) : 'Pago al contado') + '</span><span class="sk-chip">Fiabilidad ' + num(supRel(g.sup) * 100, 0) + ' %</span></div></div>' +
+          '<div class="sk-chips"><span class="sk-chip">Llega <b>' + fmtD(g.deliver) + '</b></span><span class="sk-chip ' + (d ? d.cls : '') + '">Pedir ' + (d ? d.txt : 'el <b>' + fmtD(g.order) + '</b>' + (g.sup.cutoff_min ? ' antes de las ' + mins(g.sup.cutoff_min) : '')) + '</span><span class="sk-chip">' + (+g.sup.payment_days ? 'Pago a ' + g.sup.payment_days + ' días · vence ' + fmtD(g.due) : 'Pago al contado') + '</span><span class="sk-chip">Fiabilidad ' + num(supRel(g.sup) * 100, 0) + ' %</span>' +
+          (g.lines[0].next ? '<span class="sk-chip">Siguiente: pedir el ' + fmtD(g.lines[0].next.order) + ', llega el ' + fmtD(g.lines[0].next.deliver) + '</span>' : '') + '</div></div>' +
           '<div class="sk-po-t"><b>' + eur(g.total) + '</b>' + (+g.sup.payment_days ? '<small>valor actual ' + eurN(g.pv / 100) + '</small>' : '') + '</div></header>' +
-          (function () { var bad = g.lines.filter(function (l) { return lineInfo(l).sr && lineInfo(l).sr.bad; }), lost = bad.reduce(function (n, l) { return n + lineInfo(l).lost; }, 0); return bad.length ? '<div class="sk-expire is-top"><b>' + bad.length + ' producto' + (bad.length === 1 ? ' de este pedido caducaría' : 's de este pedido caducarían') + ' antes de usarse</b> (≈ ' + eur(lost) + ' tirados). Revisa las líneas marcadas.</div>' : ''; })() +
+          (function () { var bad = g.lines.filter(function (l) { var x = lineInfo(l).sr; return x && x.heavy; }), lost = bad.reduce(function (n, l) { return n + lineInfo(l).lost; }, 0); return bad.length ? '<div class="sk-expire is-top"><b>' + bad.length + ' producto' + (bad.length === 1 ? ' de este pedido caducaría' : 's de este pedido caducarían') + ' en su mayor parte</b> (≈ ' + eur(lost) + ' tirados). Revisa las líneas marcadas.</div>' : ''; })() +
           (+g.sup.min_order_cents ? '<div class="sk-min ' + (g.minOk ? 'is-ok' : 'is-no') + '"><div class="sk-prog"><i style="width:' + minPct + '%"></i></div><span>' + (g.minOk ? 'Cumple el mínimo de ' + eur(g.sup.min_order_cents) : 'Faltan ' + eur(g.sup.min_order_cents - g.total) + ' para el mínimo de ' + eur(g.sup.min_order_cents)) + '</span></div>' : '') +
           '<div class="sk-lns">' + g.lines.map(function (l) {
             var key = l.item.id + '|' + l.sup.id, inf = lineInfo(l), u = unit(l.item);
             var chips = (inf.cv ? '<span class="sk-chip' + (+l.item.shelf_life_days && inf.cv.days > +l.item.shelf_life_days + 0.5 ? ' sk-amb' : '') + '">Cubre ' + (inf.cv.open ? '+' + dias(inf.cv.days) : dias(inf.cv.days)) + (inf.cv.open ? '' : ' · hasta ' + fmtD(inf.cv.until)) + '</span>' : '') + (+l.item.shelf_life_days ? '<span class="sk-chip">Dura ' + l.item.shelf_life_days + ' día' + (+l.item.shelf_life_days === 1 ? '' : 's') + (l.item.shelf_ai ? ' (IA)' : '') + '</span>' : '<span class="sk-chip sk-gry">Sin vida útil</span>');
-            var warnL = inf.sr && inf.sr.bad ? '<div class="sk-expire"><b>Caducaría antes de usarse:</b> con la demanda prevista solo se gastan ' + num(inf.sr.usable) + ' ' + u + ' de los ' + num(inf.qty) + ' ' + u + ' en ' + inf.sr.life + ' día' + (inf.sr.life === 1 ? '' : 's') + '; unas ' + num(inf.sr.waste) + ' ' + u + ' (≈ ' + eur(inf.lost) + ') se perderían.' + (inf.fit ? ' <button type="button" class="ad-btn is-small" data-act="fitShelf" data-key="' + key + '" data-n="' + inf.fit + '">Ajustar a ' + inf.fit + ' envase' + (inf.fit === 1 ? '' : 's') + '</button>' : ' Es el envase mínimo del proveedor: considera otro formato o proveedor.') + '</div>' : '';
+            var warnL = inf.sr && inf.sr.bad && !inf.sr.heavy ? '<small class="sk-why">Sobrarán unas ' + num(inf.sr.waste) + ' ' + u + ' (≈ ' + eur(inf.lost) + ') porque el envase no se parte.</small>'
+              : inf.sr && inf.sr.heavy ? '<div class="sk-expire"><b>Caducaría antes de usarse:</b> con la demanda prevista solo se gastan ' + num(inf.sr.usable) + ' ' + u + ' de los ' + num(inf.qty) + ' ' + u + ' en ' + inf.sr.life + ' día' + (inf.sr.life === 1 ? '' : 's') + '; unas ' + num(inf.sr.waste) + ' ' + u + ' (≈ ' + eur(inf.lost) + ') se perderían.' + (inf.fit ? ' <button type="button" class="ad-btn is-small" data-act="fitShelf" data-key="' + key + '" data-n="' + inf.fit + '">Ajustar a ' + inf.fit + ' envase' + (inf.fit === 1 ? '' : 's') + '</button>' : ' Es el envase mínimo del proveedor: considera otro formato o proveedor.') + '</div>' : '';
             return '<div class="sk-ln"><div class="sk-ln-n"><b>' + esc(l.item.name) + '</b><small>' + esc(l.offer.format) + ' · ' + eur(l.offer.price_cents) + '</small><div class="sk-chips sk-lc">' + chips + '</div><small class="sk-why">' + esc(lineText(l)) + (l.edited ? ' · <b>cambiado (recomendado: ' + num(l.recPacks) + ')</b>' : '') + '</small>' + warnL + '</div>' +
               '<div class="sk-step" role="group" aria-label="Envases de ' + esc(l.item.name) + '"><button type="button" data-act="step" data-key="' + key + '" data-n="' + l.packs + '" data-d="-1" aria-label="Menos"' + (l.packs <= 1 ? ' disabled' : '') + '>−</button><input type="number" min="1" step="1" value="' + l.packs + '" data-pk="' + key + '" aria-label="Envases"><button type="button" data-act="step" data-key="' + key + '" data-n="' + l.packs + '" data-d="1" aria-label="Más">+</button></div>' +
               '<div class="sk-ln-q"><b>' + eur(l.cash) + '</b><small>' + num(l.packs * l.offer.pack_qty) + ' ' + unit(l.item) + '</small></div><button type="button" class="sk-x" data-act="dropLine" data-key="' + key + '" aria-label="Quitar ' + esc(l.item.name) + '" title="Quitar de este pedido">×</button></div>';
@@ -587,6 +610,8 @@
           '<footer class="sk-act">' + btn('data-act="approve" data-g="' + gi + '"', 'Aprobar pedido', validMail(g.sup.email) ? 'is-ghost' : '') + (validMail(g.sup.email) ? btn('data-act="approve" data-send="1" data-g="' + gi + '"', 'Aprobar y enviar por email', '') : '') + waLink(g.sup, orderText(g)) +
           '<button type="button" class="ad-btn is-small is-ghost" data-act="copyOrder" data-g="' + gi + '">Copiar texto</button>' + (validMail(g.sup.email) ? '' : '<span class="ad-meta">Añade el email del proveedor en su ficha para enviarle el pedido directamente.</span>') + '</footer></section>';
       }).join('') : '<div class="sk-todo is-grn"><div class="sk-todo-t"><b>No hace falta pedir nada ahora</b><span>La previsión está cubierta hasta las próximas entregas.</span></div></div>') +
+      (R.waste.length ? '<div class="st-card"><h3>Fuera del pedido porque caducaría (' + R.waste.length + ')</h3><p class="ad-meta st-help">Ni el envase más pequeño se gasta a tiempo. Si el proveedor lo vende en menos cantidad, cambia el formato en su ficha. Ojo: solo cuenta lo que se vende con escandallo, así que si en cocina hace falta, añádelo.</p><ul class="sk-list">' +
+        R.waste.map(function (c) { var u = unit(c.item); return '<li><b>' + esc(c.item.name) + '</b>' + (+c.item.stock > 0 ? '' : ' <span class="sk-tag sk-amb">sin stock</span>') + ' · ' + esc(c.sup.name) + ': se gastarían ' + num(c.waste.usable) + ' ' + u + ' de ' + num(c.packs * c.offer.pack_qty) + ' ' + u + ' antes de caducar (' + c.waste.life + ' días) <button type="button" class="ad-btn is-small is-ghost" data-act="forceWaste" data-key="' + c.item.id + '|' + c.sup.id + '">Añadir al pedido</button></li>'; }).join('') + '</ul></div>' : '') +
       (R.deferred.length ? '<div class="st-card"><h3>Pospuestos para agrupar</h3><p class="ad-meta st-help">No hay riesgo de rotura ni caducidad si esperan; se pedirán junto con otros productos para alcanzar el mínimo del proveedor.</p><ul class="sk-list">' + R.deferred.map(function (d) { return '<li><b>' + esc(d.it.name) + '</b> · ' + esc(d.sup.name) + (d.on ? ' → pedir el ' + fmtD(d.on) : '') + '</li>'; }).join('') + '</ul></div>' : '') +
       (R.noOffer.length ? '<div class="st-card"><h3>Sin proveedor</h3><ul class="sk-list">' + R.noOffer.map(function (i) { return '<li><b>' + esc(i.name) + '</b> se agota en ' + num(coverage(i), 1) + ' días y no tiene precio de ningún proveedor.</li>'; }).join('') + '</ul></div>' : '') +
       '<div class="sk-head sk-gap"><h2 class="ad-sub">Pedidos</h2><span class="sk-sp"></span>' + (S.orders.length ? '<button type="button" class="ad-btn is-small is-ghost" data-act="csvOrd">Exportar CSV</button>' : '') + btn('data-act="scan"', 'Escanear albarán', '') + btn('data-act="manualIn"', 'Entrada sin pedido', 'is-ghost') + '</div>' + ordersTable();
@@ -1572,6 +1597,7 @@
     else if (act === 'aiProfiles') aiProfiles(el.dataset.all === '1', el);
     else if (act === 'aiEvents') aiEvents(el);
     else if (act === 'dropLine') { S.drop[el.dataset.key] = true; render(); }
+    else if (act === 'forceWaste') { S.force[el.dataset.key] = true; render(); }
     else if (act === 'approve') approve(+el.dataset.g, el, !!el.dataset.send);
     else if (act === 'mail') sendOrder(id, el);
     else if (act === 'copyOrder') { var g = reco().groups[+el.dataset.g]; if (g && navigator.clipboard) navigator.clipboard.writeText(orderText(g)).then(function () { flash('Pedido copiado: pégalo en WhatsApp o en el email.', 'ok'); }); }
@@ -1601,7 +1627,7 @@
   }
   function approve(gi, el, send) {
     var g = reco().groups[gi]; if (!g) return;
-    var bad = g.lines.filter(function (l) { var i = lineInfo(l); return i.sr && i.sr.bad; });
+    var bad = g.lines.filter(function (l) { var i = lineInfo(l); return i.sr && i.sr.heavy; });
     var q0 = bad.length ? ask('<b>' + bad.map(function (l) { return esc(l.item.name); }).join(', ') + '</b> caducaría' + (bad.length === 1 ? '' : 'n') + ' antes de usarse (≈ ' + eur(bad.reduce(function (n, l) { return n + lineInfo(l).lost; }, 0)) + ' tirados). ¿Aprobar el pedido igualmente?', 'Aprobar igualmente') : Promise.resolve(true);
     var q1 = q0.then(function (ok) { return ok ? (!g.minOk ? ask('Este pedido no alcanza el mínimo de <b>' + esc(g.sup.name) + '</b> (' + eur(g.sup.min_order_cents) + '). ¿Aprobarlo igualmente?', 'Aprobar igualmente') : true) : false; });
     q1.then(function (ok) { return ok && send ? ask('Se aprobará el pedido y se enviará a <b>' + esc(g.sup.name) + '</b> (' + esc(g.sup.email.trim()) + '). Recibirás copia. ¿Continuar?', 'Aprobar y enviar') : ok; }).then(function (ok) { if (ok) doApprove(g, el, send); });
