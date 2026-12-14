@@ -5,7 +5,7 @@
   var root = document.getElementById('tabBp'); if (!root) return;
   var esc = A.esc;
   var OPENING = '2026-12-11';        // primer día con ventas
-  var D = null, month = null, busy = false;
+  var D = null, month = null, period = 'month', agora = null, busy = false;
 
   var OTHER = [
     ['rent', 'Alquiler'], ['maint', 'Mantenimiento y limpieza'], ['prof', 'Servicios profesionales'], ['appfee', 'Comisiones de delivery'],
@@ -64,20 +64,120 @@
     return '<div class="bp-tile"><span class="bp-tile-l">' + label + '</span><b class="bp-tile-v">' + value + '</b><span class="bp-tile-s' + (state ? ' is-' + state : '') + '">' + sub + '</span></div>';
   }
 
-  function tiles(b) {
+  // ─── De un vistazo ──────────────────────────────────────────────────
+  var PERIODS = [['day', 'Último día'], ['week', '7 días'], ['month', 'Este mes'], ['all', 'Desde la apertura']];
+  function addDays(d, n) { return new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
+  function dec(v) { return (Math.round(v * 10) / 10).toString().replace('.', ','); }
+
+  // Real frente a plan sobre los mismos días: los que tienen ventas apuntadas en el periodo.
+  function totals(b, key) {
+    if (!b.sales.length) return null;
+    var last = b.sales[b.sales.length - 1].day;
+    var from = key === 'day' ? last : key === 'week' ? addDays(last, -6) : key === 'month' ? last.slice(0, 8) + '01' : OPENING;
+    var list = b.sales.filter(function (s) { return s.day >= from; });
+    var t = { n: list.length, from: list[0].day, to: last, real: {}, plan: {}, assumed: 0 };
+    var keys = ['rev_brunch', 'rev_cenas', 'rev_delivery', 'cogs', 'staff', 'rent', 'rest'];
+    keys.forEach(function (k) { t.real[k] = 0; t.plan[k] = 0; });
+    var manual = {}; D.costs.forEach(function (c) { manual[c.month.slice(0, 7) + c.key] = +c.cents; });
+    list.forEach(function (d) {
+      var P = planYear(+d.day.slice(0, 4)) || b.S, m = d.day.slice(0, 7);
+      var open = P.open_days, perMonth = P.open_days / P.months;          // días abiertos al mes según el plan
+      // Resto de gastos: los de un mes normal (primer año completo). El primer año del plan lleva además gastos de arranque.
+      var normal = function (k) { return (b.S[k] || 0) / b.S.open_days; };
+      var sales = daySales(d), cogsPct = P.cogs / P.rev;
+      t.real.rev_brunch += +d.lunch_cents; t.real.rev_cenas += +d.dinner_cents; t.real.rev_delivery += +d.delivery_cents;
+      t.real.cogs += manual[m + 'cogs'] != null ? manual[m + 'cogs'] / perMonth : sales * cogsPct;
+      t.real.staff += manual[m + 'staff'] != null ? manual[m + 'staff'] / perMonth : b.staffYear / 12 / perMonth;
+      OTHER.forEach(function (k) {
+        var has = manual[m + k[0]] != null;
+        t.real[k[0] === 'rent' ? 'rent' : 'rest'] += has ? manual[m + k[0]] / perMonth : k[0] === 'rent' ? (P.rent || 0) / open : normal(k[0]);
+        if (k[0] !== 'rent') t.plan.rest += normal(k[0]);
+      });
+      ['rev_brunch', 'rev_cenas', 'rev_delivery', 'cogs', 'rent'].forEach(function (k) { t.plan[k] += (P[k] || 0) / open; });
+      t.plan.staff += P.staff / open;
+    });
+    ['real', 'plan'].forEach(function (w) {
+      var x = t[w];
+      x.rev = x.rev_brunch + x.rev_cenas + x.rev_delivery;
+      x.margin = x.rev - x.cogs;
+      x.result = x.margin - x.staff - x.rent - x.rest;
+    });
+    t.tickets = sum(list, function (s) { return s.tickets; });
+    t.noTickets = list.some(function (s) { return s.tickets == null; });
+    return t;
+  }
+
+  // Primer pago apuntado al que no se llega, al ritmo de venta actual.
+  function cashAhead(b) {
+    var free = sum((D.accounts || []).filter(function (a) { return a.free; }), function (a) { return a.cents; });
+    var from = (D.accounts || []).filter(function (a) { return a.free; }).map(function (a) { return a.as_of; }).sort().pop() || D.today;
+    var per = b.avg * VAT * (1 - b.cogsPct), acum = 0, short = null;
+    (D.payments || []).forEach(function (p) {
+      acum += +p.cents;
+      var left = free + per * Math.max(0, Math.round((Date.parse(p.due) - Date.parse(from)) / 864e5)) - acum;
+      if (left < 0 && !short) short = { due: p.due, miss: -left };
+    });
+    return { free: free, short: short, pays: (D.payments || []).length };
+  }
+
+  function sources(b) {
+    var last = b.sales[b.sales.length - 1].day, h = 'Ventas apuntadas hasta el ' + dayLabel(last) + '.';
+    if (last < addDays(D.today, -1)) h += ' <b class="bp-neg">Falta apuntar desde el ' + dayLabel(addDays(last, 1)) + '.</b>';
+    h += ' Los importes todavía no entran solos desde Ágora.';
+    if (agora && agora.ok === false) h += ' <span class="bp-neg">La conexión con Ágora falla desde la última lectura.</span>';
+    return h;
+  }
+
+  function glance(b) {
     if (!b.S) return '<p class="bp-empty">Falta cargar las cifras del plan (tabla bp_plan).</p>';
-    var real = b.avg * b.S.open_days;
-    return '<div class="bp-tiles">' +
-      tile('Venta media por día abierto', b.sales.length ? eur(b.avg) : '—',
-        b.sales.length ? (b.avg >= b.planDayNow ? '▲ ' : '▼ ') + pct(b.avg, b.planDayNow) + ' del plan (' + eur(b.planDayNow) + ') · ' + b.sales.length + (b.sales.length === 1 ? ' día' : ' días') : 'Sin ventas apuntadas',
-        b.sales.length ? (b.avg >= b.planDayNow ? 'good' : 'bad') : '') +
-      tile('Venta diaria para no perder', eur(b.breakDay),
-        b.sales.length ? 'Ahora se hace el ' + pct(b.avg, b.breakDay) : 'Con la plantilla actual', b.sales.length && b.avg < b.breakDay ? 'bad' : '') +
-      tile('Personal al año', eur(b.staffYear),
-        (b.staffYear > b.S.staff ? '▲ ' : '▼ ') + eur(Math.abs(b.staffYear - b.S.staff)) + (b.staffYear > b.S.staff ? ' más' : ' menos') + ' que el plan (' + eur(b.S.staff) + ') · ' + b.people + ' personas',
-        b.staffYear > b.S.staff ? 'bad' : 'good') +
-      tile('Personal sobre ventas', pct(b.staffYear, real), 'Plan: ' + pct(b.S.staff, b.S.rev) + ' · al ritmo de ' + b.sales.length + ' días', real && b.staffYear / real > b.S.staff / b.S.rev ? 'bad' : '') +
-      '</div>';
+    var t = totals(b, period);
+    if (!t) return '<section class="bp-card"><h3>De un vistazo</h3><p class="bp-empty">Todavía no hay ventas apuntadas.</p></section>';
+    var R = t.real, P = t.plan;
+    var cash = cashAhead(b);
+    var staffDiff = P.staff ? Math.round((R.staff / P.staff - 1) * 100) : 0;
+    var perDayResult = R.result / t.n;
+    var verdict = 'Se vende el ' + pct(R.rev, P.rev) + ' de lo previsto' +
+      (Math.abs(staffDiff) >= 5 ? ' y el personal cuesta un ' + Math.abs(staffDiff) + ' % ' + (staffDiff > 0 ? 'más' : 'menos') + ' que en el plan' : '') + '. ' +
+      (perDayResult < 0 ? 'Cada día abierto pierde unos ' + eur(-perDayResult) + '.' : 'Cada día abierto deja unos ' + eur(perDayResult) + '.');
+
+    var month0 = t.to.slice(0, 7) + '-01';
+    var cg = find(D.cogs, function (x) { return x.month === month0; });
+    var monthSales = sum(b.sales.filter(function (s) { return s.day.slice(0, 7) === t.to.slice(0, 7); }), daySales);
+    var pend = D.pending || {}, missing = +pend.total ? +pend.units / +pend.total : 0;
+
+    var tiles1 = tile('Ventas', eur(R.rev), (R.rev >= P.rev ? '▲ ' : '▼ ') + pct(R.rev, P.rev) + ' del plan (' + eur(P.rev) + ')', R.rev >= P.rev ? 'good' : 'bad') +
+      tile('Resultado estimado', eur(R.result), 'Plan: ' + eur(P.result), R.result < 0 ? 'bad' : 'good') +
+      tile('Venta media al día', eur(R.rev / t.n), 'Plan ' + eur(P.rev / t.n) + ' · para no perder en un mes normal ' + eur(b.breakDay), R.rev / t.n < b.breakDay ? 'bad' : 'good') +
+      tile('Dinero disponible', eur(cash.free), cash.short ? 'No llega al pago del ' + dayLabel(cash.short.due) + ': faltan ' + eur(cash.short.miss) : cash.pays ? 'Cubre los pagos apuntados' : 'Sin pagos apuntados', cash.short ? 'bad' : 'good');
+    var tiles2 = tile('Personal sobre ventas', pct(R.staff, R.rev), 'Plan: ' + pct(P.staff, P.rev), R.staff / R.rev > P.staff / P.rev ? 'bad' : 'good') +
+      tile('Ticket medio', t.tickets ? eur(R.rev / t.tickets) : '—', t.tickets ? num(t.tickets) + ' tickets' + (t.noTickets ? ' · faltan algunos días' : '') : 'Sin tickets apuntados', '') +
+      tile('Mercancía según escandallos', cg && monthSales ? dec(cg.cents / monthSales * 100) + ' %' : '—',
+        'Plan: ' + dec(b.cogsPct * 100) + ' %' + (missing > 0.02 ? ' · incompleta: ' + Math.round(missing * 100) + ' % de lo vendido sin escandallo' : ' · este mes'), missing > 0.02 ? 'bad' : '') +
+      tile('Personal al año', eur(b.staffYear), 'Plan: ' + eur(b.S.staff) + ' · ' + b.people + ' personas', b.staffYear > b.S.staff ? 'bad' : 'good');
+
+    function row(label, k, cost, strong) {
+      var r = R[k], p = P[k], d = r - p, good = cost ? d <= 0 : d >= 0;
+      var show = cost ? -1 : 1;                       // los gastos se ven restando
+      var same = Math.round(d / 100) === 0;
+      var vs = k === 'cogs' ? '<td class="bp-muted">según ventas</td>'      // gastar menos por vender menos no es ir mejor
+        : '<td class="' + (same ? '' : good ? 'bp-pos' : 'bp-neg') + '">' + (same ? '=' : (good ? '▲ ' : '▼ ') + eur(Math.abs(d))) + '</td>';
+      return '<tr' + (strong ? ' class="bp-strong"' : '') + '><th scope="row">' + label + '</th>' +
+        '<td class="' + (strong && r < 0 ? 'bp-neg' : '') + '">' + eur(r * show) + '</td><td>' + pct(r, R.rev).replace('-', '−') + '</td><td>' + eur(p * show) + '</td>' + vs + '</tr>';
+    }
+    var range = t.n === 1 ? dayLabel(t.to) : t.n + ' días, del ' + dayLabel(t.from) + ' al ' + dayLabel(t.to);
+
+    return '<section class="bp-card bp-glance"><div class="bp-glance-head"><h3>De un vistazo</h3><div class="bp-period" role="group" aria-label="Periodo">' +
+      PERIODS.map(function (p) { return '<button type="button" data-period="' + p[0] + '" aria-pressed="' + (p[0] === period) + '">' + p[1] + '</button>'; }).join('') + '</div></div>' +
+      '<p class="bp-note">' + range + '. ' + sources(b) + '</p>' +
+      '<p class="bp-verdict' + (R.result < 0 ? ' is-bad' : ' is-good') + '">' + verdict + '</p>' +
+      '<div class="bp-tiles">' + tiles1 + '</div><div class="bp-tiles">' + tiles2 + '</div>' +
+      '<div class="bp-scroll"><table class="bp-table"><thead><tr><th></th><th scope="col">Real</th><th scope="col">% de ventas</th><th scope="col">Plan, mismos días</th><th scope="col">Mejor o peor</th></tr></thead><tbody>' +
+      row('Comida y brunch', 'rev_brunch') + row('Cenas y copas', 'rev_cenas') + row('Delivery', 'rev_delivery') + row('Ventas', 'rev', false, true) +
+      row('Mercancía *', 'cogs', true) + row('Margen bruto *', 'margin', false, true) +
+      row('Personal', 'staff', true) + row('Alquiler', 'rent', true) + row('Resto de gastos *', 'rest', true) +
+      row('Resultado (EBITDA)', 'result', false, true) +
+      '</tbody></table></div>' +
+      '<p class="bp-note">* Estimado: la mercancía va al porcentaje del plan y lo que no esté apuntado se toma del plan; el resto de gastos es el de un mes normal, sin los de arranque. El personal sale de las fichas y, como el alquiler, se reparte por día abierto. Los días antes de abrir y las entradas y la app están en «Mes a mes».</p></section>';
   }
 
   function scenarios(b) {
@@ -299,7 +399,7 @@
     var b = base();
     if (!month) month = D.today.slice(0, 7);
     root.innerHTML = '<div class="bp"><header class="bp-head"><h2>Dirección</h2><p>Lo real frente al plan de negocio. Todo sin IVA. Solo lo ve el nivel Admin.</p></header>' +
-      tiles(b) + cash(b) + notes() +
+      '<div id="bpGlance">' + glance(b) + '</div>' + cash(b) + notes() +
       '<section class="bp-card"><h3>Ventas por día</h3><div id="bpChart" class="bp-chart"></div></section>' +
       scenarios(b) +
       '<section class="bp-card"><h3>Mes a mes</h3><label class="bp-select">Mes <select id="bpMonth">' + months().map(function (m) { return '<option value="' + m + '"' + (m === month ? ' selected' : '') + '>' + monthLabel(m) + '</option>'; }).join('') + '</select></label><div id="bpMonthBox">' + monthTable() + '</div></section>' +
@@ -322,6 +422,12 @@
       .then(function () { busy = false; });
   }
   function wire() {
+    var box = root.querySelector('#bpGlance');          // cambiar de periodo repinta solo el resumen
+    box.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-period]'); if (!btn) return;
+      period = btn.dataset.period; box.innerHTML = glance(base());
+      box.querySelector('[data-period="' + period + '"]').focus({ preventScroll: true });
+    });
     var sel = root.querySelector('#bpMonth');
     sel.addEventListener('change', function () { month = sel.value; root.querySelector('#bpMonthBox').innerHTML = monthTable(); });
     root.querySelectorAll('[data-done]').forEach(function (btn) {
@@ -368,7 +474,11 @@
   }
 
   function load() {
-    return A.api('rpc/bp_summary', { method: 'POST', body: {} }).then(function (d) { D = d; render(); }).catch(function (e) {
+    return Promise.all([
+      A.api('rpc/bp_summary', { method: 'POST', body: {} }),
+      // Si no se puede leer el estado de Ágora, el resto se enseña igual.
+      Promise.resolve(A.api('stock_agora_sync?select=ok,last_run&id=eq.1')).catch(function () { return []; })
+    ]).then(function (r) { D = r[0]; agora = (r[1] || [])[0] || null; render(); }).catch(function (e) {
       root.innerHTML = '<p class="bp-empty">No se puede cargar Dirección: ' + esc(e.message) + '</p>';
     });
   }

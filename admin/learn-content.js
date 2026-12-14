@@ -10,7 +10,7 @@
    Cada tema: id, g (grupo), t (título), s (frase corta de la tarjeta), at (dónde está), perm (permiso que lo hace visible;
    'admin' = solo administradores; vacío = todos), lead (para qué sirve), parts. */
 window.ROCE_LEARN = {
-  updated: '2026-12-13',
+  updated: '2026-12-14',
   groups: [
     ['inicio', 'Para empezar'],
     ['eventos', 'Eventos'],
@@ -257,6 +257,9 @@ window.ROCE_LEARN = {
         ['h', 'Hacer un pedido'],
         ['p', 'Cada tarjeta es un proveedor. Te dice **cuándo llega**, **hasta qué hora hay que pedir**, cómo se paga y si cumple el **mínimo** de pedido. Si pone **urgente**, hay algo que se acaba antes de que llegue.'],
         ['steps', ['Mira **Pedidos recomendados**.', 'Si quieres, cambia las **cantidades** con **−** y **+**, o quita una línea con la **×**.', 'Pulsa [[Revisar pedido]] y luego [[Revisar y aprobar]]. (Hace falta permiso de editar.)', 'Se envía el pedido por email al proveedor, si tiene email en su ficha. Si no, usa [[Copiar texto]] o [[WhatsApp]].']],
+        ['h', 'Lo que caduca'],
+        ['list', ['Si el último envase se iba a tirar, el panel **pide menos** y lo repones en el siguiente reparto. Cada tarjeta dice cuándo es el **siguiente**.', 'Si ni el envase más pequeño se gasta a tiempo (productos de 10 días o menos), **no entra en el pedido**: sale en **Fuera del pedido porque caducaría**. Si en cocina hace falta, pulsa [[Añadir al pedido]].', 'Si arriba avisa de **pedidos que ya deberían haber llegado**, recíbelos o cancélalos: mientras tanto la previsión cuenta con ellos.']],
+        ['warn', 'La previsión solo sabe lo que se vende **con escandallo** y lo que está **recibido**. Con productos en negativo, haz un recuento.'],
         ['h', 'Recibir un pedido'],
         ['steps', ['Cuando llegue el repartidor, ve a **Pedidos por recibir**.', 'Compara con el **albarán** (el papel).', 'Corrige las cantidades si falta algo o ha venido de más.', 'Pulsa [[Confirmar recepción]]. El almacén sube solo.']],
         ['tip', 'Puedes **fotografiar el albarán** y el panel lee los datos. También puedes **subir el PDF** del albarán o de la factura (hasta 5 MB). Si ocupa más de una hoja o sale mejor en varias fotos, **elige varios archivos a la vez** (hasta 6): se leen como un solo albarán. Revisa lo que ha leído antes de confirmar.'],
@@ -518,12 +521,15 @@ window.ROCE_LEARN = {
       id: 'dir', g: 'direccion', t: 'Dirección: lo real frente al plan', s: 'Ventas, personal y gastos comparados con el plan de negocio.', at: 'Dirección', perm: 'admin',
       lead: 'Solo los **administradores** ven esta pestaña. Compara lo que está pasando con lo que decía el plan de negocio. Todo sin IVA.',
       parts: [
-        ['h', 'Qué miras arriba'],
-        ['words', [['Venta media por día abierto', 'Lo que se factura de media los días con ventas apuntadas, y qué parte es del plan.'], ['Venta diaria para no perder', 'Lo mínimo que hay que hacer cada día con la plantilla actual y los gastos del plan.'], ['Personal al año', 'Lo que cuesta al año la plantilla de hoy, con la Seguridad Social de la empresa.'], ['EBITDA', 'Lo que queda de las ventas después de mercancía, personal y gastos, antes del préstamo y de impuestos.']]],
+        ['h', 'De un vistazo'],
+        ['p', 'Arriba del todo está el resumen. Elige el periodo: [[Último día]], [[7 días]], [[Este mes]] o [[Desde la apertura]]. La frase destacada te dice cómo vais.'],
+        ['words', [['Ventas', 'Lo facturado en el periodo y qué parte es de lo que decía el plan para esos mismos días.'], ['Resultado estimado', 'Lo que queda de las ventas después de mercancía, personal, alquiler y resto de gastos. Es el EBITDA.'], ['Venta media al día', 'Compara con el plan y con lo mínimo para no perder en un mes normal.'], ['Dinero disponible', 'El saldo que se puede usar y el primer pago apuntado al que no se llegaría.'], ['Personal sobre ventas', 'De cada 100 € vendidos, cuántos se van en personal.'], ['Mercancía según escandallos', 'El consumo teórico del mes. Si faltan escandallos sale por debajo de lo real.']]],
+        ['p', 'La tabla de abajo compara línea a línea: **verde** es mejor que el plan, **rojo** es peor.'],
+        ['warn', 'Lo que lleva asterisco es **estimado**: la mercancía va al porcentaje del plan y los gastos sin apuntar se toman del plan (los de un mes normal, sin los de arranque).'],
         ['h', 'Caja'],
         ['list', ['Arriba, lo que hay **disponible** y lo que está **en garantía** (ese dinero no se puede usar).', 'Debajo, los **pagos que vienen** y cuánto quedaría después de cada uno, al ritmo de hoy y vendiendo como el plan.', 'Cuando pagues algo pulsa [[Pagado]] y después [[Actualizar saldo]] con lo que diga el banco. El saldo no se actualiza solo.']],
         ['h', 'Lo que tienes que apuntar'],
-        ['steps', ['**Ventas de cada día**: abajo, en **Apuntar ventas de un día**. Pon los importes de la caja y deja marcado que llevan IVA.', '**Gastos del mes** (alquiler, suministros…): en **Apuntar un gasto del mes**, el total del mes sin IVA.', 'Lo que no apuntes sale como «sin apuntar», y para el EBITDA se toma la cifra del plan.']],
+        ['steps', ['**Ventas de cada día**: abajo, en **Apuntar ventas de un día**. Pon los importes de la caja y deja marcado que llevan IVA.', '**Gastos del mes** (alquiler, suministros…): en **Apuntar un gasto del mes**, el total del mes sin IVA.', 'Lo que no apuntes se toma del plan en el resultado estimado.']],
         ['warn', 'Las ventas todavía **no entran solas** desde Ágora. Si un día no lo apuntas, no cuenta.'],
         ['h', 'Lo que sale solo'],
         ['list', ['**Personal**: de las fichas de la pestaña Personal; si hay nóminas importadas, mandan las nóminas.', '**Mercancía**: el consumo teórico según los escandallos. Mientras falten escandallos y precios sale por debajo de lo real.', '**Compras**, **reservas** y **entradas de eventos**: de las otras pestañas.']],
