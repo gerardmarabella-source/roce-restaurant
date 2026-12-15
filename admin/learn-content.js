@@ -10,7 +10,7 @@
    Cada tema: id, g (grupo), t (título), s (frase corta de la tarjeta), at (dónde está), perm (permiso que lo hace visible;
    'admin' = solo administradores; vacío = todos), lead (para qué sirve), parts. */
 window.ROCE_LEARN = {
-  updated: '2026-12-14',
+  updated: '2026-12-15',
   groups: [
     ['inicio', 'Para empezar'],
     ['eventos', 'Eventos'],
@@ -145,7 +145,7 @@ window.ROCE_LEARN = {
         ['tip', 'Las reservas solo se piden en punto, y cuarto, y media o menos cuarto (19:00, 19:15, 19:30…). Encima del mapa ves cuántas **personas llegan cada hora** (en rojo si pasan el límite del turno) y, bajo el mapa, la lista de lo que hay en la franja: pulsa un nombre para abrir su reserva. Al editar, el botón principal es [[Guardar]]; [[Guardar y sentar]] es el secundario.'],
         ['tip', '**Por horas**: junto a «Mapa» está la vista [[Por horas]]: a cada hora, los grupos que llegan (2p, 4p…), su nombre y mesa, y el total de reservas y personas. Salen las dos plantas. Pulsa uno para abrir su reserva.'],
         ['tip', '**La hora y la duración**: al crear o editar salen las mismas horas que en la web; si hace falta otra, marca **Otra hora**. Debajo de la duración ves «Mesa ocupada de … a …»: cámbiala si esa mesa va a estar más o menos rato.'],
-        ['tip', '**El mapa**: cada mesa libre enseña su número y cuántos caben, por ejemplo 15 (3p); las ocupadas, el nombre y la hora. En el móvil, desliza el plano hacia los lados. Las **franjas** son los turnos (comida, cena); puedes cambiarlas con «Personalizar franjas».'],
+        ['tip', '**El mapa**: cada mesa libre enseña su número y cuántos caben, por ejemplo 15 (3p); las ocupadas, el nombre y la hora. El plano se ve casi entero: acerca con [[+]] y [[−]] (o pellizcando en el móvil) y vuelve con [[⤢]]. Las **franjas** son los turnos (comida, cena); puedes cambiarlas con «Personalizar franjas».'],
         ['tip', '**Web: sin tarjeta y con tope**: de momento las reservas de la web (hasta 8 personas) no piden tarjeta de garantía. Los **grupos de más de 8** se meten desde el panel y sí la ponen: al crearlas ya sale «tarjeta de garantía» propuesta. En la planta alta la web deja de dar horas al llegar al **80 % de las plazas** (72 personas) en cada turno de comida o de cena. Las reservas del panel cuentan para ese total, pero vosotros sí podéis pasaros.'],
         ['tip', '**Cierre automático**: si una mesa sigue abierta (sentada, o con la llegada anotada) **4 horas** después de su hora, se cierra sola y al cliente le llega la petición de reseña. Las reservas sin llegada anotada no se tocan: márcalas tú.'],
         ['tip', '**Anulaciones gratis (excepción)**: dentro de plazo la anulación es gratis sin más. Fuera de plazo, [[Anular]] te deja elegir entre cobrar o [[Anular SIN coste (excepción)]]; lo mismo con [[No vino · sin cobrar]], [[Perdonar: no cobrar]] y devolver una fianza fuera de plazo. En todas **es obligatorio escribir por qué**: el motivo queda en la reserva (etiqueta «Sin coste») y en su historial.'],
