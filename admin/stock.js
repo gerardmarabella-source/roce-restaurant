@@ -1955,16 +1955,29 @@
     files = (Array.isArray(files) ? files : [files]).slice(0, MAX_PHOTOS);
     var docs0 = [];   // de una en una: con muchas fotos, procesarlas a la vez llenaría la memoria del móvil
     return files.reduce(function (p, f) { return p.then(function () { return prepDoc(f, files.length).then(function (d) { docs0.push(d); }); }); }, Promise.resolve()).then(function () { return docs0; }).then(function (docs) {
-      return A.api('stock_settings?select=key&limit=1').catch(function () { /* solo refresca la sesión */ }).then(function () {
-        var ses = A.session() || {}, ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 120000);
-        return fetch(SCAN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify(Object.assign({ docs: docs, hint: hint || '', catalog: catalogFor() }, extra || {})), signal: ctl.signal }).then(function (r) { clearTimeout(tm); return r; }, function (e) { clearTimeout(tm); throw new Error(e && e.name === 'AbortError' ? 'La lectura ha tardado demasiado (más de 2 minutos). Prueba otra vez o con una foto más pequeña.' : 'No hay conexión con el servidor de lectura (' + ((e && e.message) || 'red') + ').'); });
-      });
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) {
-        if (r.ok && d.ok) return d;
-        var m = d.error === 'not_configured' ? 'El escáner de albaranes aún no está activado (falta la clave del servicio de lectura).' : d.error === 'forbidden' ? 'No tienes permiso para escanear albaranes.' : d.error === 'too_big' ? 'El archivo es demasiado grande.' : d.error === 'too_long' ? 'El albarán es muy largo y la lectura se cortaba. Escanéalo por partes (una foto o PDF por cada página) o de un albarán cada vez.' : d.error === 'unreadable' || d.error === 'read_failed' ? 'No se ha podido leer el albarán. Prueba con otra foto, más recta y con buena luz.' : r.status === 404 ? 'El escáner de albaranes aún no está instalado en el servidor.' : 'No se ha podido leer el albarán (' + r.status + ').';
-        throw new Error(m);
-      });
+      function send(more) {
+        return A.api('stock_settings?select=key&limit=1').catch(function () { /* solo refresca la sesión */ }).then(function () {
+          var ses = A.session() || {}, ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 120000);
+          return fetch(SCAN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify(Object.assign({ docs: docs, hint: hint || '', catalog: catalogFor() }, extra || {}, more || {})), signal: ctl.signal }).then(function (r) { clearTimeout(tm); return r; }, function (e) { clearTimeout(tm); throw new Error(e && e.name === 'AbortError' ? 'La lectura ha tardado demasiado (más de 2 minutos). Prueba otra vez o con una foto más pequeña.' : 'No hay conexión con el servidor de lectura (' + ((e && e.message) || 'red') + ').'); });
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (d) {
+            if (r.ok && d.ok) return d;
+            if (d.error === 'too_long') { var te = new Error('El albarán es larguísimo y no se ha podido leer ni por partes.'); te.tooLong = true; throw te; }
+            var m = d.error === 'not_configured' ? 'El escáner de albaranes aún no está activado (falta la clave del servicio de lectura).' : d.error === 'forbidden' ? 'No tienes permiso para escanear albaranes.' : d.error === 'too_big' ? 'El archivo es demasiado grande.' : d.error === 'unreadable' || d.error === 'read_failed' ? 'No se ha podido leer el albarán. Prueba con otra foto, más recta y con buena luz.' : r.status === 404 ? 'El escáner de albaranes aún no está instalado en el servidor.' : 'No se ha podido leer el albarán (' + r.status + ').';
+            throw new Error(m);
+          });
+        });
+      }
+      // Un albarán largo no cabe en una sola respuesta: se lee en trozos de 30 líneas y se juntan (la cabecera es la del primero).
+      var PART = 30;
+      function parts(i, acc) {
+        return send({ part: { from: i * PART + 1, to: (i + 1) * PART } }).then(function (d) {
+          var ls = d.lines || [];
+          if (!acc) acc = d; else { acc.lines = (acc.lines || []).concat(ls); if (d.notes && String(acc.notes || '').indexOf(d.notes) < 0) acc.notes = ((acc.notes || '') + ' ' + d.notes).trim(); if (acc.total == null && d.total != null) acc.total = d.total; if (!acc.number && d.number) acc.number = d.number; if (!acc.date && d.date) acc.date = d.date; }
+          return ls.length >= PART - 2 && i < 7 ? parts(i + 1, acc) : acc;
+        });
+      }
+      return send().catch(function (e) { if (e && e.tooLong && !(extra && extra.mode === 'index')) return parts(0, null); throw e; });
     });
   }
   // Abre la cámara o el selector de fotos. Con un pedido concreto lo precarga; sin él, busca el pedido pendiente que encaje.
