@@ -1912,13 +1912,13 @@
     if (same) return 2 + n;
     return n >= 2 && n >= Math.ceil(tot / 2) ? n : 0;             // sin proveedor claro: hacen falta varias líneas que encajen
   }
-  function shrink(file) {   // reduce la foto del móvil (menos datos, lectura igual de buena)
+  function shrink(file, n) {   // reduce la foto del móvil (menos datos, lectura igual de buena); con muchas fotos se reduce más para que el envío no pese demasiado
     return new Promise(function (ok, ko) {
       var url = URL.createObjectURL(file), img = new Image();
       img.onload = function () {
-        var k = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        var k = Math.min(1, (n > 15 ? 1100 : n > 6 ? 1400 : 1800) / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-        ok(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+        ok(c.toDataURL('image/jpeg', n > 15 ? 0.72 : 0.8).split(',')[1]);
       };
       img.onerror = function () { URL.revokeObjectURL(url); ko(new Error('No se ha podido abrir la foto. Usa una imagen JPG o PNG.')); };
       img.src = url;
@@ -1945,18 +1945,19 @@
   }
   // Un PDF (albarán o factura del proveedor) se envía tal cual; una foto se reduce antes.
   function isPdf(f) { return f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''); }
-  function prepDoc(file) {
-    if (!isPdf(file)) return shrink(file).then(function (b) { return { media_type: 'image/jpeg', data: b }; });
+  function prepDoc(file, n) {
+    if (!isPdf(file)) return shrink(file, n).then(function (b) { return { media_type: 'image/jpeg', data: b }; });
     if (file.size > 5 * 1024 * 1024) return Promise.reject(new Error('El PDF «' + file.name + '» pasa de 5 MB. Prueba a exportarlo con menos calidad o hazle una foto.'));
     return new Promise(function (ok, ko) { var r = new FileReader(); r.onload = function () { ok({ media_type: 'application/pdf', data: String(r.result).split(',')[1] }); }; r.onerror = function () { ko(new Error('No se ha podido abrir el PDF.')); }; r.readAsDataURL(file); });
   }
+  var MAX_PHOTOS = 40;   // en la práctica sin límite: un albarán no pasa de unas pocas hojas
   function readAlbaran(files, hint, extra) {   // una foto/PDF o varios (páginas o fotos del MISMO albarán o factura)
-    files = (Array.isArray(files) ? files : [files]).slice(0, 6);
-    return Promise.all(files.map(prepDoc)).then(function (docs) {
-      var b64s = docs.map(function (d) { return d.data; });
+    files = (Array.isArray(files) ? files : [files]).slice(0, MAX_PHOTOS);
+    var docs0 = [];   // de una en una: con muchas fotos, procesarlas a la vez llenaría la memoria del móvil
+    return files.reduce(function (p, f) { return p.then(function () { return prepDoc(f, files.length).then(function (d) { docs0.push(d); }); }); }, Promise.resolve()).then(function () { return docs0; }).then(function (docs) {
       return A.api('stock_settings?select=key&limit=1').catch(function () { /* solo refresca la sesión */ }).then(function () {
-        var ses = A.session() || {};
-        return fetch(SCAN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify(Object.assign({ docs: docs, image: b64s[0], images: b64s, media_type: docs[0].media_type, hint: hint || '', catalog: catalogFor() }, extra || {})) });
+        var ses = A.session() || {}, ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 120000);
+        return fetch(SCAN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify(Object.assign({ docs: docs, hint: hint || '', catalog: catalogFor() }, extra || {})), signal: ctl.signal }).then(function (r) { clearTimeout(tm); return r; }, function (e) { clearTimeout(tm); throw new Error(e && e.name === 'AbortError' ? 'La lectura ha tardado demasiado (más de 2 minutos). Prueba otra vez o con una foto más pequeña.' : 'No hay conexión con el servidor de lectura (' + ((e && e.message) || 'red') + ').'); });
       });
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
@@ -1967,6 +1968,8 @@
     });
   }
   // Abre la cámara o el selector de fotos. Con un pedido concreto lo precarga; sin él, busca el pedido pendiente que encaje.
+  // Si la lectura falla se dice con una ventana (antes solo salía un aviso breve y parecía que el escáner «se cerraba sin más»).
+  function scanFail(msg) { modal('<h2>No se ha podido leer el albarán</h2><p class="ad-msg is-error">' + esc(msg) + '</p><div class="ad-actions" style="display:flex;gap:0.5rem;margin-top:1rem"><button type="button" class="ad-btn" data-close>Entendido</button></div>'); }
   function scanAlbaran(order, fromModal, noOrder) {
     gatherPhotos(function (f) {
       var open = noOrder ? [] : S.orders.filter(function (o) { return o.status === 'aprobado' || o.status === 'enviado'; });
@@ -1993,7 +1996,7 @@
           reads[i].then(function (rr) {
             if (i === 0) wait.remove();
             if (w) w.remove();
-            if (rr.err) { flash((N > 1 ? 'Albarán ' + (i + 1) + ' de ' + N + ': ' : '') + rr.err.message, 'error'); step(i + 1); return; }
+            if (rr.err) { scanFail((N > 1 ? 'Albarán ' + (i + 1) + ' de ' + N + ': ' : '') + rr.err.message); step(i + 1); return; }
             var res = rr.res, o = order;
             if (!o) {
               var best = null, bs = 0, open = noOrder ? [] : S.orders.filter(function (x) { return (x.status === 'aprobado' || x.status === 'enviado') && !used[x.id]; });
@@ -2011,10 +2014,10 @@
               mm.addEventListener('click', function (e) { var b = e.target.closest('[data-chainstop]'); if (b) { stopped = true; b.disabled = true; b.textContent = 'No se abrirán los demás'; } });
             }
             var iv = setInterval(function () { if (!mm.isConnected) { clearInterval(iv); setTimeout(function () { step(i + 1); }, 400); } }, 400);
-          });
+          }).catch(function (e) { wait.remove(); if (w) w.remove(); scanFail('Se leyó el albarán pero no se ha podido abrir: ' + ((e && e.message) || e)); });
         }
         step(0);
-      });
+      }).catch(function (e) { wait.remove(); scanFail((e && e.message) || 'Error desconocido'); });
     });
   }
   // ── Entradas de mercancía: historial de lo recibido, con corrección, anulación y escáner de albarán ──
@@ -2225,16 +2228,16 @@ function sub(padre, nombre) { var it = padre.getFoldersByName(nombre); return it
     document.body.appendChild(photoIn);
     return photoIn;
   }
-  // Selector de fotos del albarán. La cámara del móvil hace una foto por vez: tras cada una se pregunta si añadir otra (hasta 6, se leen como un solo albarán).
+  // Selector de fotos del albarán. La cámara del móvil hace una foto por vez: tras cada una se pregunta si añadir otra (sin límite práctico, se leen como un solo albarán).
   function gatherPhotos(cb) {
     var all = [], dlg = null;
     function draw() {
-      var n = all.length, p = dlg.querySelector('#phN'); p.textContent = n + (n === 1 ? ' foto' : ' fotos') + ' del albarán (máximo 6). Haz una por cada hoja o parte; se leen todas como un solo albarán.';
-      dlg.querySelector('[data-ph="more"]').hidden = n >= 6;
+      var n = all.length, p = dlg.querySelector('#phN'); p.textContent = n + (n === 1 ? ' foto' : ' fotos') + ' del albarán. Haz las que necesites, una por cada hoja o parte; se leen todas como un solo albarán.';
+      dlg.querySelector('[data-ph="more"]').hidden = n >= MAX_PHOTOS;
     }
     function pick() {
       photoCb = function (f) {
-        all = all.concat(f).slice(0, 6);
+        all = all.concat(f).slice(0, MAX_PHOTOS);
         if (all.some(isPdf)) { if (dlg) dlg.remove(); cb(all); return; }   // un PDF se lee tal cual
         if (!dlg) {
           dlg = modal('<h2>Fotos del albarán</h2><p class="ad-meta" id="phN"></p><div class="ad-actions" style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:1rem"><button type="button" class="ad-btn" data-ph="go">Leer albarán</button><button type="button" class="ad-btn is-ghost" data-ph="more">Añadir otra foto</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button></div>');
