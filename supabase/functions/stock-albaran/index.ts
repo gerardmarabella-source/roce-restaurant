@@ -115,14 +115,14 @@ Deno.serve(async (req) => {
 
   let body: { mode?: string; only?: { number?: string; pages?: string; supplier?: string }; docs?: { media_type?: string; data?: string }[]; image?: string; images?: string[]; media_type?: string; hint?: string; catalog?: { suppliers?: string[]; items?: string[]; categories?: string[] } };
   try { body = await req.json(); } catch { return json({ error: 'bad_request' }, 400); }
-  // Una o varias fotos (páginas o tomas del MISMO albarán): hasta 6, 7 MB de base64 cada una y 14 MB en total.
+  // Una o varias fotos (páginas o tomas del MISMO albarán): hasta 40, 7 MB de base64 cada una y 28 MB en total.
   // Cada archivo lleva su tipo (foto o PDF). Se admite también el formato antiguo: images + media_type.
   const media0 = String(body.media_type ?? 'image/jpeg');
   const files = (Array.isArray(body.docs) && body.docs.length ? body.docs : (Array.isArray(body.images) && body.images.length ? body.images : [body.image]).map((x) => ({ media_type: media0, data: x })))
-    .slice(0, 6).map((x) => ({ media: String(x?.media_type ?? 'image/jpeg'), data: String(x?.data ?? '').replace(/^data:[^,]*,/, '') })).filter((x) => x.data);
+    .slice(0, 40).map((x) => ({ media: String(x?.media_type ?? 'image/jpeg'), data: String(x?.data ?? '').replace(/^data:[^,]*,/, '') })).filter((x) => x.data);
   const imgs = files.map((x) => x.data);
   if (!files.length || files.some((x) => !MEDIA.includes(x.media))) return json({ error: 'bad_image' }, 400);
-  if (imgs.some((x) => x.length > MAX_B64) || imgs.reduce((n, x) => n + x.length, 0) > 2 * MAX_B64) return json({ error: 'too_big' }, 413);
+  if (imgs.some((x) => x.length > MAX_B64) || imgs.reduce((n, x) => n + x.length, 0) > 4 * MAX_B64) return json({ error: 'too_big' }, 413);
   const hint = String(body.hint ?? '').slice(0, 800);
   const cat = body.catalog ?? {};
   const list = (a: unknown, n: number, each: number) => (Array.isArray(a) ? a : []).slice(0, n).map((x) => String(x).slice(0, each)).filter(Boolean);
