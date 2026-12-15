@@ -1017,7 +1017,9 @@
       var eb = E.boxes[S.zone]; minx = eb.minx; PAD = eb.PAD; bw = eb.bw; bh = eb.bh; oy = eb.oy;
     }
     var minTable = boxes.length ? Math.min.apply(null, boxes.map(function (b) { return Math.min(b.w, b.h); })) : 0;
-    var mapMin = !E && minTable ? Math.round(Math.min(1700, 54 * bw / minTable)) : 0;
+    // Ancho mínimo del plano para que se lean los nombres: antes pedía hasta 1700 px (en el móvil, casi cinco pantallas). Ahora se ve casi entero; con +, − o pellizcando se acerca.
+    var mapCap = window.innerWidth < 700 ? Math.round(window.innerWidth * 1.5) : 1200;
+    var mapMin = !E && minTable ? Math.round(Math.min(mapCap, 38 * bw / minTable)) : 0;
     var map = '<div class="mt-map-wrap is-names"><div class="mt-scroll"><div class="mt-viewport" style="aspect-ratio:' + (bw / bh).toFixed(3) + (mapMin ? ';min-width:' + mapMin + 'px' : '') + '"><div class="mt-zoom"><button type="button" data-zoom="1" aria-label="Acercar">+</button><button type="button" data-zoom="-1" aria-label="Alejar">−</button><button type="button" data-zoom="0" aria-label="Ver todo">⤢</button></div><div class="mt-map' + (E ? ' is-edit' : '') + '">' +
       ctxList(S.zone).map(function (c) {
         var cs = E && E.csel === c.id ? ' is-csel' : '', da = E ? ' data-ctx="' + esc(c.id) + '"' : '';
