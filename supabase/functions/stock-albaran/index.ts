@@ -110,14 +110,14 @@ Deno.serve(async (req) => {
     headers: { 'x-api-key': KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 6000,
+      max_tokens: 14000,   // un albarán de 45 líneas con su ficha propuesta por línea superaba los 6000 y la lectura salía cortada
       tools: [TOOL],
       tool_choice: { type: 'auto' },   // este modelo no admite forzar la herramienta: se le pide en el texto
       messages: [{
         role: 'user',
         content: [
           ...files.map((f) => (f.media === 'application/pdf' ? { type: 'document', source: { type: 'base64', media_type: f.media, data: f.data } } : { type: 'image', source: { type: 'base64', media_type: f.media, data: f.data } })),
-          { type: 'text', text: (imgs.length > 1 ? `Son ${imgs.length} archivos del MISMO albarán (páginas o tomas distintas, pueden solaparse): léelos juntos y no repitas líneas. ` : '') + 'Esto es un albarán de entrega (o, a veces, una factura) de un proveedor de un restaurante en España (puede ser una foto torcida, con sombras, una pantalla o un PDF). Si es una factura, léela igual: las líneas de producto con su cantidad y su precio unitario sin IVA, y anota en notes que es una factura. Lee todas las líneas de producto con su cantidad entregada y, si constan, unidad y precio. Lo que no es un producto (portes, «servir el día…», «de pedido nº…», avisos) NO es una línea: va en notes. Una línea a 0,00 o de promoción es un regalo (gift). Si el albarán tiene columnas separadas de «Cajas» y «Unidades», la cantidad es la de la columna que tenga cifra; «C/6» en la descripción indica cómo se presenta el producto, no que la cantidad sean cajas: razona con el precio (si el precio unitario es el de una sola botella o pieza, son unidades sueltas y units_per_pack = 1). El importe de la línea ya lleva el descuento aplicado. No inventes nada: si un dato no se lee con claridad, déjalo vacío o null. Los números van con punto decimal (1,5 → 1.5). Responde SOLO llamando a la herramienta registrar_albaran.' + catalogTxt + (hint ? '\nPedido que se espera (solo como ayuda para interpretar abreviaturas, no copies de aquí lo que no esté en el albarán):\n' + hint : '') },
+          { type: 'text', text: (imgs.length > 1 ? `Son ${imgs.length} archivos del MISMO albarán (páginas o tomas distintas, pueden solaparse): léelos juntos y no repitas líneas. ` : '') + 'Esto es un albarán de entrega (o, a veces, una factura) de un proveedor de un restaurante en España (puede ser una foto torcida, con sombras, una pantalla o un PDF). Si es una factura, léela igual: las líneas de producto con su cantidad y su precio unitario sin IVA, y anota en notes que es una factura. Lee todas las líneas de producto con su cantidad entregada y, si constan, unidad y precio. Lo que no es un producto (portes, «servir el día…», «de pedido nº…», avisos) NO es una línea: va en notes. Una línea a 0,00 o de promoción es un regalo (gift). Si el albarán tiene columnas separadas de «Cajas» y «Unidades», la cantidad es la de la columna que tenga cifra; «C/6» en la descripción indica cómo se presenta el producto, no que la cantidad sean cajas: razona con el precio (si el precio unitario es el de una sola botella o pieza, son unidades sueltas y units_per_pack = 1). El importe de la línea ya lleva el descuento aplicado. No inventes nada: si un dato no se lee con claridad, déjalo vacío o null. Los números van con punto decimal (1,5 → 1.5). Si el archivo trae VARIOS albaranes (números distintos), lee solo el primero y avisa en notes de que hay más. Para no alargar la respuesta: si una línea tiene match, NO rellenes product; y omite packs y units_per_pack cuando valgan 1. Responde SOLO llamando a la herramienta registrar_albaran.' + catalogTxt + (hint ? '\nPedido que se espera (solo como ayuda para interpretar abreviaturas, no copies de aquí lo que no esté en el albarán):\n' + hint : '') },
         ],
       }],
     }),
@@ -127,6 +127,7 @@ Deno.serve(async (req) => {
     return json({ error: 'read_failed', status: r.status }, 502);
   }
   const out = await r.json();
+  if (out.stop_reason === 'max_tokens') { console.error('albaran cortado por longitud', out.usage?.output_tokens); return json({ error: 'too_long' }, 422); }   // mejor avisar que devolver un albarán a medias
   const use = (out.content ?? []).find((c: { type: string }) => c.type === 'tool_use');
   if (!use?.input) return json({ error: 'unreadable' }, 422);
   const d = use.input as Record<string, unknown>;

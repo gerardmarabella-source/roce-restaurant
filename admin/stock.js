@@ -1955,7 +1955,7 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
         if (r.ok && d.ok) return d;
-        var m = d.error === 'not_configured' ? 'El escáner de albaranes aún no está activado (falta la clave del servicio de lectura).' : d.error === 'forbidden' ? 'No tienes permiso para escanear albaranes.' : d.error === 'too_big' ? 'El archivo es demasiado grande.' : d.error === 'unreadable' || d.error === 'read_failed' ? 'No se ha podido leer el albarán. Prueba con otra foto, más recta y con buena luz.' : r.status === 404 ? 'El escáner de albaranes aún no está instalado en el servidor.' : 'No se ha podido leer el albarán (' + r.status + ').';
+        var m = d.error === 'not_configured' ? 'El escáner de albaranes aún no está activado (falta la clave del servicio de lectura).' : d.error === 'forbidden' ? 'No tienes permiso para escanear albaranes.' : d.error === 'too_big' ? 'El archivo es demasiado grande.' : d.error === 'too_long' ? 'El albarán es muy largo y la lectura se cortaba. Escanéalo por partes (una foto o PDF por cada página) o de un albarán cada vez.' : d.error === 'unreadable' || d.error === 'read_failed' ? 'No se ha podido leer el albarán. Prueba con otra foto, más recta y con buena luz.' : r.status === 404 ? 'El escáner de albaranes aún no está instalado en el servidor.' : 'No se ha podido leer el albarán (' + r.status + ').';
         throw new Error(m);
       });
     });
