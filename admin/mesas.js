@@ -1773,13 +1773,8 @@
       }
       // Importe por defecto = el de la zona; si la zona cobra por persona, se multiplica por las personas de la reserva (antes salía solo el de una persona).
       var amtTouched = false, typeTouched = false;
-      // Si la web de esa zona no pide tarjeta (web_card = false), aquí tampoco hasta 8 personas: a partir de 9 se propone la garantía.
-      function defType(z) {
-        z = z || S.zones.filter(function (x) { return x.id === q('nwZone').value; })[0] || {};
-        var walk = q('nwKind').value === 'walkin' || q('nwSeated').checked;
-        var noCard = z.web_card === false && z.payment_mode === 'card' && (+q('nwParty').value || 1) <= 8;
-        q('nwType').value = walk || noCard ? 'free' : z.payment_mode === 'card' ? 'card' : z.payment_mode === 'deposit' ? 'deposit' : 'free';
-      }
+      // Una reserva creada a mano sale siempre GRATUITA de partida (queda confirmada al momento); quien la crea elige tarjeta, cobro o transferencia si lo necesita.
+      function defType() { q('nwType').value = 'free'; }
       function defAmt(z) {
         z = z || S.zones.filter(function (x) { return x.id === q('nwZone').value; })[0] || {};
         var n = Math.max(1, +q('nwParty').value || 1);
