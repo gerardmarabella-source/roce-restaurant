@@ -142,7 +142,7 @@
     { group: 'Asistencia', items: [['checkin', 'Marcar llegadas en la puerta']] },
     { group: 'Listas', items: [['lists', 'Listas de invitados']] },
     { group: 'RoceCover', items: [['tables', 'Día: ver, crear y editar reservas de mesa'], ['tables_wait', 'Lista de espera', 'tables'], ['tables_crm', 'Clientes: fichas, notas y bloqueo de clientes', 'tables'], ['tables_accounts', 'Cuentas empresa: saldos, datos fiscales y cargos', 'tables'], ['tables_blocks', 'Bloquear mesas (retener una mesa mientras se espera una reserva; no se da por defecto)', 'tables'], ['tables_stats', 'Estadísticas y actividad (no se da por defecto)', 'tables'], ['tables_config', 'Configuración: zonas, horarios, mesas, prescriptores, cierres', 'tables'], ['tables_charge', 'Cobrar tarjetas (no vino / anulación tardía)', 'tables']] },
-    { group: 'Trastienda', items: [['stock', 'Ver Trastienda: inventario, proveedores, pedidos y previsión'], ['stock_edit', 'Editar: productos, proveedores, escandallos, aprobar pedidos y recepciones', 'stock'], ['stock_count', 'Recuento y ajustes de stock: recuentos, mermas y correcciones (cada cambio se avisa por email a bill@roce.es; no se da por defecto)', 'stock']] },
+    { group: 'Trastienda', items: [['stock', 'Ver Trastienda: inventario, proveedores, pedidos y previsión'], ['stock_edit', 'Editar: productos, proveedores, escandallos, aprobar pedidos y recepciones', 'stock'], ['stock_count', 'Recuento y ajustes de stock: recuentos, mermas y correcciones (cada cambio se avisa por email a bill@roce.es; no se da por defecto)', 'stock'], ['stock_approve', 'Aprobar facturas: aprobarlas y reabrirlas para subirlas a la gestoría (la administración siempre puede; no se da por defecto)', 'stock_edit']] },
     { group: 'Ventas (Ágora)', items: [['sales', 'Ver las ventas de Ágora: cierres de caja, propinas y márgenes (datos del TPV, solo lectura)']] },
     { group: 'Personal (RRHH)', items: [['hr', 'Ver personal de SU EQUIPO: él mismo y quienes tiene debajo en el organigrama (turnos, vacaciones y fichajes; sin sueldos ni datos personales)'], ['hr_all', 'Ver a TODA la plantilla, no solo a su equipo (Dirección / RRHH)', 'hr', true], ['hr_edit', 'Editar: altas y bajas, turnos, vacaciones, PIN y corregir fichajes', 'hr'], ['hr_contracts', 'Contratos y datos personales (NIF, dirección, teléfono, IBAN, contratos y horas) de SU EQUIPO: él y quienes tiene debajo, nunca iguales ni superiores (salvo que también tenga «toda la plantilla»)', 'hr', true], ['hr_pay', 'Sueldos y coste de SU EQUIPO: él y quienes tiene debajo, nunca iguales ni superiores (salarios, coste por hora y nóminas). El % de personal sobre ventas exige además «toda la plantilla»', 'hr', true]] }
   ];
@@ -1085,8 +1085,9 @@
     var k = box.dataset.tab;
     PERMS.forEach(function (g) { g.items.forEach(function (i) {
       var inp = wrap.querySelector('input[data-tab="' + i[0] + '"]');
-      if (box.checked && i[0] === k && i[2]) wrap.querySelector('input[data-tab="' + i[2] + '"]').checked = true;
-      if (!box.checked && i[2] === k && inp) inp.checked = false;
+      var pb = box.checked && i[0] === k && i[2] ? wrap.querySelector('input[data-tab="' + i[2] + '"]') : null;
+      if (pb && !pb.checked) { pb.checked = true; fixDeps(wrap, pb); }   // el permiso del que depende (y el de ese, si lo tiene)
+      if (!box.checked && i[2] === k && inp && inp.checked) { inp.checked = false; fixDeps(wrap, inp); }
     }); });
   }
   function permsHtml(p) {
@@ -1104,7 +1105,7 @@
       '<span class="ad-meta" style="display:inline">Se marcan las casillas; no se guarda hasta pulsar «Guardar permisos».</span></div>';
   }
   function setPerms(wrap, list) {
-    var set = list.slice(); PERMS.forEach(function (g) { g.items.forEach(function (i) { if (i[2] && set.indexOf(i[0]) !== -1 && set.indexOf(i[2]) === -1) set.push(i[2]); }); });
+    var set = list.slice(); for (var pass = 0; pass < 2; pass++) PERMS.forEach(function (g) { g.items.forEach(function (i) { if (i[2] && set.indexOf(i[0]) !== -1 && set.indexOf(i[2]) === -1) set.push(i[2]); }); });
     [].forEach.call(wrap.querySelectorAll('input[data-tab]'), function (i) { i.checked = set.indexOf(i.dataset.tab) !== -1; });
   }
   function chipsHtml(p) {
