@@ -2036,22 +2036,22 @@
     var tot = shown.reduce(function (n, o) { return n + (o.status === 'recibido' ? (o.total_cents || 0) : 0); }, 0);
     var supIds = {}; all.forEach(function (o) { supIds[o.supplier_id] = 1; });
     b.innerHTML = demoBar() + '<div class="sk-head"><h2 class="ad-sub">Entradas de mercancía</h2></div>' +
-      '<p class="ad-meta st-help">Aquí está todo lo que ha entrado en el almacén. Pulsa <b>Ver / corregir</b> para cambiar envases, precios, caducidades o el albarán; el stock y el coste se rehacen solos. Un pedido que aún no ha llegado se recibe en <b>Compras</b>.</p>' +
-      '<div class="ad-bar sk-bar"><input type="search" id="entQ" class="sk-in w" style="width:14rem" placeholder="Buscar producto, proveedor, albarán…" value="' + esc(S.entQ || '') + '" aria-label="Buscar entradas">' +
-      '<select id="entSup" class="sk-in w" aria-label="Proveedor"><option value="">Todos los proveedores</option>' + S.sup.filter(function (x) { return supIds[x.id]; }).map(function (x) { return '<option value="' + x.id + '"' + (sup === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' +
-      '<select id="entPer" class="sk-in w" style="width:9rem" aria-label="Periodo">' + [['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['90', 'Últimos 90 días'], ['all', 'Todo']].map(function (x) { return '<option value="' + x[0] + '"' + (per === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
-      '<label class="ad-meta" style="display:flex;gap:0.3rem;align-items:center"><input type="checkbox" data-act="entAnul"' + (S.entAnul ? ' checked' : '') + '> Ver anuladas</label><span class="sk-sp"></span>' +
-      btn('data-act="scan"', 'Escanear albarán') + btn('data-act="manualIn"', 'Entrada sin pedido', 'is-ghost') + '</div>' +
-      (shown.length ? '<p class="ad-meta"><b>' + shown.length + '</b> ' + (shown.length === 1 ? 'entrada' : 'entradas') + ' · ' + eur(tot) + ' (sin IVA)</p>' : '') +
-      (shown.length ? '<div class="ad-table-wrap"><table class="ad-table sk-rt"><thead><tr><th>Recibida</th><th>Proveedor</th><th>Albarán</th><th>Productos</th><th>Importe</th><th></th></tr></thead><tbody>' + shown.map(function (o) {
+      '<p class="ad-meta st-help">Todo lo que ha entrado al almacén. Pulsa <b>Ver / corregir</b> para cambiar envases, precios, caducidades o el albarán; el stock y el coste se rehacen solos. Un pedido que aún no ha llegado se recibe en <b>Compras</b>.</p>' +
+      '<div class="sk-ent-acts">' + btn('data-act="scan"', 'Escanear albarán', 'sk-big') + btn('data-act="manualIn"', 'Entrada sin pedido', 'is-ghost sk-big') + '</div>' +
+      '<div class="sk-ent-filters"><input type="search" id="entQ" class="sk-in" placeholder="Buscar producto, proveedor, albarán…" value="' + esc(S.entQ || '') + '" aria-label="Buscar entradas">' +
+      '<select id="entSup" class="sk-in" aria-label="Proveedor"><option value="">Proveedor: todos</option>' + S.sup.filter(function (x) { return supIds[x.id]; }).map(function (x) { return '<option value="' + x.id + '"' + (sup === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' +
+      '<select id="entPer" class="sk-in" aria-label="Periodo">' + [['7', 'Últimos 7 días'], ['30', 'Últimos 30 días'], ['90', 'Últimos 90 días'], ['all', 'Todo']].map(function (x) { return '<option value="' + x[0] + '"' + (per === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+      '<label class="sk-ent-chk"><input type="checkbox" data-act="entAnul"' + (S.entAnul ? ' checked' : '') + '> Ver anuladas</label></div>' +
+      (shown.length ? '<div class="sk-ent-sum"><span class="sk-pill"><b>' + shown.length + '</b> ' + (shown.length === 1 ? 'entrada' : 'entradas') + '</span><span class="sk-pill"><b>' + eur(tot) + '</b> sin IVA</span></div>' : '') +
+      (shown.length ? '<div class="ad-table-wrap"><table class="ad-table sk-rt sk-ent"><thead><tr><th>Recibida</th><th>Proveedor</th><th>Albarán</th><th>Productos</th><th>Importe</th><th></th></tr></thead><tbody>' + shown.map(function (o) {
         var sp = byId(S.sup, o.supplier_id), ls = (o.stock_order_lines || []).filter(function (l) { return +l.received_packs > 0 || o.status === 'cancelado'; }), void_ = o.status === 'cancelado';
         var names = ls.slice(0, 3).map(function (l) { var it = byId(S.items, l.item_id); return esc(it ? it.name : '?'); }).join(', ') + (ls.length > 3 ? ' y ' + (ls.length - 3) + ' más' : '');
         var diff = o.albaran_cents != null && o.total_cents ? o.albaran_cents - o.total_cents : null;
-        return '<tr' + (void_ ? ' class="is-cancelled"' : '') + '><td data-l="Recibida" class="nowrap">' + fmtD(entDay(o)) + '</td><td data-l="Proveedor"><b>' + esc(sp ? sp.name : '—') + '</b>' + (/^ENTRADA SIN PEDIDO/.test(o.note || '') ? '<br><span class="sk-tag sk-amb">sin pedido previo</span>' : '') + (void_ ? '<br><span class="sk-tag sk-gry">anulada</span>' : '') + '</td>' +
-          '<td data-l="Albarán">' + (o.albaran_ref ? esc(o.albaran_ref) : '<span class="ad-meta">—</span>') + (o.albaran_cents != null ? '<br><span class="ad-meta">' + eur(o.albaran_cents) + ' con IVA</span>' : '') + '</td>' +
-          '<td data-l="Productos">' + (names || '<span class="ad-meta">—</span>') + '<br><span class="ad-meta">' + ls.length + (ls.length === 1 ? ' línea' : ' líneas') + '</span></td>' +
-          '<td data-l="Importe" class="nowrap">' + (void_ ? '—' : eur(o.total_cents || 0)) + '</td>' +
-          '<td data-l=""><div class="sk-act">' + '<button type="button" class="ad-btn is-small is-ghost" data-act="entOpen" data-id="' + o.id + '">' + (void_ || !can('stock_edit') ? 'Ver' : 'Ver / corregir') + '</button>' + (void_ ? '' : btn('data-act="entVoid" data-id="' + o.id + '"', 'Anular', 'is-ghost is-danger')) + '</div></td></tr>';
+        return '<tr' + (void_ ? ' class="is-cancelled"' : '') + '><td data-l="Recibida" class="nowrap e-date">' + fmtD(entDay(o)) + '</td><td data-l="Proveedor" class="e-sup"><b>' + esc(sp ? sp.name : '—') + '</b>' + (/^ENTRADA SIN PEDIDO/.test(o.note || '') ? '<br><span class="sk-tag sk-amb">sin pedido previo</span>' : '') + (void_ ? '<br><span class="sk-tag sk-gry">anulada</span>' : '') + '</td>' +
+          '<td data-l="Albarán" class="e-alb">' + (o.albaran_ref ? '<span class="e-no">' + esc(o.albaran_ref) + '</span>' : '<span class="ad-meta">sin nº</span>') + (o.albaran_cents != null ? '<br><span class="ad-meta">' + eur(o.albaran_cents) + ' con IVA</span>' : '') + '</td>' +
+          '<td data-l="Productos" class="e-prod">' + (names || '<span class="ad-meta">—</span>') + '<br><span class="ad-meta">' + ls.length + (ls.length === 1 ? ' línea' : ' líneas') + '</span></td>' +
+          '<td data-l="Importe" class="nowrap e-imp">' + (void_ ? '—' : eur(o.total_cents || 0)) + '</td>' +
+          '<td data-l="" class="e-act"><div class="sk-act">' + '<button type="button" class="ad-btn is-small is-ghost" data-act="entOpen" data-id="' + o.id + '">' + (void_ || !can('stock_edit') ? 'Ver' : 'Ver / corregir') + '</button>' + (void_ ? '' : btn('data-act="entVoid" data-id="' + o.id + '"', 'Anular', 'is-ghost is-danger')) + '</div></td></tr>';
       }).join('') + '</tbody></table></div>' : '<div class="sk-none"><b>No hay entradas con estos filtros.</b><span class="ad-meta">' + (all.length ? 'Prueba con otro periodo o quita la búsqueda.' : 'Cuando recibas un pedido o registres una entrada aparecerá aquí.') + '</span></div>');
     var qi = b.querySelector('#entQ');
     if (qi) qi.addEventListener('input', function () { S.entQ = this.value; clearTimeout(S._eqT); S._eqT = setTimeout(function () { render(); var n = document.getElementById('entQ'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 250); });
@@ -2084,7 +2084,7 @@
     var cnt = {}; FGROUPS.forEach(function (x) { cnt[x[0]] = all.filter(function (f) { return x[2].indexOf(f.status) !== -1; }).length; });
     var grp = FGROUPS.filter(function (x) { return x[0] === g; })[0] || FGROUPS[0];
     var shown = all.filter(function (f) { return grp[2].indexOf(f.status) !== -1 && (!q || q.split(/\s+/).every(function (w) { return norm([facSup(f), f.number, f.file_name, f.subject].join(' ')).indexOf(w) !== -1; })); });
-    var adm = !!(A.isAdmin && A.isAdmin()), by = {}, order = [];
+    var adm = !!(A.isAdmin && A.isAdmin()), apv = adm || can('stock_approve'), by = {}, order = [];   // aprobar y reabrir: administración o permiso «Aprobar facturas»
     shown.sort(function (a, c) { return String(c.invoice_date || c.created_at).localeCompare(String(a.invoice_date || a.created_at)); });
     shown.forEach(function (f) { var k = facSup(f); if (!by[k]) { by[k] = []; order.push(k); } by[k].push(f); });
     order.sort(function (a, c) { return a.localeCompare(c, 'es'); });
@@ -2106,8 +2106,8 @@
             '<td data-l="Estado"><span class="sk-tag ' + st[1] + '">' + st[0] + '</span>' + (late ? ' <span class="sk-tag sk-red">+7 días</span>' : '') + (f.match_note ? '<br><span class="ad-meta">' + esc(f.match_note) + '</span>' : '') + (ords.length ? '<br><span class="ad-meta">' + ords.length + (ords.length === 1 ? ' entrada vinculada' : ' entradas vinculadas') + '</span>' : '') + (f.status === 'subida' && f.drive_url ? '<br><a class="ad-meta" href="' + esc(f.drive_url) + '" target="_blank" rel="noopener">Abrir en Drive</a>' : '') + '</td>' +
             '<td data-l=""><div class="sk-act"><button type="button" class="ad-btn is-small is-ghost" data-act="facPdf" data-id="' + f.id + '">Ver PDF</button>' +
             (can('stock_edit') && (f.status === 'sin_entrada' || f.status === 'con_entrada') ? '<button type="button" class="ad-btn is-small is-ghost" data-act="facEdit" data-id="' + f.id + '">Corregir</button>' : '') +
-            (adm && (f.status === 'sin_entrada' || f.status === 'con_entrada') ? '<button type="button" class="ad-btn is-small" data-act="facApprove" data-id="' + f.id + '">Aprobar</button>' : '') +
-            (adm && f.status === 'aprobada' ? '<button type="button" class="ad-btn is-small is-ghost" data-act="facReopen" data-id="' + f.id + '">Reabrir</button>' : '') +
+            (apv && (f.status === 'sin_entrada' || f.status === 'con_entrada') ? '<button type="button" class="ad-btn is-small" data-act="facApprove" data-id="' + f.id + '">Aprobar</button>' : '') +
+            (apv && f.status === 'aprobada' ? '<button type="button" class="ad-btn is-small is-ghost" data-act="facReopen" data-id="' + f.id + '">Reabrir</button>' : '') +
             (can('stock_edit') && f.status === 'descartada' ? '<button type="button" class="ad-btn is-small is-ghost" data-act="facRestore" data-id="' + f.id + '">Recuperar</button>' : '') + '</div></td></tr>';
         }).join('') + '</tbody></table></div></div>';
       }).join('') : '<div class="sk-none"><b>' + (all.length ? 'No hay facturas en este grupo.' : 'Aún no ha llegado ninguna factura.') + '</b><span class="ad-meta">' + (all.length ? '' : (adm ? 'Conecta el buzón desde «Conectar buzón y gestoría».' : 'Cuando la administración conecte el buzón, aparecerán aquí.')) + '</span></div>');
@@ -2210,6 +2210,21 @@ function sub(padre, nombre) { var it = padre.getFoldersByName(nombre); return it
       m.remove(); saveSettings([{ key: 'invoice_drive', value: { folder_id: id } }], 'Carpeta de la gestoría guardada.');
     });
   }
+  // Un solo selector de archivos, dentro de la página y siempre el mismo: en el móvil, al volver de la cámara, un input creado al vuelo y
+  // fuera de la página podía perderse y no llegaba ninguna foto («no hace nada»).
+  var photoIn = null, photoCb = null;
+  function photoInput() {
+    if (photoIn && photoIn.isConnected) return photoIn;
+    photoIn = document.createElement('input'); photoIn.type = 'file'; photoIn.accept = 'image/*,application/pdf,.pdf'; photoIn.multiple = true; photoIn.setAttribute('aria-hidden', 'true'); photoIn.tabIndex = -1;
+    photoIn.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none';
+    photoIn.addEventListener('change', function () {
+      var f = photoIn.files && photoIn.files.length ? Array.prototype.slice.call(photoIn.files) : [], cb = photoCb;
+      photoIn.value = '';   // permite elegir otra vez la misma foto
+      if (f.length && cb) { photoCb = null; cb(f); }
+    });
+    document.body.appendChild(photoIn);
+    return photoIn;
+  }
   // Selector de fotos del albarán. La cámara del móvil hace una foto por vez: tras cada una se pregunta si añadir otra (hasta 6, se leen como un solo albarán).
   function gatherPhotos(cb) {
     var all = [], dlg = null;
@@ -2218,9 +2233,7 @@ function sub(padre, nombre) { var it = padre.getFoldersByName(nombre); return it
       dlg.querySelector('[data-ph="more"]').hidden = n >= 6;
     }
     function pick() {
-      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf,.pdf'; inp.multiple = true;
-      inp.addEventListener('change', function () {
-        var f = inp.files && inp.files.length ? Array.prototype.slice.call(inp.files) : []; if (!f.length) return;
+      photoCb = function (f) {
         all = all.concat(f).slice(0, 6);
         if (all.some(isPdf)) { if (dlg) dlg.remove(); cb(all); return; }   // un PDF se lee tal cual
         if (!dlg) {
@@ -2231,8 +2244,8 @@ function sub(padre, nombre) { var it = padre.getFoldersByName(nombre); return it
           });
         }
         draw();
-      });
-      inp.click();
+      };
+      photoInput().click();
     }
     pick();
   }
