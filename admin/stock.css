@@ -313,3 +313,12 @@ button.sk-cd { cursor: pointer; } button.sk-cd:hover { background: var(--pro-fil
 .sk-th { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; text-align: left; }
 .sk-th:hover, .sk-th.is-on { text-decoration: underline; }
 .sk-th:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+
+/* lectura con IA: puntos que se mueven y segundos transcurridos */
+.sk-wait { display: flex; align-items: center; gap: 0.6rem; margin: 0.8rem 0 0.2rem; font-weight: 600; }
+.sk-dots { display: inline-flex; gap: 0.3rem; }
+.sk-dots i { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: currentColor; opacity: 0.25; animation: skDot 1.2s infinite ease-in-out; }
+.sk-dots i:nth-child(2) { animation-delay: 0.2s; }
+.sk-dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes skDot { 0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); } 40% { opacity: 1; transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .sk-dots i { animation: none; opacity: 0.7; } }

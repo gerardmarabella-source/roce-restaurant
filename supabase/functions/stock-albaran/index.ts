@@ -76,6 +76,32 @@ const TOOL = {
   },
 };
 
+// Un mismo PDF puede traer varios albaranes (uno por proveedor y día). Primera pasada, rápida: solo los lista, con sus páginas.
+const INDEX_TOOL = {
+  name: 'listar_albaranes',
+  description: 'Lista los documentos distintos (albarán o factura) que contiene el archivo.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      docs: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            number: { type: 'string', description: 'Número de albarán o de documento tal como se lee.' },
+            date: { type: 'string', description: 'Fecha AAAA-MM-DD, vacío si no se lee.' },
+            supplier: { type: 'string', description: 'Proveedor que lo emite, vacío si no se lee.' },
+            pages: { type: 'string', description: 'Páginas del archivo que ocupa, p. ej. «1-2» o «3».' },
+            lines: { type: 'number', description: 'Número aproximado de líneas de producto.' },
+          },
+          required: ['number', 'pages'],
+        },
+      },
+    },
+    required: ['docs'],
+  },
+};
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
@@ -87,7 +113,7 @@ Deno.serve(async (req) => {
   const { data: ok } = await caller.rpc('has_tab', { t: 'stock_edit' });
   if (ok !== true) return json({ error: 'forbidden' }, 403);
 
-  let body: { docs?: { media_type?: string; data?: string }[]; image?: string; images?: string[]; media_type?: string; hint?: string; catalog?: { suppliers?: string[]; items?: string[]; categories?: string[] } };
+  let body: { mode?: string; only?: { number?: string; pages?: string; supplier?: string }; docs?: { media_type?: string; data?: string }[]; image?: string; images?: string[]; media_type?: string; hint?: string; catalog?: { suppliers?: string[]; items?: string[]; categories?: string[] } };
   try { body = await req.json(); } catch { return json({ error: 'bad_request' }, 400); }
   // Una o varias fotos (páginas o tomas del MISMO albarán): hasta 6, 7 MB de base64 cada una y 14 MB en total.
   // Cada archivo lleva su tipo (foto o PDF). Se admite también el formato antiguo: images + media_type.
@@ -105,6 +131,25 @@ Deno.serve(async (req) => {
     ? `\n\nPROVEEDORES QUE YA EXISTEN (para supplier_match):\n${sups.join(' | ') || '(ninguno)'}\n\nCATEGORÍAS QUE YA EXISTEN:\n${cats.join(' | ') || '(ninguna)'}\n\nPRODUCTOS QUE YA EXISTEN (para match de cada línea):\n${items.join(' | ') || '(ninguno)'}\n\nReglas: rellena supplier_match y match SOLO si es exactamente lo mismo; si no hay coincidencia clara, déjalos vacíos y rellena supplier_info y product para que se creen las fichas nuevas. Rellena siempre packs, units_per_pack y product (supplier_info y product son propuestas razonadas tuyas para crear la ficha: ahí sí puedes deducir categoría, unidad y formato; lo que no se pueda saber, vacío).`
     : '';
 
+  if (body.mode === 'index') {
+    const ri = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: MODEL, max_tokens: 2000, tools: [INDEX_TOOL], tool_choice: { type: 'auto' },
+        messages: [{ role: 'user', content: [
+          ...files.map((f) => (f.media === 'application/pdf' ? { type: 'document', source: { type: 'base64', media_type: f.media, data: f.data } } : { type: 'image', source: { type: 'base64', media_type: f.media, data: f.data } })),
+          { type: 'text', text: 'Este archivo de un restaurante puede traer UN albarán/factura o VARIOS de números distintos (también de proveedores distintos). No leas las líneas: solo lista cada documento distinto con su número, fecha, proveedor, las páginas del archivo que ocupa y cuántas líneas de producto tiene aproximadamente. Una hoja sin líneas que repite la cabecera del mismo número es continuación de ese documento, no uno nuevo. Responde SOLO llamando a la herramienta listar_albaranes.' },
+        ] }],
+      }),
+    });
+    if (!ri.ok) { console.error('anthropic index', ri.status, (await ri.text()).slice(0, 300)); return json({ error: 'read_failed', status: ri.status }, 502); }
+    const oi = await ri.json();
+    const ui = (oi.content ?? []).find((c: { type: string }) => c.type === 'tool_use');
+    const docs = Array.isArray(ui?.input?.docs) ? ui.input.docs.slice(0, 8) : [];
+    return json({ ok: true, docs });
+  }
+  const only = body.only && body.only.number ? body.only : null;
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
@@ -117,7 +162,7 @@ Deno.serve(async (req) => {
         role: 'user',
         content: [
           ...files.map((f) => (f.media === 'application/pdf' ? { type: 'document', source: { type: 'base64', media_type: f.media, data: f.data } } : { type: 'image', source: { type: 'base64', media_type: f.media, data: f.data } })),
-          { type: 'text', text: (imgs.length > 1 ? `Son ${imgs.length} archivos del MISMO albarán (páginas o tomas distintas, pueden solaparse): léelos juntos y no repitas líneas. ` : '') + 'Esto es un albarán de entrega (o, a veces, una factura) de un proveedor de un restaurante en España (puede ser una foto torcida, con sombras, una pantalla o un PDF). Si es una factura, léela igual: las líneas de producto con su cantidad y su precio unitario sin IVA, y anota en notes que es una factura. Lee todas las líneas de producto con su cantidad entregada y, si constan, unidad y precio. Lo que no es un producto (portes, «servir el día…», «de pedido nº…», avisos) NO es una línea: va en notes. Una línea a 0,00 o de promoción es un regalo (gift). Si el albarán tiene columnas separadas de «Cajas» y «Unidades», la cantidad es la de la columna que tenga cifra; «C/6» en la descripción indica cómo se presenta el producto, no que la cantidad sean cajas: razona con el precio (si el precio unitario es el de una sola botella o pieza, son unidades sueltas y units_per_pack = 1). El importe de la línea ya lleva el descuento aplicado. No inventes nada: si un dato no se lee con claridad, déjalo vacío o null. Los números van con punto decimal (1,5 → 1.5). Si el archivo trae VARIOS albaranes (números distintos), lee solo el primero y avisa en notes de que hay más. Para no alargar la respuesta: si una línea tiene match, NO rellenes product; y omite packs y units_per_pack cuando valgan 1. Responde SOLO llamando a la herramienta registrar_albaran.' + catalogTxt + (hint ? '\nPedido que se espera (solo como ayuda para interpretar abreviaturas, no copies de aquí lo que no esté en el albarán):\n' + hint : '') },
+          { type: 'text', text: (only ? `El archivo trae varios albaranes: lee SOLO el albarán nº ${String(only.number).slice(0, 40)}${only.pages ? ' (páginas ' + String(only.pages).slice(0, 20) + ')' : ''}${only.supplier ? ' de ' + String(only.supplier).slice(0, 60) : ''} e ignora los demás por completo. ` : '') + (imgs.length > 1 ? `Son ${imgs.length} archivos del MISMO albarán (páginas o tomas distintas, pueden solaparse): léelos juntos y no repitas líneas. ` : '') + 'Esto es un albarán de entrega (o, a veces, una factura) de un proveedor de un restaurante en España (puede ser una foto torcida, con sombras, una pantalla o un PDF). Si es una factura, léela igual: las líneas de producto con su cantidad y su precio unitario sin IVA, y anota en notes que es una factura. Lee todas las líneas de producto con su cantidad entregada y, si constan, unidad y precio. Lo que no es un producto (portes, «servir el día…», «de pedido nº…», avisos) NO es una línea: va en notes. Una línea a 0,00 o de promoción es un regalo (gift). Si el albarán tiene columnas separadas de «Cajas» y «Unidades», la cantidad es la de la columna que tenga cifra; «C/6» en la descripción indica cómo se presenta el producto, no que la cantidad sean cajas: razona con el precio (si el precio unitario es el de una sola botella o pieza, son unidades sueltas y units_per_pack = 1). El importe de la línea ya lleva el descuento aplicado. No inventes nada: si un dato no se lee con claridad, déjalo vacío o null. Los números van con punto decimal (1,5 → 1.5). Si el archivo trae VARIOS albaranes (números distintos), lee solo el primero y avisa en notes de que hay más. Para no alargar la respuesta: si una línea tiene match, NO rellenes product; y omite packs y units_per_pack cuando valgan 1. Responde SOLO llamando a la herramienta registrar_albaran.' + catalogTxt + (hint ? '\nPedido que se espera (solo como ayuda para interpretar abreviaturas, no copies de aquí lo que no esté en el albarán):\n' + hint : '') },
         ],
       }],
     }),

@@ -353,6 +353,12 @@
   root.addEventListener('click', function (e) { var c = e.target.closest('[data-sk]'); if (c) { S.view = c.dataset.sk; S.count = false; render(); } });
 
   function modal(html, onReady) { return A.ui.modal(html, onReady, { sheet: 'sk-sheet' }); }
+  // Puntos que se mueven y segundos transcurridos mientras la IA lee: así se ve que no se ha colgado.
+  var WAIT_HTML = '<p class="sk-wait" role="status"><span class="sk-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="sk-sec">Leyendo… 0 s</span></p>';
+  function waitTick(root, label) {
+    var t0 = Date.now(), el = root && root.querySelector ? root.querySelector('.sk-sec') : null; if (!el) return;
+    var iv = setInterval(function () { if (!el.isConnected) { clearInterval(iv); return; } el.textContent = (label || 'Leyendo') + '… ' + Math.round((Date.now() - t0) / 1000) + ' s'; }, 1000);
+  }
   // ── Ayuda tras un icono ⓘ ──
   // Los textos explicativos no se muestran: van dentro de un globito que se abre al pulsar el icono.
   // Cualquier <p class="st-help"> que se pinte (vista o ventana) se pliega solo junto al título anterior.
@@ -1024,7 +1030,7 @@
     var ext = (f.name.split('.').pop() || '').toLowerCase();
     if (/^(xls|xlsx|ods|numbers)$/.test(ext)) { flash('Ese formato no lo leo: descarga el extracto del banco en PDF o CSV.', 'error'); return; }
     if (!S.orders.some(function (o) { return o.status === 'recibido' && !o.paid_at; })) { flash('No hay pedidos recibidos pendientes de pago con los que comparar el extracto.', 'error'); return; }
-    var wait = modal('<h2>Leyendo extracto…</h2><p class="ad-meta">Puede tardar hasta un minuto. El archivo solo se usa para leerlo y no se guarda.</p>');
+    var wait = modal('<h2>Leyendo extracto…</h2><p class="ad-meta">Puede tardar hasta un minuto. El archivo solo se usa para leerlo y no se guarda.</p>' + WAIT_HTML); waitTick(wait);
     var asText = /^(csv|txt|tsv|n43|q43)$/.test(ext) || /^text\//.test(f.type);
     var get = asText ? f.text().then(function (t) { return { kind: 'text', data: t }; }) : cleanPdf(f).then(function (clean) { return new Promise(function (ok, ko) { var r = new FileReader(); r.onload = function () { ok({ kind: 'file', data: String(r.result).split(',')[1], media_type: ext === 'pdf' || f.type === 'application/pdf' ? 'application/pdf' : (f.type || 'image/jpeg') }); }; r.onerror = function () { ko(new Error('No se ha podido abrir el archivo.')); }; r.readAsDataURL(clean); }); });
     var names = S.sup.filter(function (x) { return x.active; }).map(function (x) { return { name: x.name, alias: x.bank_alias || '' }; });
@@ -1944,13 +1950,13 @@
     if (file.size > 5 * 1024 * 1024) return Promise.reject(new Error('El PDF «' + file.name + '» pasa de 5 MB. Prueba a exportarlo con menos calidad o hazle una foto.'));
     return new Promise(function (ok, ko) { var r = new FileReader(); r.onload = function () { ok({ media_type: 'application/pdf', data: String(r.result).split(',')[1] }); }; r.onerror = function () { ko(new Error('No se ha podido abrir el PDF.')); }; r.readAsDataURL(file); });
   }
-  function readAlbaran(files, hint) {   // una foto/PDF o varios (páginas o fotos del MISMO albarán o factura)
+  function readAlbaran(files, hint, extra) {   // una foto/PDF o varios (páginas o fotos del MISMO albarán o factura)
     files = (Array.isArray(files) ? files : [files]).slice(0, 6);
     return Promise.all(files.map(prepDoc)).then(function (docs) {
       var b64s = docs.map(function (d) { return d.data; });
       return A.api('stock_settings?select=key&limit=1').catch(function () { /* solo refresca la sesión */ }).then(function () {
         var ses = A.session() || {};
-        return fetch(SCAN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify({ docs: docs, image: b64s[0], images: b64s, media_type: docs[0].media_type, hint: hint || '', catalog: catalogFor() }) });
+        return fetch(SCAN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify(Object.assign({ docs: docs, image: b64s[0], images: b64s, media_type: docs[0].media_type, hint: hint || '', catalog: catalogFor() }, extra || {})) });
       });
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
@@ -1962,22 +1968,54 @@
   }
   // Abre la cámara o el selector de fotos. Con un pedido concreto lo precarga; sin él, busca el pedido pendiente que encaje.
   function scanAlbaran(order, fromModal, noOrder) {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf,.pdf'; inp.multiple = true;
-    inp.addEventListener('change', function () {
-      var f = inp.files && inp.files.length ? Array.prototype.slice.call(inp.files, 0, 6) : null; if (!f) return;
+    gatherPhotos(function (f) {
       var open = noOrder ? [] : S.orders.filter(function (o) { return o.status === 'aprobado' || o.status === 'enviado'; });
-      var wait = modal('<h2>Leyendo albarán…</h2><p class="ad-meta">Unos segundos' + (f.length > 1 ? ' (' + f.length + ' archivos, se leen como un solo albarán)' : '') + '. Las fotos y los PDF solo se usan para leerlos y no se guardan.</p>');
+      var wait = modal('<h2>Leyendo albarán…</h2><p class="ad-meta">Puede tardar hasta un minuto' + (f.length > 1 ? ' (' + f.length + ' archivos, se leen como un solo albarán)' : '') + '. Las fotos y los PDF solo se usan para leerlos y no se guardan.</p>' + WAIT_HTML); waitTick(wait);
       var hint = (order ? [order] : open).slice(0, 6).map(function (o) { var s = byId(S.sup, o.supplier_id); return (s ? s.name : '') + ': ' + (o.stock_order_lines || []).map(function (l) { var it = byId(S.items, l.item_id); return it ? it.name : ''; }).join(', '); }).join('\n');
-      readAlbaran(f, hint).then(function (res) {
-        wait.remove();
-        var o = order;
-        if (!o) { var best = null, bs = 0; open.forEach(function (x) { var sc = orderScore(res, x); if (sc > bs) { bs = sc; best = x; } }); o = best; }
-        if (fromModal) fromModal.remove();
-        if (!o) { openUnplanned(res); return; }   // no había pedido: entrada sin pedido, ya rellenada con lo leído; solo falta validarla
-        openReceive(o, res);
-      }).catch(function (x) { wait.remove(); flash(x.message, 'error'); });
+      // Un PDF puede traer varios albaranes: se detectan y se leen todos a la vez, pero se abren de uno en uno para aprobarlos.
+      var multi = !order && f.length === 1 && isPdf(f[0]);
+      var found = multi ? readAlbaran(f, '', { mode: 'index' }).then(function (ix) { return (ix.docs || []).filter(function (d) { return d && d.number; }).slice(0, 8); }).catch(function () { return []; }) : Promise.resolve([]);
+      found.then(function (docs) {
+        var jobs = docs.length > 1 ? docs : [null], N = jobs.length, used = {}, stopped = false;
+        if (N > 1) {
+          var hh = wait.querySelector('h2'), pp = wait.querySelector('.ad-meta');
+          if (hh) hh.textContent = 'Este PDF trae ' + N + ' albaranes';
+          if (pp) pp.innerHTML = jobs.map(function (d, k) { return (k + 1) + '. nº ' + esc(d.number) + (d.supplier ? ' · ' + esc(d.supplier) : '') + (d.date ? ' · ' + esc(d.date) : ''); }).join('<br>') + '<br>Se leen todos y los apruebas <b>uno a uno</b>. Los PDF solo se usan para leerlos y no se guardan.';
+        }
+        var reads = jobs.map(function (d) {
+          return readAlbaran(f, hint, d ? { only: { number: d.number, pages: d.pages || '', supplier: d.supplier || '' } } : null).then(function (r) { return { res: r }; }, function (e) { return { err: e }; });
+        });
+        function step(i) {
+          if (stopped || i >= N) return;
+          var ready = false, w = null;
+          reads[i].then(function () { ready = true; });
+          if (i > 0) setTimeout(function () { if (!ready) { w = modal('<h2>Leyendo albarán ' + (i + 1) + ' de ' + N + '…</h2><p class="ad-meta">Puede tardar hasta un minuto.</p>' + WAIT_HTML); waitTick(w); } }, 150);
+          reads[i].then(function (rr) {
+            if (i === 0) wait.remove();
+            if (w) w.remove();
+            if (rr.err) { flash((N > 1 ? 'Albarán ' + (i + 1) + ' de ' + N + ': ' : '') + rr.err.message, 'error'); step(i + 1); return; }
+            var res = rr.res, o = order;
+            if (!o) {
+              var best = null, bs = 0, open = noOrder ? [] : S.orders.filter(function (x) { return (x.status === 'aprobado' || x.status === 'enviado') && !used[x.id]; });
+              open.forEach(function (x) { var sc = orderScore(res, x); if (sc > bs) { bs = sc; best = x; } }); o = best;
+            }
+            if (o) used[o.id] = 1;
+            if (i === 0 && fromModal) fromModal.remove();
+            var before = [].slice.call(document.querySelectorAll('.ad-modal'));
+            if (!o) openUnplanned(res); else openReceive(o, res);   // sin pedido: entrada sin pedido ya rellenada con lo leído; solo falta validarla
+            var mm = [].slice.call(document.querySelectorAll('.ad-modal')).filter(function (x) { return before.indexOf(x) < 0; }).pop();
+            if (!mm) { step(i + 1); return; }
+            if (N > 1) {
+              var h = mm.querySelector('h2');
+              if (h) h.insertAdjacentHTML('afterend', '<p class="ad-msg sk-chain"><b>Albarán ' + (i + 1) + ' de ' + N + '</b>' + (i + 1 < N ? ' · al terminar con este se abre el siguiente. ' : ' · es el último. ') + (i + 1 < N ? '<button type="button" class="ad-btn is-small is-ghost" data-chainstop>Dejar los demás</button>' : '') + '</p>');
+              mm.addEventListener('click', function (e) { var b = e.target.closest('[data-chainstop]'); if (b) { stopped = true; b.disabled = true; b.textContent = 'No se abrirán los demás'; } });
+            }
+            var iv = setInterval(function () { if (!mm.isConnected) { clearInterval(iv); setTimeout(function () { step(i + 1); }, 400); } }, 400);
+          });
+        }
+        step(0);
+      });
     });
-    inp.click();
   }
   // ── Entradas de mercancía: historial de lo recibido, con corrección, anulación y escáner de albarán ──
   var ENT_NOTE_VOID = /^ENTRADA ANULADA/;
@@ -2172,11 +2210,33 @@ function sub(padre, nombre) { var it = padre.getFoldersByName(nombre); return it
       m.remove(); saveSettings([{ key: 'invoice_drive', value: { folder_id: id } }], 'Carpeta de la gestoría guardada.');
     });
   }
-  function pickPhoto(cb) {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf,.pdf'; inp.multiple = true;
-    inp.addEventListener('change', function () { var f = inp.files && inp.files.length ? Array.prototype.slice.call(inp.files, 0, 6) : null; if (f) cb(f); });
-    inp.click();
+  // Selector de fotos del albarán. La cámara del móvil hace una foto por vez: tras cada una se pregunta si añadir otra (hasta 6, se leen como un solo albarán).
+  function gatherPhotos(cb) {
+    var all = [], dlg = null;
+    function draw() {
+      var n = all.length, p = dlg.querySelector('#phN'); p.textContent = n + (n === 1 ? ' foto' : ' fotos') + ' del albarán (máximo 6). Haz una por cada hoja o parte; se leen todas como un solo albarán.';
+      dlg.querySelector('[data-ph="more"]').hidden = n >= 6;
+    }
+    function pick() {
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf,.pdf'; inp.multiple = true;
+      inp.addEventListener('change', function () {
+        var f = inp.files && inp.files.length ? Array.prototype.slice.call(inp.files) : []; if (!f.length) return;
+        all = all.concat(f).slice(0, 6);
+        if (all.some(isPdf)) { if (dlg) dlg.remove(); cb(all); return; }   // un PDF se lee tal cual
+        if (!dlg) {
+          dlg = modal('<h2>Fotos del albarán</h2><p class="ad-meta" id="phN"></p><div class="ad-actions" style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:1rem"><button type="button" class="ad-btn" data-ph="go">Leer albarán</button><button type="button" class="ad-btn is-ghost" data-ph="more">Añadir otra foto</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button></div>');
+          dlg.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-ph]'); if (!b) return;
+            if (b.dataset.ph === 'more') pick(); else { dlg.remove(); cb(all); }
+          });
+        }
+        draw();
+      });
+      inp.click();
+    }
+    pick();
   }
+  function pickPhoto(cb) { gatherPhotos(cb); }
   function entErr(x) {
     var m = String((x && x.message) || x || '');
     return /forbidden/.test(m) ? 'No tienes permiso para corregir entradas.' : /not_received/.test(m) ? 'Esta entrada ya no está recibida (¿la han anulado?). Recarga la pantalla.' : /future_date/.test(m) ? 'La fecha de recepción no puede ser futura.' : /bad_pack/.test(m) ? 'Cada línea necesita las unidades por envase (1 si se vende suelto).' : /bad_item/.test(m) ? 'Hay una línea sin producto.' : /bad_line/.test(m) ? 'Hay una línea con valores no válidos.' : /stock_entry_edit|stock_entry_void|PGRST202/.test(m) ? 'Falta ejecutar supabase/stock_entradas.sql en Supabase.' : m;
@@ -2240,7 +2300,7 @@ function sub(padre, nombre) { var it = padre.getFoldersByName(nombre); return it
           else if (k === 'del') { read(); var i = +bt.closest('tr').dataset.i; var l = L[i]; if (l.id) { l.packs = 0; l.gone = true; } else L.splice(i, 1); draw(); }
           else if (k === 'scan') {
             pickPhoto(function (f) {
-              var sm = m.querySelector('#enScanMsg'); sm.textContent = 'Leyendo albarán…'; read();
+              var sm = m.querySelector('#enScanMsg'); sm.innerHTML = WAIT_HTML; waitTick(sm); read();
               var hint = (s ? s.name : '') + ': ' + L.map(function (x) { var it = byId(S.items, x.item); return it ? it.name : ''; }).join(', ');
               readAlbaran(f, hint).then(function (res) {
                 var fake = { stock_order_lines: L.filter(function (x) { return x.id; }).map(function (x) { return { id: x.id, item_id: x.item, packs: x.ordered || x.packs || 1, pack_qty: x.pack || 1, price_cents: Math.round(x.price * 100), offer_id: null }; }) };
