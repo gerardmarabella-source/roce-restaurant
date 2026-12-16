@@ -227,17 +227,22 @@
     if (/^https?:\/\//i.test(r)) $('wfContinue').href = r;
   }
 
-  // El programa del local concede el acceso en 1-2 segundos; se pregunta cada segundo hasta 20 s antes de avisar de que tarda.
+  // El programa del local concede el acceso en 1-2 segundos. Se pregunta cada segundo durante 25 s como máximo. Cada consulta tiene su propio
+  // tiempo límite (4 s): al recibir internet el móvil cambia de red y una consulta puede quedarse colgada sin fallar nunca.
   function waitAccess(rid, back) {
-    var tries = 0;
+    var started = Date.now();
     (function ask() {
+      var ctl = window.AbortController ? new AbortController() : null;
+      var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 4000);
       fetch(cfg.url + '/functions/v1/wifi-portal', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey },
-        body: JSON.stringify({ action: 'status', rid: rid })
+        body: JSON.stringify({ action: 'status', rid: rid }),
+        signal: ctl ? ctl.signal : undefined
       }).then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (j) {
+        clearTimeout(timer);
         if (j && j.authorized) { done(); return; }
-        if (++tries >= 20) { back(); fail(T[lang].e_slow); return; }
+        if (Date.now() - started > 25000) { back(); fail(T[lang].e_slow); return; }
         setTimeout(ask, 1000);
       });
     })();
