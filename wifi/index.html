@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no, address=no, email=no, date=no">
+<meta name="theme-color" content="#0a0a0a">
+<!-- Portal de la wifi de clientes (Roce_Cliente). Lo abre el controlador Omada como «portal externo» y es la puerta: no hay internet hasta
+     que se rellena. Va sin cookies, sin píxeles y sin el banner de cookies: en la ventana de acceso del móvil (iOS/Android) no se guardan
+     cookies y no hay conexión a internet hasta que se pasa por aquí. Solo se cargan recursos de roce.es y la función wifi-portal de Supabase:
+     ambos dominios tienen que estar en la lista de acceso previo (walled garden) del controlador. -->
+<meta name="robots" content="noindex, nofollow">
+<title>Wi-Fi — ROCE</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/assets/meta/apple-touch-icon.png">
+<link rel="stylesheet" href="/styles.css?v=80">
+<style>
+  :root { --ink: #0a0a0a; --paper: #fff; --soft: rgba(255, 255, 255, 0.62); --line: rgba(255, 255, 255, 0.28); --red: #ff6b5e; --green: #5ee09a; }
+  html, body { background: var(--ink); color: var(--paper); }
+  body { min-height: 100vh; min-height: 100dvh; font-family: var(--body); -webkit-text-size-adjust: 100%; overflow-x: hidden; }
+
+  /* Cabecera con la foto de cócteles que se funde en negro. */
+  .wf-hero { position: relative; min-height: 15.5rem; padding: calc(env(safe-area-inset-top) + 1.4rem) 1.4rem 0; background: var(--ink) url("/assets/teaser/cocktails-mobile-v2.webp") center 38% / cover no-repeat; }
+  .wf-hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 10, 10, 0.55) 0%, rgba(10, 10, 10, 0.15) 38%, var(--ink) 100%); }
+  .wf-hero > * { position: relative; }
+  .wf-logo { display: block; width: 138px; height: auto; }
+  .wf-net { display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 1.1rem; padding: 0.4rem 0.8rem 0.4rem 0.6rem; border: 1px solid var(--line); background: rgba(10, 10, 10, 0.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-family: var(--display); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  .wf-net svg { width: 1.05rem; height: 1.05rem; }
+
+  .wf-wrap { position: relative; width: 100%; max-width: 480px; margin: 0 auto; padding: 0 1.4rem calc(env(safe-area-inset-bottom) + 1.6rem); }
+  .wf-title { margin: 0.1rem 0 0.7rem; font-family: var(--display); font-weight: 400; font-size: clamp(2.6rem, 14.5vw, 4.6rem); line-height: 0.9; overflow-wrap: anywhere; letter-spacing: -0.02em; text-transform: uppercase; }
+  .wf-lead { margin: 0 0 1.6rem; font-size: 1.08rem; line-height: 1.45; color: var(--soft); }
+  .wf-lead b { color: var(--paper); font-weight: 400; }
+
+  .wf-field { display: block; margin-bottom: 1rem; }
+  .wf-field > span { display: block; margin-bottom: 0.4rem; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+  .wf-field input { width: 100%; padding: 1rem 1rem; border: 1px solid var(--line); border-radius: 0; background: rgba(255, 255, 255, 0.06); color: var(--paper); font: inherit; font-size: 1.1rem; -webkit-appearance: none; appearance: none; }
+  .wf-field input::placeholder { color: rgba(255, 255, 255, 0.32); }
+  .wf-field input:focus { outline: 0; border-color: var(--paper); background: rgba(255, 255, 255, 0.1); }
+  .wf-hint { margin: -0.35rem 0 1rem; font-size: 0.9rem; color: var(--soft); }
+  .wf-hint button { padding: 0; border: 0; background: none; color: var(--paper); font: inherit; text-decoration: underline; cursor: pointer; }
+
+  /* Casilla de novedades: tarjeta destacada (sigue siendo opcional y sin marcar de partida). */
+  .wf-club { display: flex; gap: 0.85rem; align-items: flex-start; margin-top: 1.2rem; padding: 1rem 1rem; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); cursor: pointer; transition: background .15s, border-color .15s; }
+  .wf-club:has(input:checked) { border-color: var(--paper); background: rgba(255, 255, 255, 0.12); }
+  .wf-club b { display: block; margin-bottom: 0.15rem; font-family: var(--display); font-weight: 400; font-size: 1.15rem; letter-spacing: 0.02em; text-transform: uppercase; }
+  .wf-club small { display: block; font-size: 0.86rem; line-height: 1.4; color: var(--soft); }
+  .wf-check { display: flex; gap: 0.85rem; margin-top: 1.1rem; font-size: 0.88rem; line-height: 1.45; color: var(--soft); cursor: pointer; }
+  .wf-check a { color: var(--paper); }
+  .wf-club input, .wf-check input { flex-shrink: 0; width: 1.5rem; height: 1.5rem; margin: 0.05rem 0 0; accent-color: var(--paper); }
+
+  .wf-rules { margin-top: 0.9rem; font-size: 0.85rem; line-height: 1.5; color: var(--soft); }
+  .wf-rules summary { cursor: pointer; text-decoration: underline; }
+  .wf-rules ul { margin: 0.5rem 0 0; padding-left: 1.2rem; }
+  .wf-rules li { margin: 0.2rem 0; }
+
+  .wf-btn { display: flex; align-items: center; justify-content: center; gap: 0.6rem; width: 100%; margin-top: 1.5rem; padding: 1.15rem 1.4rem; border: 0; background: var(--paper); color: var(--ink); font-family: var(--display); font-size: 1.2rem; letter-spacing: 0.05em; text-transform: uppercase; text-decoration: none; cursor: pointer; }
+  .wf-btn svg { width: 1.3rem; height: 1.3rem; }
+  .wf-btn:active { transform: translateY(1px); }
+  .wf-btn:disabled { opacity: 0.45; cursor: default; }
+  .wf-error { margin: 1rem 0 0; padding: 0.8rem 1rem; border: 1px solid var(--red); color: var(--red); font-size: 0.92rem; line-height: 1.4; }
+  .wf-legal { margin: 1.3rem 0 0; font-size: 0.74rem; line-height: 1.55; color: rgba(255, 255, 255, 0.45); }
+  .wf-legal a { color: inherit; }
+  .wf-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+  /* Pantalla de «conectado»: el icono del wifi se enciende arco a arco. */
+  .wf-done { text-align: center; padding-top: 1.2rem; }
+  .wf-done .wf-big { width: 7.5rem; height: 7.5rem; margin: 0 auto 1.2rem; display: block; }
+  .wf-done .wf-big path, .wf-done .wf-big circle { opacity: 0; animation: wfOn .5s ease-out forwards; }
+  .wf-done .wf-big .a1 { animation-delay: .05s; } .wf-done .wf-big .a2 { animation-delay: .25s; } .wf-done .wf-big .a3 { animation-delay: .45s; }
+  @keyframes wfOn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .wf-done p { margin: 0 0 0.4rem; font-size: 1.1rem; line-height: 1.45; color: var(--soft); }
+  .wf-done .wf-green { color: var(--green); }
+  [hidden] { display: none !important; }
+
+  .wf-foot { padding: 0.4rem 1rem calc(env(safe-area-inset-bottom) + 1.4rem); text-align: center; font-size: 0.75rem; }
+  .wf-foot button { padding: 0.5rem 0.6rem; border: 0; background: none; color: var(--paper); font: inherit; letter-spacing: 0.08em; cursor: pointer; opacity: 0.5; }
+  .wf-foot button[aria-pressed="true"] { opacity: 1; text-decoration: underline; }
+  @media (prefers-reduced-motion: reduce) { .wf-done .wf-big path, .wf-done .wf-big circle { animation: none; opacity: 1; } }
+</style>
+<link rel="stylesheet" href="/botones.css?v=6">
+</head>
+<body>
+<header class="wf-hero">
+  <img class="wf-logo" src="/assets/logo/roce-horizontal-white.svg" alt="ROCE" width="138" height="54">
+  <span class="wf-net">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.8 12.6a9.2 9.2 0 0 1 12.4 0"/><path d="M9 16.1a4.6 4.6 0 0 1 6 0"/><circle cx="12" cy="19.6" r="1" fill="currentColor"/></svg>
+    Roce_Cliente
+  </span>
+</header>
+
+<main class="wf-wrap">
+  <div id="wfForm">
+    <h1 class="wf-title" data-i="title"></h1>
+    <p class="wf-lead" data-i-html="lead"></p>
+
+    <form id="wfFormEl" novalidate>
+      <label class="wf-field"><span data-i="email"></span>
+        <input id="wfEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="254" placeholder="tu@email.com" required>
+      </label>
+      <p class="wf-hint" id="wfTypo" hidden></p>
+
+      <!-- Trampa para robots: una persona no lo ve ni lo rellena. -->
+      <div class="wf-hp" aria-hidden="true"><label>Web <input id="wfWeb" type="text" tabindex="-1" autocomplete="off"></label></div>
+
+      <label class="wf-club"><input type="checkbox" id="wfNews"><span><b data-i="club_b"></b><small data-i="club_t"></small></span></label>
+      <label class="wf-check"><input type="checkbox" id="wfTerms"><span data-i-html="terms"></span></label>
+
+      <details class="wf-rules">
+        <summary data-i="rules_h"></summary>
+        <ul>
+          <li data-i="rules_1"></li>
+          <li data-i="rules_2"></li>
+          <li data-i="rules_3"></li>
+          <li data-i="rules_4"></li>
+        </ul>
+      </details>
+
+      <p class="wf-error" id="wfError" role="alert" hidden></p>
+      <button type="submit" class="wf-btn" id="wfGo"><span data-i="go"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <p class="wf-legal" data-i-html="legal"></p>
+    </form>
+  </div>
+
+  <div id="wfDone" class="wf-done" hidden>
+    <svg class="wf-big" viewBox="0 0 24 24" fill="none" stroke="#5ee09a" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path class="a3" d="M2.5 9a14 14 0 0 1 19 0"/><path class="a2" d="M5.8 12.6a9.2 9.2 0 0 1 12.4 0"/><path class="a1" d="M9 16.1a4.6 4.6 0 0 1 6 0"/><circle class="a1" cx="12" cy="19.6" r="1.1" fill="#5ee09a"/></svg>
+    <h1 class="wf-title" data-i="done_title"></h1>
+    <p class="wf-green" data-i="done_b"></p>
+    <p data-i="done_t"></p>
+    <a class="wf-btn" id="wfContinue" href="https://roce.es/"><span data-i="done_go"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+  </div>
+</main>
+
+<div class="wf-foot">
+  <button type="button" data-lang="es">ES</button><button type="button" data-lang="en">EN</button>
+</div>
+
+<script src="/eventos/config.js?v=3"></script>
+<script>
+(function () {
+  // Conexión con Supabase: url y clave «anon» (pública por diseño) de eventos/config.js. La seguridad la dan la función y las reglas de la base de datos.
+  var cfg = window.ROCE_BACKEND || {};
+
+  // Datos que manda el controlador Omada al abrir el portal (se pasan a la función solo para dar el acceso; no se guardan).
+  var q = new URLSearchParams(location.search);
+  var CTX = {};
+  ['clientMac', 'apMac', 'gatewayMac', 'ssidName', 'radioId', 'vid', 'site', 't', 'redirectUrl'].forEach(function (k) { if (q.get(k)) CTX[k] = q.get(k); });
+  var DEMO = q.get('demo') === '1';   // vista previa: no llama a la función
+
+  var T = {
+    es: {
+      title: 'Conéctate', lead: 'Wifi <b>gratis</b> para clientes. Solo necesitas tu email.', email: 'Tu email',
+      club_b: 'Quiero enterarme de todo', club_t: 'Fiestas, eventos y ofertas de ROCE, antes que nadie. Sin spam y te puedes dar de baja cuando quieras. (Opcional)',
+      terms: 'He leído y acepto las condiciones de uso y la <a href="/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.',
+      rules_h: 'Condiciones de uso de la wifi',
+      rules_1: 'Es un servicio gratuito para clientes, mientras estés en el local.',
+      rules_2: 'Úsala con respeto: sin contenidos ilegales ni descargas masivas.',
+      rules_3: 'No garantizamos la velocidad ni que el servicio no se interrumpa.',
+      rules_4: 'Eres responsable del uso que hagas de la conexión.',
+      go: 'Conectarme',
+      legal: 'Responsable: BRUNCH DINNER ETC. SL. Finalidad: darte acceso a la wifi y, solo si lo marcas, enviarte novedades. Puedes ejercer tus derechos escribiendo a <a href="mailto:reservas@roce.es">reservas@roce.es</a>. Más información en la <a href="/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.',
+      done_title: '¡Dentro!', done_b: 'Ya estás conectado.', done_t: 'Gracias y que lo disfrutes.', done_go: 'Continuar',
+      e_email: 'Escribe un email válido.', e_terms: 'Tienes que aceptar las condiciones para conectarte.',
+      e_net: 'No hemos podido conectarte. Inténtalo de nuevo o pídele ayuda al equipo.', e_busy: 'Conectando…',
+      typo: '¿Querías decir <button type="button" id="wfFix">{x}</button>?'
+    },
+    en: {
+      title: 'Get online', lead: '<b>Free</b> Wi-Fi for guests. All you need is your email.', email: 'Your email',
+      club_b: 'Keep me in the loop', club_t: 'Parties, events and offers from ROCE, before anyone else. No spam, and you can unsubscribe whenever you want. (Optional)',
+      terms: 'I have read and accept the terms of use and the <a href="/privacidad.html" target="_blank" rel="noopener">privacy policy</a>.',
+      rules_h: 'Wi-Fi terms of use',
+      rules_1: 'A free service for guests, while you are in the venue.',
+      rules_2: 'Please use it fairly: no illegal content or heavy downloads.',
+      rules_3: 'We do not guarantee speed or uninterrupted service.',
+      rules_4: 'You are responsible for how you use the connection.',
+      go: 'Connect',
+      legal: 'Controller: BRUNCH DINNER ETC. SL. Purpose: giving you Wi-Fi access and, only if you tick it, sending you news. You can exercise your rights by writing to <a href="mailto:reservas@roce.es">reservas@roce.es</a>. More information in the <a href="/privacidad.html" target="_blank" rel="noopener">privacy policy</a>.',
+      done_title: "You're in!", done_b: 'You are connected.', done_t: 'Thank you and enjoy.', done_go: 'Continue',
+      e_email: 'Please enter a valid email.', e_terms: 'You need to accept the terms to connect.',
+      e_net: 'We could not connect you. Please try again or ask our team for help.', e_busy: 'Connecting…',
+      typo: 'Did you mean <button type="button" id="wfFix">{x}</button>?'
+    }
+  };
+  var lang = /^es\b/i.test(navigator.language || 'es') ? 'es' : 'en';
+  try { var saved = sessionStorage.getItem('roce_wifi_lang'); if (saved === 'es' || saved === 'en') lang = saved; } catch (e) {}
+
+  function $(id) { return document.getElementById(id); }
+  function paint() {
+    var d = T[lang];
+    document.documentElement.lang = lang;
+    [].forEach.call(document.querySelectorAll('[data-i]'), function (el) { el.textContent = d[el.getAttribute('data-i')]; });
+    [].forEach.call(document.querySelectorAll('[data-i-html]'), function (el) { el.innerHTML = d[el.getAttribute('data-i-html')]; });
+    [].forEach.call(document.querySelectorAll('[data-lang]'), function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-lang') === lang ? 'true' : 'false'); });
+    typo();
+  }
+  [].forEach.call(document.querySelectorAll('[data-lang]'), function (b) {
+    b.addEventListener('click', function () { lang = b.getAttribute('data-lang'); try { sessionStorage.setItem('roce_wifi_lang', lang); } catch (e) {} paint(); });
+  });
+
+  // Errores de escritura típicos en el dominio del email (gmial.com, hotmial.com…): se sugiere la corrección, no se cambia sola.
+  var FIX = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gmail.es': 'gmail.com', 'gmail.con': 'gmail.com', 'gnail.com': 'gmail.com',
+    'hotmial.com': 'hotmail.com', 'hotmal.com': 'hotmail.com', 'hotmail.con': 'hotmail.com', 'outlok.com': 'outlook.com', 'outlook.con': 'outlook.com',
+    'yahooo.com': 'yahoo.com', 'yaho.com': 'yahoo.com', 'icloud.con': 'icloud.com', 'iclod.com': 'icloud.com' };
+  function suggestion() {
+    var v = $('wfEmail').value.trim().toLowerCase(), i = v.lastIndexOf('@');
+    if (i < 1) return '';
+    var fixed = FIX[v.slice(i + 1)];
+    return fixed ? v.slice(0, i + 1) + fixed : '';
+  }
+  function typo() {
+    var s = suggestion(), p = $('wfTypo');
+    if (!s) { p.hidden = true; return; }
+    p.innerHTML = T[lang].typo.replace('{x}', s.replace(/[<>&"]/g, ''));
+    p.hidden = false;
+    $('wfFix').onclick = function () { $('wfEmail').value = s; typo(); };
+  }
+  $('wfEmail').addEventListener('input', typo);
+  $('wfEmail').addEventListener('blur', typo);
+
+  function fail(msg) { var e = $('wfError'); e.textContent = msg; e.hidden = false; }
+
+  function done() {
+    $('wfForm').hidden = true; $('wfDone').hidden = false;
+    window.scrollTo(0, 0);
+    // A dónde sigue el cliente: la página que quería abrir si el controlador la manda (solo http/https), si no, roce.es.
+    var r = CTX.redirectUrl || '';
+    if (/^https?:\/\//i.test(r)) $('wfContinue').href = r;
+  }
+
+  $('wfFormEl').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var d = T[lang], email = $('wfEmail').value.trim();
+    $('wfError').hidden = true;
+    if (!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]{2,}$/.test(email) || email.length > 254) { fail(d.e_email); $('wfEmail').focus(); return; }
+    if (!$('wfTerms').checked) { fail(d.e_terms); return; }
+    var btn = $('wfGo'), lbl = btn.querySelector('span'); btn.disabled = true; lbl.textContent = d.e_busy;
+    function back() { btn.disabled = false; lbl.textContent = T[lang].go; }
+    if (DEMO) { setTimeout(done, 400); return; }
+    fetch(cfg.url + '/functions/v1/wifi-portal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey },
+      body: JSON.stringify({ email: email, lang: lang, terms: true, news: $('wfNews').checked, website: $('wfWeb').value, ctx: CTX })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || j.error) { back(); fail(j && j.error === 'email' ? T[lang].e_email : T[lang].e_net); return; }
+        done();
+      });
+    }, function () { back(); fail(T[lang].e_net); });
+  });
+
+  paint();
+})();
+</script>
+</body>
+</html>
