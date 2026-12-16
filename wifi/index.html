@@ -20,46 +20,46 @@
   body { min-height: 100vh; min-height: 100dvh; font-family: var(--body); -webkit-text-size-adjust: 100%; overflow-x: hidden; }
 
   /* Cabecera con la foto de cócteles que se funde en negro. */
-  .wf-hero { position: relative; min-height: 15.5rem; padding: calc(env(safe-area-inset-top) + 1.4rem) 1.4rem 0; background: var(--ink) url("/assets/teaser/cocktails-mobile-v2.webp") center 38% / cover no-repeat; }
+  .wf-hero { position: relative; min-height: 10.5rem; padding: calc(env(safe-area-inset-top) + 1rem) 1.1rem 0; background: var(--ink) url("/assets/teaser/cocktails-mobile-v2.webp") center 38% / cover no-repeat; }
   .wf-hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 10, 10, 0.55) 0%, rgba(10, 10, 10, 0.15) 38%, var(--ink) 100%); }
   .wf-hero > * { position: relative; }
-  .wf-logo { display: block; width: 138px; height: auto; }
-  .wf-net { display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 1.1rem; padding: 0.4rem 0.8rem 0.4rem 0.6rem; border: 1px solid var(--line); background: rgba(10, 10, 10, 0.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-family: var(--display); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  .wf-logo { display: block; width: 100px; height: auto; }
+  .wf-net { display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 0.7rem; padding: 0.3rem 0.65rem 0.3rem 0.5rem; border: 1px solid var(--line); background: rgba(10, 10, 10, 0.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-family: var(--display); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; }
   .wf-net svg { width: 1.05rem; height: 1.05rem; }
 
-  .wf-wrap { position: relative; width: 100%; max-width: 480px; margin: 0 auto; padding: 0 1.4rem calc(env(safe-area-inset-bottom) + 1.6rem); }
-  .wf-title { margin: 0.1rem 0 0.7rem; font-family: var(--display); font-weight: 400; font-size: clamp(2.6rem, 14.5vw, 4.6rem); line-height: 0.9; overflow-wrap: anywhere; letter-spacing: -0.02em; text-transform: uppercase; }
-  .wf-lead { margin: 0 0 1.6rem; font-size: 1.08rem; line-height: 1.45; color: var(--soft); }
+  .wf-wrap { position: relative; width: 100%; max-width: 480px; margin: 0 auto; padding: 0 1.1rem calc(env(safe-area-inset-bottom) + 1.2rem); }
+  .wf-title { margin: 0.1rem 0 0.7rem; font-family: var(--display); font-weight: 400; font-size: clamp(2rem, 9.5vw, 3.2rem); line-height: 0.95; overflow-wrap: anywhere; letter-spacing: -0.02em; text-transform: uppercase; }
+  .wf-lead { margin: 0 0 1.1rem; font-size: 0.95rem; line-height: 1.45; color: var(--soft); }
   .wf-lead b { color: var(--paper); font-weight: 400; }
 
   .wf-field { display: block; margin-bottom: 1rem; }
   .wf-field > span { display: block; margin-bottom: 0.4rem; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
-  .wf-field input { width: 100%; padding: 1rem 1rem; border: 1px solid var(--line); border-radius: 0; background: rgba(255, 255, 255, 0.06); color: var(--paper); font: inherit; font-size: 1.1rem; -webkit-appearance: none; appearance: none; }
+  .wf-field input { width: 100%; padding: 0.8rem 0.9rem; border: 1px solid var(--line); border-radius: 0; background: rgba(255, 255, 255, 0.06); color: var(--paper); font: inherit; font-size: 1rem; -webkit-appearance: none; appearance: none; }
   .wf-field input::placeholder { color: rgba(255, 255, 255, 0.32); }
   .wf-field input:focus { outline: 0; border-color: var(--paper); background: rgba(255, 255, 255, 0.1); }
   .wf-hint { margin: -0.35rem 0 1rem; font-size: 0.9rem; color: var(--soft); }
   .wf-hint button { padding: 0; border: 0; background: none; color: var(--paper); font: inherit; text-decoration: underline; cursor: pointer; }
 
   /* Casilla de novedades: tarjeta destacada (sigue siendo opcional y sin marcar de partida). */
-  .wf-club { display: flex; gap: 0.85rem; align-items: flex-start; margin-top: 1.2rem; padding: 1rem 1rem; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); cursor: pointer; transition: background .15s, border-color .15s; }
+  .wf-club { display: flex; gap: 0.85rem; align-items: flex-start; margin-top: 0.9rem; padding: 0.75rem 0.8rem; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); cursor: pointer; transition: background .15s, border-color .15s; }
   .wf-club:has(input:checked) { border-color: var(--paper); background: rgba(255, 255, 255, 0.12); }
-  .wf-club b { display: block; margin-bottom: 0.15rem; font-family: var(--display); font-weight: 400; font-size: 1.15rem; letter-spacing: 0.02em; text-transform: uppercase; }
-  .wf-club small { display: block; font-size: 0.86rem; line-height: 1.4; color: var(--soft); }
-  .wf-check { display: flex; gap: 0.85rem; margin-top: 1.1rem; font-size: 0.88rem; line-height: 1.45; color: var(--soft); cursor: pointer; }
+  .wf-club b { display: block; margin-bottom: 0.15rem; font-family: var(--display); font-weight: 400; font-size: 0.98rem; letter-spacing: 0.02em; text-transform: uppercase; }
+  .wf-club small { display: block; font-size: 0.78rem; line-height: 1.4; color: var(--soft); }
+  .wf-check { display: flex; gap: 0.7rem; margin-top: 0.8rem; font-size: 0.8rem; line-height: 1.45; color: var(--soft); cursor: pointer; }
   .wf-check a { color: var(--paper); }
-  .wf-club input, .wf-check input { flex-shrink: 0; width: 1.5rem; height: 1.5rem; margin: 0.05rem 0 0; accent-color: var(--paper); }
+  .wf-club input, .wf-check input { flex-shrink: 0; width: 1.3rem; height: 1.3rem; margin: 0.05rem 0 0; accent-color: var(--paper); }
 
   .wf-rules { margin-top: 0.9rem; font-size: 0.85rem; line-height: 1.5; color: var(--soft); }
   .wf-rules summary { cursor: pointer; text-decoration: underline; }
   .wf-rules ul { margin: 0.5rem 0 0; padding-left: 1.2rem; }
   .wf-rules li { margin: 0.2rem 0; }
 
-  .wf-btn { display: flex; align-items: center; justify-content: center; gap: 0.6rem; width: 100%; margin-top: 1.5rem; padding: 1.15rem 1.4rem; border: 0; background: var(--paper); color: var(--ink); font-family: var(--display); font-size: 1.2rem; letter-spacing: 0.05em; text-transform: uppercase; text-decoration: none; cursor: pointer; }
+  .wf-btn { display: flex; align-items: center; justify-content: center; gap: 0.6rem; width: 100%; margin-top: 1.1rem; padding: 0.95rem 1.2rem; border: 0; background: var(--paper); color: var(--ink); font-family: var(--display); font-size: 1.05rem; letter-spacing: 0.05em; text-transform: uppercase; text-decoration: none; cursor: pointer; }
   .wf-btn svg { width: 1.3rem; height: 1.3rem; }
   .wf-btn:active { transform: translateY(1px); }
   .wf-btn:disabled { opacity: 0.45; cursor: default; }
   .wf-error { margin: 1rem 0 0; padding: 0.8rem 1rem; border: 1px solid var(--red); color: var(--red); font-size: 0.92rem; line-height: 1.4; }
-  .wf-legal { margin: 1.3rem 0 0; font-size: 0.74rem; line-height: 1.55; color: rgba(255, 255, 255, 0.45); }
+  .wf-legal { margin: 1rem 0 0; font-size: 0.7rem; line-height: 1.55; color: rgba(255, 255, 255, 0.45); }
   .wf-legal a { color: inherit; }
   .wf-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
 
