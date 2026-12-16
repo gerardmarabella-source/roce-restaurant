@@ -63,7 +63,9 @@ const formatCents = (f: any): number => {
 // Datos fijos de Ágora de ROCE (centro de venta «App», usuario ROCE, forma de pago «App Online», TPV WEB).
 const SALE_CENTER = { Id: 2, Name: "App" };
 const USER = { Id: 2, Name: "ROCE" };
-const POS = { Id: 2, Name: "TPV WEB" };
+// Punto de venta con el que entran los pedidos. Los de pago en mesa entran abiertos y Ágora exige que ese TPV tenga la jornada abierta:
+// la app es solo de planta baja, así que se usa un TPV de abajo (antes el 2, «TPV ARRIBA», que no se abre para la planta baja).
+const POS = { Id: 4, Name: "TPV ABAJO BAKERY" };
 const WORKPLACE = { Id: 1, Name: "ROCE" };
 const PAY_METHOD = { Id: 7, Name: "App Online" };
 // Ágora exige un cliente en cada pedido: se usa el «CLIENTE GENÉRICO» que ya existe (Id 1).
