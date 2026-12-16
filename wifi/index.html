@@ -73,6 +73,21 @@
   @keyframes wfOn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   .wf-done p { margin: 0 0 0.4rem; font-size: 1.1rem; line-height: 1.45; color: var(--soft); }
   .wf-done .wf-green { color: var(--green); }
+
+  /* Ya conectado: «ya que estás aquí», con la app de pedidos, la carta, reservas y eventos. */
+  .wf-more { margin-top: 1.6rem; text-align: left; }
+  .wf-more h2 { margin: 0 0 0.6rem; font-family: var(--display); font-weight: 400; font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); }
+  .wf-card { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; padding: 0.85rem 0.95rem; margin-bottom: 0.55rem; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); color: var(--paper); text-decoration: none; }
+  .wf-card b { display: block; font-family: var(--display); font-weight: 400; font-size: 1.05rem; letter-spacing: 0.02em; text-transform: uppercase; }
+  .wf-card small { display: block; margin-top: 0.15rem; font-size: 0.8rem; line-height: 1.35; color: var(--soft); }
+  .wf-card svg { flex-shrink: 0; width: 1.2rem; height: 1.2rem; }
+  .wf-card.is-main { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+  .wf-card.is-main small { color: rgba(10, 10, 10, 0.62); }
+  .wf-card:active { transform: translateY(1px); }
+  .wf-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; }
+  .wf-duo .wf-card { margin-bottom: 0; }
+  .wf-duo .wf-card b { font-size: 0.95rem; }
+  .wf-skip { display: block; margin-top: 1rem; text-align: center; font-size: 0.82rem; color: var(--soft); }
   [hidden] { display: none !important; }
 
   .wf-foot { padding: 0.4rem 1rem calc(env(safe-area-inset-bottom) + 1.4rem); text-align: center; font-size: 0.75rem; }
@@ -130,7 +145,17 @@
     <h1 class="wf-title" data-i="done_title"></h1>
     <p class="wf-green" data-i="done_b"></p>
     <p data-i="done_t"></p>
-    <a class="wf-btn" id="wfContinue" href="https://roce.es/"><span data-i="done_go"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <section class="wf-more">
+      <h2 data-i="x_h"></h2>
+      <a class="wf-card is-main" href="https://app.roce.es/"><span><b data-i="x_app_b"></b><small data-i="x_app_t"></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a class="wf-card" href="https://roce.es/#carta"><span><b data-i="x_carta_b"></b><small data-i="x_carta_t"></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a class="wf-card" href="https://roce.es/#carta-cocteles"><span><b data-i="x_cock_b"></b><small data-i="x_cock_t"></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <div class="wf-duo">
+        <a class="wf-card" href="https://roce.es/reservas/#restaurant-cocktails"><span><b data-i="x_res_b"></b></span></a>
+        <a class="wf-card" href="https://roce.es/eventos/"><span><b data-i="x_ev_b"></b></span></a>
+      </div>
+      <a class="wf-skip" id="wfContinue" href="https://roce.es/" data-i="done_go"></a>
+    </section>
   </div>
 </main>
 
@@ -162,7 +187,7 @@
       rules_4: 'Eres responsable del uso que hagas de la conexión.',
       go: 'Conectarme',
       legal: 'Responsable: BRUNCH DINNER ETC. SL. Finalidad: darte acceso a la wifi y, solo si lo marcas, enviarte novedades. Puedes ejercer tus derechos escribiendo a <a href="mailto:reservas@roce.es">reservas@roce.es</a>. Más información en la <a href="/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.',
-      done_title: '¡Dentro!', done_b: 'Ya estás conectado.', done_t: 'Gracias y que lo disfrutes.', done_go: 'Continuar',
+      done_title: '¡Dentro!', done_b: 'Ya estás conectado.', done_t: 'Gracias y que lo disfrutes.', done_go: 'Seguir navegando', x_h: 'Ya que estás aquí', x_app_b: 'Pide desde tu mesa', x_app_t: 'Brunch, bakery y coffee desde el móvil', x_carta_b: 'La carta', x_carta_t: 'Restaurant & Cocktails', x_cock_b: 'Cócteles', x_cock_t: 'Lo que se bebe en ROCE', x_res_b: 'Reservar', x_ev_b: 'Eventos',
       e_email: 'Escribe un email válido.', e_terms: 'Tienes que aceptar las condiciones para conectarte.',
       e_net: 'No hemos podido conectarte. Inténtalo de nuevo o pídele ayuda al equipo.', e_busy: 'Conectando…', e_slow: 'Tu email está guardado, pero el acceso tarda más de lo normal. Desconecta y vuelve a conectar la wifi Roce_Cliente, o pídele ayuda al equipo.',
       typo: '¿Querías decir <button type="button" id="wfFix">{x}</button>?'
@@ -178,7 +203,7 @@
       rules_4: 'You are responsible for how you use the connection.',
       go: 'Connect',
       legal: 'Controller: BRUNCH DINNER ETC. SL. Purpose: giving you Wi-Fi access and, only if you tick it, sending you news. You can exercise your rights by writing to <a href="mailto:reservas@roce.es">reservas@roce.es</a>. More information in the <a href="/privacidad.html" target="_blank" rel="noopener">privacy policy</a>.',
-      done_title: "You're in!", done_b: 'You are connected.', done_t: 'Thank you and enjoy.', done_go: 'Continue',
+      done_title: "You're in!", done_b: 'You are connected.', done_t: 'Thank you and enjoy.', done_go: 'Keep browsing', x_h: 'While you are here', x_app_b: 'Order from your table', x_app_t: 'Brunch, bakery and coffee from your phone', x_carta_b: 'The menu', x_carta_t: 'Restaurant & Cocktails', x_cock_b: 'Cocktails', x_cock_t: 'What we are drinking at ROCE', x_res_b: 'Book', x_ev_b: 'Events',
       e_email: 'Please enter a valid email.', e_terms: 'You need to accept the terms to connect.',
       e_net: 'We could not connect you. Please try again or ask our team for help.', e_busy: 'Connecting…', e_slow: 'Your email is saved, but access is taking longer than usual. Turn Wi-Fi off and on again on Roce_Cliente, or ask our team for help.',
       typo: 'Did you mean <button type="button" id="wfFix">{x}</button>?'
