@@ -161,7 +161,7 @@
       legal: 'Responsable: BRUNCH DINNER ETC. SL. Finalidad: darte acceso a la wifi y, solo si lo marcas, enviarte novedades. Puedes ejercer tus derechos escribiendo a <a href="mailto:reservas@roce.es">reservas@roce.es</a>. Más información en la <a href="/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.',
       done_title: '¡Dentro!', done_b: 'Ya estás conectado.', done_t: 'Gracias y que lo disfrutes.', done_go: 'Continuar',
       e_email: 'Escribe un email válido.', e_terms: 'Tienes que aceptar las condiciones para conectarte.',
-      e_net: 'No hemos podido conectarte. Inténtalo de nuevo o pídele ayuda al equipo.', e_busy: 'Conectando…',
+      e_net: 'No hemos podido conectarte. Inténtalo de nuevo o pídele ayuda al equipo.', e_busy: 'Conectando…', e_slow: 'Tu email está guardado, pero el acceso tarda más de lo normal. Desconecta y vuelve a conectar la wifi Roce_Cliente, o pídele ayuda al equipo.',
       typo: '¿Querías decir <button type="button" id="wfFix">{x}</button>?'
     },
     en: {
@@ -177,7 +177,7 @@
       legal: 'Controller: BRUNCH DINNER ETC. SL. Purpose: giving you Wi-Fi access and, only if you tick it, sending you news. You can exercise your rights by writing to <a href="mailto:reservas@roce.es">reservas@roce.es</a>. More information in the <a href="/privacidad.html" target="_blank" rel="noopener">privacy policy</a>.',
       done_title: "You're in!", done_b: 'You are connected.', done_t: 'Thank you and enjoy.', done_go: 'Continue',
       e_email: 'Please enter a valid email.', e_terms: 'You need to accept the terms to connect.',
-      e_net: 'We could not connect you. Please try again or ask our team for help.', e_busy: 'Connecting…',
+      e_net: 'We could not connect you. Please try again or ask our team for help.', e_busy: 'Connecting…', e_slow: 'Your email is saved, but access is taking longer than usual. Turn Wi-Fi off and on again on Roce_Cliente, or ask our team for help.',
       typo: 'Did you mean <button type="button" id="wfFix">{x}</button>?'
     }
   };
@@ -227,6 +227,22 @@
     if (/^https?:\/\//i.test(r)) $('wfContinue').href = r;
   }
 
+  // El programa del local concede el acceso en 1-2 segundos; se pregunta cada segundo hasta 20 s antes de avisar de que tarda.
+  function waitAccess(rid, back) {
+    var tries = 0;
+    (function ask() {
+      fetch(cfg.url + '/functions/v1/wifi-portal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey },
+        body: JSON.stringify({ action: 'status', rid: rid })
+      }).then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (j) {
+        if (j && j.authorized) { done(); return; }
+        if (++tries >= 20) { back(); fail(T[lang].e_slow); return; }
+        setTimeout(ask, 1000);
+      });
+    })();
+  }
+
   $('wfFormEl').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var d = T[lang], email = $('wfEmail').value.trim();
@@ -243,7 +259,9 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (!r.ok || j.error) { back(); fail(j && j.error === 'email' ? T[lang].e_email : T[lang].e_net); return; }
-        done();
+        // Sin datos del controlador (p. ej. abierta desde un ordenador) no hay nada que esperar.
+        if (!j.rid) { done(); return; }
+        waitAccess(j.rid, back);
       });
     }, function () { back(); fail(T[lang].e_net); });
   });
