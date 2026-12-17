@@ -2042,7 +2042,8 @@
       '<div class="ad-field full mt-sugg-wrap"><div class="mt-sugg" id="edSugg" role="listbox" hidden></div><p class="mt-known" id="edKnown" hidden></p></div>' +
       '<label class="ad-field"><span>Duración de la mesa (min)</span><input type="number" id="edDur" min="15" max="600" step="5" value="' + Math.round(dur / 60000) + '"></label>' +
       '<p class="ad-hint full mt-durhint" id="edDurHint"></p>' +
-      '<label class="ad-field full"><span>Notas de la reserva</span><textarea id="edNotes" maxlength="500">' + esc(b.notes) + '</textarea></label>' +
+      (b.email && b.status === 'confirmed' ? '<p class="ad-hint full">Si cambias el día, la hora o las personas, el cliente recibe un email de «Reserva modificada» con el antes y el ahora.</p>' : '') +
+      '<label class="ad-field full"><span>Notas de la reserva (internas: el cliente no las ve)</span><textarea id="edNotes" maxlength="500">' + esc(b.notes) + '</textarea></label>' +
       '</div>' +
       '<div class="ad-field"><span>Mesas · <b id="edCap"></b></span><div id="edMap"></div><details class="mt-more"><summary>Elegir de la lista</summary><div class="mt-picks" id="edPicks"></div></details><p class="ad-meta">Toca las mesas en el plano (amarillo = elegidas, negro = ocupadas a esa hora).</p></div>' +
       '<details class="mt-more"><summary>Alergias y etiquetas</summary>' +
