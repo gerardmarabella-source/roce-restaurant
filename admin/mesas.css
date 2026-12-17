@@ -286,3 +286,21 @@
 .mt-hist button span { float: right; opacity: 0.6; }
 .mt-check.mt-free { margin: 0.35rem 0 0; font-size: 0.8rem; }
 .mt-durhint { margin: -0.4rem 0 0; grid-column: 1 / -1; }
+
+/* Mes: calendario de comensales por día */
+.mm-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem; }
+.mm-title { flex: 1; margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.5rem; text-align: center; }
+.mm-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 0.8rem; }
+.mm-dow { padding: 0.2rem 0; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; text-align: center; opacity: 0.6; }
+.mm-day { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; min-width: 0; min-height: 5.2rem; padding: 0.4rem 0.45rem 0.6rem; border: 1px solid var(--fg); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+.mm-day:hover, .mm-day:focus-visible { background: rgba(127, 127, 127, 0.12); }
+.mm-day.is-today { border-width: 3px; padding: calc(0.4rem - 2px) calc(0.45rem - 2px) calc(0.6rem - 2px); }
+.mm-day.is-past { opacity: 0.72; }
+.mm-day.is-empty { border-color: rgba(127, 127, 127, 0.4); }
+.mm-n { font-size: 0.75rem; opacity: 0.65; }
+.mm-pax { font-family: var(--display); font-weight: 400; font-size: 1.7rem; line-height: 1; }
+.mm-day.is-empty .mm-pax { opacity: 0.35; }
+.mm-sub, .mm-split { font-size: 0.68rem; line-height: 1.25; opacity: 0.75; }
+.mm-bar { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--fg); }
+.mm-blank { min-height: 1px; }
+@media (max-width: 640px) { .mm-grid { gap: 2px; } .mm-day { min-height: 3.9rem; padding: 0.3rem; } .mm-pax { font-size: 1.25rem; } .mm-split, .mm-sub { display: none; } .mm-title { font-size: 1.2rem; } }

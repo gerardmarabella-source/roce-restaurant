@@ -255,7 +255,7 @@
   function shell() {
     root.innerHTML =
       '<div class="mt-nav" role="group" aria-label="Mesas">' +
-      [['day', 'Día', 'tables'], ['orders', 'Pedidos app', 'tables'], ['wait', 'Lista de espera', 'tables_wait'], ['crm', 'Clientes', 'tables_crm'], ['accounts', 'Cuentas empresa', 'tables_accounts'], ['stats', 'Estadísticas', 'tables_stats'], ['blocks', 'Bloqueos', 'tables_blocks'], ['config', 'Configuración', 'tables_config']].filter(function (v) { return can(v[2]); }).map(function (v) { return '<button type="button" class="ck-chip" data-view="' + v[0] + '" aria-pressed="' + (S.view === v[0]) + '">' + v[1] + '</button>'; }).join('') +
+      [['day', 'Día', 'tables'], ['month', 'Mes', 'tables'], ['orders', 'Pedidos app', 'tables'], ['wait', 'Lista de espera', 'tables_wait'], ['crm', 'Clientes', 'tables_crm'], ['accounts', 'Cuentas empresa', 'tables_accounts'], ['stats', 'Estadísticas', 'tables_stats'], ['blocks', 'Bloqueos', 'tables_blocks'], ['config', 'Configuración', 'tables_config']].filter(function (v) { return can(v[2]); }).map(function (v) { return '<button type="button" class="ck-chip" data-view="' + v[0] + '" aria-pressed="' + (S.view === v[0]) + '">' + v[1] + '</button>'; }).join('') +
       '</div><div id="mtBody"></div>';
   }
   // Tamaño de cada mesa: el de su forma × un factor de ancho y de alto (guardado en plan_ctx._tsize).
@@ -431,7 +431,7 @@
     if (!document.getElementById('mtBody')) shell();
     [].forEach.call(root.querySelectorAll('[data-view]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === S.view)); });
     var body = document.getElementById('mtBody');
-    if (S.view === 'day') { renderDay(body); applyView(); } else if (S.view === 'orders') renderOrdersView(body); else if (S.view === 'wait') renderWait(body); else if (S.view === 'crm') renderCrm(body); else if (S.view === 'accounts') renderAccounts(body); else if (S.view === 'stats') { if (A.renderStats) A.renderStats(body); else body.innerHTML = '<p class="ad-empty">No se ha cargado la pantalla de estadísticas.</p>'; } else if (S.view === 'blocks') renderBlocks(body); else renderConfig(body);
+    if (S.view === 'day') { renderDay(body); applyView(); } else if (S.view === 'month') { if (A.renderMonth) A.renderMonth(body); else body.innerHTML = '<p class="ad-empty">No se ha cargado la pantalla del mes.</p>'; } else if (S.view === 'orders') renderOrdersView(body); else if (S.view === 'wait') renderWait(body); else if (S.view === 'crm') renderCrm(body); else if (S.view === 'accounts') renderAccounts(body); else if (S.view === 'stats') { if (A.renderStats) A.renderStats(body); else body.innerHTML = '<p class="ad-empty">No se ha cargado la pantalla de estadísticas.</p>'; } else if (S.view === 'blocks') renderBlocks(body); else renderConfig(body);
   }
   root.addEventListener('click', function (e) {
     var v = e.target.closest('[data-view]');
@@ -445,7 +445,7 @@
     if (S.view === 'wait') return api('dining_waitlist?select=*&status=in.(waiting,notified)&want_date=gte.' + today() + '&order=want_date,created_at').then(function (r) { S.waitlist = r || []; });
     if (S.view === 'crm') return Promise.all([A.api('rpc/dining_crm', { method: 'POST', body: {} }), api('dining_customer_notes?select=*').catch(function () { return []; }), api('app_customers?select=email,phone,avatar&avatar=not.is.null&limit=500').catch(function () { return []; })]).then(function (r) { S.crm = r[0] || []; (r[1] || []).forEach(function (n) { S.notes[n.customer_key] = n; }); S.crmAv = {}; (r[2] || []).forEach(function (a) { var em = String(a.email || '').trim().toLowerCase(), ph = String(a.phone || '').replace(/\D/g, ''); if (em) S.crmAv[em] = a.avatar; if (ph) S.crmAv[ph] = a.avatar; }); });
     if (S.view === 'accounts') return loadAccounts();
-    if (S.view === 'stats') return Promise.resolve();
+    if (S.view === 'stats' || S.view === 'month') return Promise.resolve();
     if (S.view === 'blocks') return api('dining_blocks?select=*&ends_at=gt.' + encodeURIComponent(new Date().toISOString()) + '&order=starts_at').then(function (r) { S.blocks = r || []; });
     return api('dining_closures?select=*&date_to=gte.' + today() + '&order=date_from').then(function (r) { S.closures = r || []; });
   }
@@ -460,6 +460,7 @@
   A.openTables = function () { shell(); enter(); };
   A.refreshTables = function () { if (S.edit || !document.getElementById('mtBody')) return Promise.resolve(); return enter(true); };
   A.mesasState = function () { return S; };
+  A.mesasGoDay = function (d) { S.date = d; S.view = 'day'; enter(); };   // desde la pantalla Mes: abrir ese día
   A.mesasHelpers = { eur: eur, hm: hm, tierOf: tierOf, ckey: ckey, AL: AL, LBL: LBL, BK_KIND: BK_KIND, zoneName: function (id) { return zoneName(id); }, ST: ST };
 
   // ─── Día ────────────────────────────────────────────────────────────
@@ -1344,6 +1345,7 @@
     else if (v === 'accounts') { if (!hit(ch, ['dining_accounts', 'dining_account_moves'])) return; job = loadAccounts(); }
     else if (v === 'blocks') { if (!hit(ch, ['dining_blocks'])) return; job = loadView(); }
     else if (v === 'crm') { if (!hit(ch, ['table_bookings', 'dining_customer_notes', 'dining_accounts'])) return; if (!slow('crm', ms)) return false; job = loadView(); }
+    else if (v === 'month') { if (!hit(ch, ['table_bookings'])) return; if (!slow('month', ms * 2)) return false; return A.reloadMonth ? A.reloadMonth() : undefined; }
     else if (v === 'stats') { if (!hit(ch, ['table_bookings', 'dining_waitlist'])) return; if (!slow('stats', ms * 2)) return false; return A.reloadStats ? A.reloadStats() : undefined; }
     else if (v === 'config') {
       if (!ch || !hit(ch, ['dining_closures'].concat(CFG_T))) return;   // los ajustes no se recargan sin motivo
