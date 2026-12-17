@@ -166,6 +166,14 @@ window.ROCE_LEARN = {
       ]
     },
     {
+      id: 'cover-mes', g: 'cover', t: 'Mes: comensales por día', s: 'Un calendario con cuánta gente viene cada día del mes.', at: 'RoceCover → Mes', perm: 'tables',
+      lead: 'Una mirada rápida a cómo viene el mes: en cada día, el número grande son los comensales. La ve todo el que entra en RoceCover.',
+      parts: [
+        ['list', ['Arriba, el mes con las flechas para ir al anterior o al siguiente, y [[Hoy]] para volver al actual.', 'Cada casilla es un día: el número grande son los **comensales** (suma de las personas de las reservas confirmadas, sentadas y terminadas), con el número de reservas debajo y cuántos son de **día** y de **noche** (los dos espacios).', 'La barrita de abajo de cada casilla compara ese día con el mejor del mes. El día de hoy lleva el borde grueso.', 'Arriba salen también el total del mes, la media por día con reservas y el mejor día.', 'Toca un día y se abre en la pantalla **Día** con sus reservas.']],
+        ['tip', 'No cuentan las anuladas, las que no vinieron ni los pedidos de la app. Las reservas que esperan la tarjeta salen aparte como «pend.» hasta que se confirman. Los servicios de madrugada cuentan en el día anterior, igual que en la pantalla Día.']
+      ]
+    },
+    {
       id: 'cover-pedidos', g: 'cover', t: 'Pedidos de la app', s: 'Los pedidos que hace la gente desde la app: preparar, entregar, devolver.', at: 'RoceCover → Pedidos app', perm: 'tables',
       lead: 'Aquí caen los pedidos que hace el cliente desde la app (a su mesa o para recoger). Ya vienen pagados.',
       parts: [
