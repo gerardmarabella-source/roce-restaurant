@@ -673,7 +673,7 @@
         '<div class="ad-meta"><span class="ad-tag ' + (e && e.env === 'night' ? 'night' : 'day') + '">' + (e && e.env === 'night' ? 'Restaurant & Cocktails' : 'Coffee, Bakery & Kitchen') + '</span>' + esc(e ? e.title_es + ' · ' + fmtDate(e.starts_at, { day: 'numeric', month: 'short' }) : l.event_id) + '</div>' +
         '<div class="ad-meta"><b>' + names.length + ' / ' + l.max_people + '</b> personas' + (full ? ' · <span class="ad-tag is-red">Llena</span>' : '') + (came ? ' · ' + came + ' han venido' : '') + ' · ' +
           (l.validated_at ? '<span class="ad-tag is-green">Confirmada por quien la rellena</span>' : closed ? '<span class="ad-tag is-red">Cerrada</span>' : 'cierra el ' + esc(fmtDate(l.closes_at, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))) + '</div>' +
-        (l.host_name ? '<div class="ad-meta">Apuntada por <b>' + esc(l.host_name) + '</b> · ' + esc(l.host_contact) + '</div>' : '<div class="ad-meta">Aún nadie ha abierto el enlace y la ha rellenado.</div>') +
+        (l.host_name ? '<div class="ad-meta">Apuntada por <b>' + esc(l.host_name) + '</b> · ' + esc(l.host_contact) + '</div>' : names.length ? '' : '<div class="ad-meta">Aún nadie se ha apuntado desde el enlace.</div>') +
         '<div class="ls-link"><input readonly value="' + esc(listLink(l)) + '" aria-label="Enlace de la lista"><button class="ad-btn is-small" data-act="copy" type="button">Copiar enlace</button></div>' +
         '<div class="ad-actions">' +
           '<button class="ad-btn is-small is-ghost" data-act="wa" type="button">WhatsApp</button>' +
@@ -750,7 +750,7 @@
     var act = btn.dataset.act, e = eventById(l.event_id);
     if (act === 'copy') lsCopy(listLink(l));
     else if (act === 'wa') {
-      var txt = 'Hola 👋 Aquí tienes el enlace para apuntar a tus invitados a ' + (e ? e.title_es + ' (' + fmtDate(e.starts_at, { weekday: 'long', day: 'numeric', month: 'long' }) + ')' : 'el evento') + '. Puedes apuntar hasta ' + l.max_people + ' personas, hasta el ' + fmtDate(l.closes_at, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ': ' + listLink(l);
+      var txt = 'Hola 👋 Apúntate gratis a ' + (e ? e.title_es + ' (' + fmtDate(e.starts_at, { weekday: 'long', day: 'numeric', month: 'long' }) + ')' : 'el evento') + ' con tu nombre y tu email, hasta el ' + fmtDate(l.closes_at, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ': ' + listLink(l);
       window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener');
     }
     else if (act === 'names') { lsOpen[l.id] = !lsOpen[l.id]; renderLists(); }

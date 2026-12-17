@@ -177,6 +177,11 @@ Un enlace por persona (`roce.es/?utm_source=<origen>&utm_medium=influencer&utm_c
 - Un origen que no exista se ignora y hay un freno de 120 visitas por minuto y enlace. La clave del panel se cambia desde «Enlaces → Nueva clave».
 - No se cuentan reservas ni pedidos por influencer: solo visitas.
 
+## Listas de invitados: cada persona se apunta sola (roce.es/lista/?t=…)
+La página de la lista pide solo **nombre y email** y añade a esa persona; no hay que apuntar invitados. Se respeta el cierre de la lista, el máximo de personas y el aforo del evento, y quien repite email no se duplica. La entrada con QR sale por email al cerrar la lista, como antes.
+- **Una vez**: ejecuta `supabase/lista_apuntarse.sql` (después de `schema.sql` y `lista_version.sql`). Crea `guest_list_join`, hace que `guest_list_get` deje de devolver nombres y emails de los apuntados y cierra al público el guardado antiguo (`guest_list_save`).
+- Hasta ejecutarlo, la página nueva no puede apuntar a nadie (falla con «No se ha podido guardar»).
+
 ## Portal del equipo (roce.es/crew)
 Cada empleado entra con su email y su contraseña y ve **solo lo suyo**: turnos, vacaciones (y pide ausencias), documentos y nóminas.
 - **Una vez**: ejecuta `supabase/crew.sql` en el SQL Editor (después de `hr.sql` y `hr_ausencias_solicitud.sql`). Crea el almacén privado `crew-docs`, las tablas `hr_documents` y `hr_payslips` y las funciones `crew_*`.
