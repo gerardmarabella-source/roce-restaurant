@@ -1,0 +1,9 @@
+/* Panel · Influencers */
+.in-wrap { display: grid; gap: 0.9rem; font-variant-numeric: tabular-nums; }
+.in-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.in-head h2 { font-family: var(--display); font-size: 1.6rem; margin: 0; }
+.in-head p { margin: 0.25rem 0 0; max-width: 42rem; font-size: 0.85rem; color: var(--pro-soft, #666); }
+.in-wrap .ad-table td:not(:first-child), .in-wrap .ad-table th:not(:first-child) { text-align: right; white-space: nowrap; }
+.in-wrap .ad-table td.in-act { text-align: right; }
+.in-off { opacity: 0.55; }
+.in-foot { margin: 0; }

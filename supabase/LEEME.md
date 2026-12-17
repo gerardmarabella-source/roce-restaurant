@@ -171,6 +171,12 @@ Cada compra tiene un **código secreto** (`bookings.ticket_token`, 32 caracteres
 - Hay que reflejarlo en la **política de privacidad** (encargados del tratamiento:
   Supabase y Brevo) antes de abrir las reservas al público.
 
+## Influencers: enlaces con UTM y su panel (Panel → Influencers, solo Admin)
+Un enlace por persona (`roce.es/?utm_source=<origen>&utm_medium=influencer&utm_campaign=<campaña>`). `utm.js` cuenta una visita en la portada, Reservas y Eventos cuando el origen está dado de alta en el panel (sin cookies, sin IP, sin datos personales). Cada influencer ve solo sus cifras en `roce.es/influencers/?k=<clave>`.
+- **Una vez**: ejecuta `supabase/influencers.sql` en el SQL Editor. Crea `influencer_links` e `influencer_visits` (cerradas al público) y las funciones `utm_track`, `influencer_stats` e `influencer_overview`.
+- Un origen que no exista se ignora y hay un freno de 120 visitas por minuto y enlace. La clave del panel se cambia desde «Enlaces → Nueva clave».
+- No se cuentan reservas ni pedidos por influencer: solo visitas.
+
 ## Portal del equipo (roce.es/crew)
 Cada empleado entra con su email y su contraseña y ve **solo lo suyo**: turnos, vacaciones (y pide ausencias), documentos y nóminas.
 - **Una vez**: ejecuta `supabase/crew.sql` en el SQL Editor (después de `hr.sql` y `hr_ausencias_solicitud.sql`). Crea el almacén privado `crew-docs`, las tablas `hr_documents` y `hr_payslips` y las funciones `crew_*`.
