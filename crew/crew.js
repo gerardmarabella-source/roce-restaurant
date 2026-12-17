@@ -5,7 +5,7 @@
   'use strict';
   var cfg = window.ROCE_BACKEND || {}, app = document.getElementById('app'), nav = document.getElementById('cwNav'), outBtn = document.getElementById('cwOut');
   var TZ = 'Europe/Madrid', SKEY = 'roce_crew_session';
-  var session = null, P = null, S = { view: 'inicio', week: null, shifts: {}, abs: null, docs: null, pays: null, upcoming: null };
+  var session = null, P = null, S = { view: 'inicio', week: null, shifts: {}, off: {}, sent: {}, abs: null, docs: null, pays: null, upcoming: null };
   var DN = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'], MN = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   var MF = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   var KIND = { vacaciones: 'Vacaciones', asuntos: 'Asuntos propios', permiso: 'Permiso retribuido', baja: 'Baja médica', otro: 'Otra ausencia' };
@@ -134,6 +134,9 @@
   // ─── Datos ──────────────────────────────────────────────────────────
   function getAbs() { return S.abs ? Promise.resolve(S.abs) : rpc('crew_absences').then(function (r) { S.abs = r || []; return S.abs; }); }
   function getShifts(from, to) { var k = from + '|' + to; return S.shifts[k] ? Promise.resolve(S.shifts[k]) : rpc('crew_shifts', { p_from: from, p_to: to }).then(function (r) { S.shifts[k] = r || []; return S.shifts[k]; }); }
+  // Días libres y «¿está enviado el horario de esa semana?». Si todavía no existe la función en la base de datos, se ve como siempre.
+  function getOff(from, to) { var k = from + '|' + to; return S.off[k] ? Promise.resolve(S.off[k]) : rpc('crew_days_off', { p_from: from, p_to: to }).then(function (r) { S.off[k] = r || []; return S.off[k]; }, function () { S.off[k] = []; return S.off[k]; }); }
+  function weekSent(wk) { return wk in S.sent ? Promise.resolve(S.sent[wk]) : rpc('crew_week_sent', { p_week: wk }).then(function (r) { S.sent[wk] = r !== false; return S.sent[wk]; }, function () { S.sent[wk] = true; return true; }); }
   function n1(x) { return String(Math.round(x * 10) / 10).replace('.', ','); }
   function vacation() {
     var y = today().slice(0, 4), used = 0, pend = 0;
@@ -182,15 +185,16 @@
     $('wp').addEventListener('click', function () { S.week = addDays(S.week, -7); vTurnos(); });
     $('wn').addEventListener('click', function () { S.week = addDays(S.week, 7); vTurnos(); });
     var wt = $('wt'); if (wt) wt.addEventListener('click', function () { S.week = monday(today()); vTurnos(); });
-    Promise.all([getShifts(from, to), getAbs()]).then(function (r) {
-      var sh = r[0], out = '', tot = 0;
+    Promise.all([getShifts(from, to), getAbs(), getOff(from, to), weekSent(from)]).then(function (r) {
+      var sh = r[0], off = r[2], sent = r[3], out = '', tot = 0;
+      if (!sent) { $('tuBody').innerHTML = '<div class="cw-card"><p style="margin:0">Todavía no hay horario publicado para esta semana.</p><p class="cw-muted" style="margin:0.4rem 0 0">Cuando tu responsable lo envíe, te llegará un email y lo verás aquí.</p></div>'; return; }
       for (var i = 0; i < 7; i++) {
         var d = addDays(from, i), ds = sh.filter(function (s) { return s.day === d; }), ab = (S.abs || []).filter(function (a) { return a.status === 'aprobada' && a.starts_on <= d && a.ends_on >= d; })[0];
         if (ds.length) {
           ds.forEach(function (s) { tot += s.end_min - s.start_min; });
           out += '<div class="cw-day' + (d === t ? ' is-today' : '') + '"><b>' + esc(fmtD(d)) + '</b><div>' + ds.map(function (s) { return '<div>' + hhmm(s.start_min) + ' – ' + hhmm(s.end_min) + ' <span class="cw-muted">· ' + hrs(s.end_min - s.start_min) + '</span>' + (s.area || s.note ? '<small>' + esc([s.area, s.note].filter(Boolean).join(' · ')) + '</small>' : '') + '</div>'; }).join('') + '</div></div>';
         }
-        else out += '<div class="cw-day' + (d === t ? ' is-today' : '') + '"><b>' + esc(fmtD(d)) + '</b><div class="cw-muted">' + (ab ? esc(KIND[ab.kind]) : 'Libre') + '</div></div>';
+        else out += '<div class="cw-day' + (d === t ? ' is-today' : '') + '"><b>' + esc(fmtD(d)) + '</b><div class="cw-muted">' + (ab ? esc(KIND[ab.kind]) : off.some(function (o) { return o.day === d; }) ? '<b style="color:inherit">Día libre</b>' : '—') + '</div></div>';
       }
       $('tuBody').innerHTML = '<div class="cw-card" style="padding-top:0.3rem;padding-bottom:0.3rem">' + out + '</div><p class="cw-muted">Total de la semana: <b>' + hrs(tot) + '</b>. Si algo no cuadra con lo que te han dicho, habla con tu responsable.</p>';
     }).catch(failView);

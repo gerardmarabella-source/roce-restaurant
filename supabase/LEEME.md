@@ -171,6 +171,12 @@ Cada compra tiene un **código secreto** (`bookings.ticket_token`, 32 caracteres
 - Hay que reflejarlo en la **política de privacidad** (encargados del tratamiento:
   Supabase y Brevo) antes de abrir las reservas al público.
 
+## Horarios: días libres y borradores (Personal → Turnos)
+Cada semana de cada equipo es **borrador** hasta que se envía: el equipo no ve esos turnos en roce.es/crew ni recibe email. «Enviar horarios» manda a cada persona su semana por email y la publica; si luego se cambia algo, el panel avisa de «Cambios sin avisar».
+- **Una vez**: ejecuta `supabase/hr_horarios.sql` en el SQL Editor (después de `hr.sql` y `crew.sql`). Crea `hr_days_off` (días libres) y `hr_schedule_sends` (qué semanas están enviadas) y actualiza `crew_shifts`. Lo que ya estaba puesto cuenta como enviado.
+- **Función** (Edge Function): publica `hr-schedule-email`. Usa `BREVO_API_KEY` y, opcional, `STOCK_MAIL_FROM`.
+- El quiosco de fichar (`hr_clock`) sigue mostrando el turno de hoy aunque sea borrador.
+
 ## Influencers: enlaces con UTM y su panel (Panel → Influencers, solo Admin)
 Un enlace por persona (`roce.es/?utm_source=<origen>&utm_medium=influencer&utm_campaign=<campaña>`). `utm.js` cuenta una visita en la portada, Reservas y Eventos cuando el origen está dado de alta en el panel (sin cookies, sin IP, sin datos personales). Cada influencer ve solo sus cifras en `roce.es/influencers/?k=<clave>`.
 - **Una vez**: ejecuta `supabase/influencers.sql` en el SQL Editor. Crea `influencer_links` e `influencer_visits` (cerradas al público) y las funciones `utm_track`, `influencer_stats` e `influencer_overview`.
