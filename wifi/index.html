@@ -23,18 +23,15 @@
   .wf { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; padding: calc(env(safe-area-inset-top) + 1.1rem) 1.25rem calc(env(safe-area-inset-bottom) + 1.25rem); background: var(--ink); }
   .wf > * { width: 100%; max-width: 440px; margin-left: auto; margin-right: auto; }
 
-  .wf-top { display: flex; align-items: flex-start; justify-content: space-between; }
-  .wf-logo { display: block; width: 96px; height: auto; }
-  .wf-lang { padding-top: 0.2rem; font-size: 0.8rem; letter-spacing: 0.1em; }
+  .wf-top { position: relative; display: flex; justify-content: center; }
+  .wf-logo { display: block; width: min(58vw, 230px); height: auto; margin-top: 1.4rem; }
+  .wf-lang { position: absolute; top: 0; right: 0; padding-top: 0.2rem; font-size: 0.8rem; letter-spacing: 0.1em; }
   .wf-lang button { padding: 0.35rem 0.4rem; border: 0; background: none; color: var(--paper); font: inherit; letter-spacing: inherit; cursor: pointer; opacity: 0.55; }
   .wf-lang button[aria-pressed="true"] { opacity: 1; text-decoration: underline; text-underline-offset: 0.25em; }
 
-  /* Etiqueta de papel rasgado, como la de la portada. */
-  .wf-sticker { display: inline-block; margin: 0 0 1.1rem 0.15rem; padding: 0.5rem 1rem 0.55rem 0.85rem; background: #f1ede2; color: #111; font: 700 0.72rem/1.2 'Courier New', ui-monospace, monospace; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; transform: rotate(-3deg); clip-path: polygon(0 6%, 4% 0, 9% 5%, 15% 0, 22% 4%, 30% 0, 38% 5%, 47% 0, 55% 4%, 64% 0, 72% 5%, 81% 0, 90% 4%, 96% 0, 100% 5%, 99% 38%, 100% 62%, 98% 100%, 92% 95%, 84% 100%, 75% 94%, 66% 100%, 57% 95%, 48% 100%, 39% 94%, 30% 100%, 21% 95%, 12% 100%, 5% 94%, 0 100%, 1% 62%, 0 38%); }
-
-  .wf-main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 1.5rem 0 2rem; }
-  .wf-title { margin: 0 0 0.45rem; font-family: var(--display); font-weight: 400; font-size: clamp(3rem, 16vw, 4.4rem); line-height: 0.88; letter-spacing: -0.025em; text-transform: uppercase; overflow-wrap: anywhere; }
-  .wf-lead { margin: 0 0 1.6rem; font-size: 1.05rem; line-height: 1.4; color: var(--soft); }
+  .wf-main { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; padding: 2.2rem 0 2rem; }
+  .wf-title { margin: 0 0 0.45rem; font-family: var(--display); font-weight: 400; font-size: clamp(2.6rem, 14vw, 3.8rem); line-height: 0.88; letter-spacing: -0.025em; text-transform: uppercase; overflow-wrap: anywhere; }
+  .wf-lead { margin: 0 0 1.6rem; font-size: 1.05rem; line-height: 1.4; color: var(--paper); }
   .wf-label { display: block; margin: 0 0 0.45rem; font-size: 0.74rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); }
 
   .wf-field input { display: block; width: 100%; height: 3.6rem; padding: 0 1rem; border: 1px solid var(--line); border-radius: 0; background: rgba(236, 231, 221, 0.05); color: var(--paper); font: inherit; font-size: 1.1rem; -webkit-appearance: none; appearance: none; }
@@ -84,13 +81,12 @@
 <body>
 <div class="wf">
   <div class="wf-top">
-    <img class="wf-logo" src="/assets/logo/roce-horizontal-white.svg" alt="ROCE" width="104" height="41">
+    <img class="wf-logo" src="/assets/logo/roce-lockup-cream.svg" alt="ROCE" width="246" height="166">
     <div class="wf-lang"><button type="button" data-lang="es">ES</button><button type="button" data-lang="en">EN</button></div>
   </div>
 
   <main class="wf-main">
     <div id="wfForm">
-      <span class="wf-sticker" aria-hidden="true">Brunch · Bakery · Coffee</span>
       <h1 class="wf-title" data-i="title"></h1>
       <p class="wf-lead" data-i="lead"></p>
 
