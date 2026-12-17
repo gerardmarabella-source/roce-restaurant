@@ -174,7 +174,7 @@
   function can(k) { return myTabs.indexOf(k) !== -1; }
   function applyTabs() {
     document.querySelectorAll('.ad-tab[data-tab]').forEach(function (b) {
-      var t = b.dataset.tab; b.hidden = t === 'bp' ? myRole !== 'admin' : t !== 'team' && t !== 'learn' && myTabs.indexOf(t) === -1;
+      var t = b.dataset.tab; b.hidden = (t === 'bp' || t === 'infl') ? myRole !== 'admin' : t !== 'team' && t !== 'learn' && myTabs.indexOf(t) === -1;
     });
     $('newEvent').hidden = !can('events_edit');
     var evAny = ['events', 'bookings', 'checkin', 'lists'].some(function (t) { return myTabs.indexOf(t) !== -1; });
@@ -183,6 +183,7 @@
     document.querySelector('.ad-group[data-group="stock"]').hidden = myTabs.indexOf('stock') === -1;
     document.querySelector('.ad-group[data-group="hr"]').hidden = myTabs.indexOf('hr') === -1;
     document.querySelector('.ad-group[data-group="bp"]').hidden = myRole !== 'admin';
+    document.querySelector('.ad-group[data-group="infl"]').hidden = myRole !== 'admin';
     var first = ALL_TABS.filter(function (t) { return myTabs.indexOf(t) !== -1; })[0] || 'team';
     var btn = document.querySelector('.ad-tab[data-tab="' + first + '"]'); if (btn) btn.click();
   }
@@ -228,13 +229,14 @@
   document.querySelectorAll('.ad-tab').forEach(function (t) {
     t.addEventListener('click', function () {
       document.querySelectorAll('.ad-tab').forEach(function (x) { x.setAttribute('aria-pressed', x === t ? 'true' : 'false'); });
-      $('tabEvents').hidden = t.dataset.tab !== 'events'; $('tabBookings').hidden = t.dataset.tab !== 'bookings'; $('tabTeam').hidden = t.dataset.tab !== 'team'; $('tabCheckin').hidden = t.dataset.tab !== 'checkin'; $('tabLists').hidden = t.dataset.tab !== 'lists'; $('tabTables').hidden = t.dataset.tab !== 'tables'; $('tabStock').hidden = t.dataset.tab !== 'stock'; $('tabHr').hidden = t.dataset.tab !== 'hr'; $('tabLearn').hidden = t.dataset.tab !== 'learn'; $('tabBp').hidden = t.dataset.tab !== 'bp';
+      $('tabEvents').hidden = t.dataset.tab !== 'events'; $('tabBookings').hidden = t.dataset.tab !== 'bookings'; $('tabTeam').hidden = t.dataset.tab !== 'team'; $('tabCheckin').hidden = t.dataset.tab !== 'checkin'; $('tabLists').hidden = t.dataset.tab !== 'lists'; $('tabTables').hidden = t.dataset.tab !== 'tables'; $('tabStock').hidden = t.dataset.tab !== 'stock'; $('tabHr').hidden = t.dataset.tab !== 'hr'; $('tabLearn').hidden = t.dataset.tab !== 'learn'; $('tabBp').hidden = t.dataset.tab !== 'bp'; $('tabInfl').hidden = t.dataset.tab !== 'infl';
       if (t.dataset.tab === 'lists') openLists();
       if (t.dataset.tab === 'checkin') openCheckin();
       if (t.dataset.tab === 'tables' && window.ROCE_ADMIN && window.ROCE_ADMIN.openTables) window.ROCE_ADMIN.openTables();
       if (t.dataset.tab === 'stock' && window.ROCE_ADMIN && window.ROCE_ADMIN.openStock) window.ROCE_ADMIN.openStock();
       if (t.dataset.tab === 'hr' && window.ROCE_ADMIN && window.ROCE_ADMIN.openHr) window.ROCE_ADMIN.openHr();
       if (t.dataset.tab === 'bp' && myRole === 'admin' && window.ROCE_ADMIN && window.ROCE_ADMIN.openBp) window.ROCE_ADMIN.openBp();
+      if (t.dataset.tab === 'infl' && myRole === 'admin' && window.ROCE_ADMIN && window.ROCE_ADMIN.openInfl) window.ROCE_ADMIN.openInfl();
       if (t.dataset.tab === 'learn' && window.ROCE_ADMIN && window.ROCE_ADMIN.openLearn) window.ROCE_ADMIN.openLearn();
       if (t.dataset.tab === 'team' && myRole === 'admin') loadTeam();
     });
@@ -243,7 +245,7 @@
   // Grupos del panel: "Eventos" (eventos, reservas, asistencia, listas) y "RoceCover" (todo lo del restaurante).
   var lastSub = 'events';
   function syncGroups(tab) {
-    var grp = tab === 'tables' ? 'cover' : tab === 'stock' ? 'stock' : tab === 'hr' ? 'hr' : tab === 'team' ? 'team' : tab === 'learn' ? 'learn' : tab === 'bp' ? 'bp' : 'events';
+    var grp = tab === 'tables' ? 'cover' : tab === 'stock' ? 'stock' : tab === 'hr' ? 'hr' : tab === 'team' ? 'team' : tab === 'learn' ? 'learn' : tab === 'bp' ? 'bp' : tab === 'infl' ? 'infl' : 'events';
     document.querySelectorAll('.ad-group').forEach(function (g) { g.setAttribute('aria-pressed', g.dataset.group === grp ? 'true' : 'false'); });
     $('subEvents').hidden = grp !== 'events';
   }
@@ -259,6 +261,7 @@
       if (g.dataset.group === 'stock') { $('stockTab').click(); return; }
       if (g.dataset.group === 'hr') { $('hrTab').click(); return; }
       if (g.dataset.group === 'bp') { $('bpTab').click(); return; }
+      if (g.dataset.group === 'infl') { $('inflTab').click(); return; }
       var subs = [].slice.call(document.querySelectorAll('#subEvents .ad-tab')).filter(function (b) { return !b.hidden; });
       var btn = subs.filter(function (b) { return b.dataset.tab === lastSub; })[0] || subs[0]; if (btn) btn.click();
     });
@@ -670,7 +673,7 @@
         '<div class="ad-meta"><span class="ad-tag ' + (e && e.env === 'night' ? 'night' : 'day') + '">' + (e && e.env === 'night' ? 'Restaurant & Cocktails' : 'Coffee, Bakery & Kitchen') + '</span>' + esc(e ? e.title_es + ' · ' + fmtDate(e.starts_at, { day: 'numeric', month: 'short' }) : l.event_id) + '</div>' +
         '<div class="ad-meta"><b>' + names.length + ' / ' + l.max_people + '</b> personas' + (full ? ' · <span class="ad-tag is-red">Llena</span>' : '') + (came ? ' · ' + came + ' han venido' : '') + ' · ' +
           (l.validated_at ? '<span class="ad-tag is-green">Confirmada por quien la rellena</span>' : closed ? '<span class="ad-tag is-red">Cerrada</span>' : 'cierra el ' + esc(fmtDate(l.closes_at, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))) + '</div>' +
-        (l.host_name ? '<div class="ad-meta">Apuntada por <b>' + esc(l.host_name) + '</b> · ' + esc(l.host_contact) + '</div>' : '<div class="ad-meta">Aún nadie ha abierto el enlace y la ha rellenado.</div>') +
+        (l.host_name ? '<div class="ad-meta">Apuntada por <b>' + esc(l.host_name) + '</b> · ' + esc(l.host_contact) + '</div>' : names.length ? '' : '<div class="ad-meta">Aún nadie se ha apuntado desde el enlace.</div>') +
         '<div class="ls-link"><input readonly value="' + esc(listLink(l)) + '" aria-label="Enlace de la lista"><button class="ad-btn is-small" data-act="copy" type="button">Copiar enlace</button></div>' +
         '<div class="ad-actions">' +
           '<button class="ad-btn is-small is-ghost" data-act="wa" type="button">WhatsApp</button>' +
@@ -747,7 +750,7 @@
     var act = btn.dataset.act, e = eventById(l.event_id);
     if (act === 'copy') lsCopy(listLink(l));
     else if (act === 'wa') {
-      var txt = 'Hola 👋 Aquí tienes el enlace para apuntar a tus invitados a ' + (e ? e.title_es + ' (' + fmtDate(e.starts_at, { weekday: 'long', day: 'numeric', month: 'long' }) + ')' : 'el evento') + '. Puedes apuntar hasta ' + l.max_people + ' personas, hasta el ' + fmtDate(l.closes_at, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ': ' + listLink(l);
+      var txt = 'Hola 👋 Apúntate gratis a ' + (e ? e.title_es + ' (' + fmtDate(e.starts_at, { weekday: 'long', day: 'numeric', month: 'long' }) + ')' : 'el evento') + ' con tu nombre y tu email, hasta el ' + fmtDate(l.closes_at, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ': ' + listLink(l);
       window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener');
     }
     else if (act === 'names') { lsOpen[l.id] = !lsOpen[l.id]; renderLists(); }
