@@ -790,7 +790,9 @@
       (n.customer_type === 'grupo' ? '<span class="ad-tag">Consumo interno</span>' : '');
   }
   function rowHtml(b) {
-    var st = stateOf(b), tn = tableNames(b), nx = nextAct(b), note = b.notes || (noteOf(b) || {}).note || '';
+    var st = stateOf(b), tn = tableNames(b), nx = nextAct(b), cnote = String((noteOf(b) || {}).note || '').trim(), rnote = String(b.notes || '').trim();
+    // Las dos notas a la vista: la de esta reserva y el comentario sobre el cliente (antes solo salía una y la de la reserva tapaba a la otra).
+    var note = rnote && cnote && rnote !== cnote ? rnote + '” · Cliente: “' + cnote : (rnote || cnote);
     var over = tn && b.party > seatsOf(b);
     var badges = custTags(b) + (b.payment_status === 'pending' && b.deposit_cents > 0 ? '<span class="ad-tag is-red">' + eur(b.deposit_cents) + ' sin pagar</span>' : '') + (b.grow_party && b.status === 'confirmed' ? '<span class="ad-tag is-red">Ampliación a ' + b.grow_party + ' sin aceptar</span>' : '');
     return '<li class="rc-row is-' + st.k + '" data-svc="' + svcOf(b) + '" data-st="' + st.g + '"' + (st.g === 'cx' ? ' data-cx="1"' : '') + ' data-q="' + esc(plainText([b.name, b.email, b.ref, b.phone, tn].join(' ')) + ' ' + String(b.phone || '').replace(/\D/g, '')) + '">' +
