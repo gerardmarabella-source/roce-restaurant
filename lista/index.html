@@ -62,6 +62,7 @@
   .gl-check { display: flex; gap: 0.75rem; margin-top: 1rem; font-size: 0.88rem; line-height: 1.5; cursor: pointer; }
   .gl-check input { flex-shrink: 0; width: 1.4rem; height: 1.4rem; margin: 0.05rem 0 0; accent-color: var(--fg); }
   .gl-check a { color: inherit; }
+  .gl-priv { margin: 0.9rem 0 0; font-size: 0.8rem; line-height: 1.5; } .gl-priv a { color: inherit; }
   .gl-error { margin-top: 1rem; padding: 0.8rem 1rem; border: 1px solid var(--red); color: var(--red); font-size: 0.92rem; }
   .gl-ok { margin-top: 1rem; padding: 0.9rem 1rem; border: 1px solid #1f8a4c; color: #1f8a4c; font-size: 0.95rem; line-height: 1.45; }
   .gl-msg { padding: 3rem 0; font-size: 1.05rem; line-height: 1.5; }
@@ -92,7 +93,6 @@
 
     <div class="gl-rules">
       <b id="glLabel"></b>
-      <p id="glRule" style="margin-top:0.4rem"></p>
       <p class="gl-sub" data-i18n="gl_info">Información y condiciones de acceso:</p>
       <ul class="gl-info" id="glInfo"></ul>
       <p class="gl-fine" data-i18n="gl_terms">El acceso estará sujeto al cumplimiento de las condiciones del establecimiento.</p>
@@ -100,24 +100,20 @@
 
     <p class="gl-msg" id="glClosed" hidden data-i18n="gl_closed">Esta lista ya está cerrada. Si necesitas cambiar algo, escríbenos a reservas@roce.es.</p>
 
+    <p class="gl-msg" id="glFull" hidden data-i18n="gl_full">Esta lista ya está completa. Si necesitas apuntarte, escríbenos a reservas@roce.es.</p>
+
     <form id="glForm" novalidate>
-      <h2 class="gl-h" data-i18n="gl_you">Tus datos</h2>
-      <label class="gl-field"><span data-i18n="gl_host">Tu nombre</span><input id="glHost" type="text" autocomplete="name" maxlength="80" required></label>
-      <label class="gl-field"><span data-i18n="gl_contact">Tu teléfono o email</span><input id="glContact" type="text" autocomplete="tel" maxlength="120" required></label>
-
-      <h2 class="gl-h" data-i18n="gl_guests">Tus invitados</h2>
-      <p class="gl-hint" data-i18n="gl_qr_note">Cada invitado recibe su entrada personal con QR en su email cuando la lista se cierra (a la hora indicada). Por eso necesitamos su email.</p>
-      <div id="glGuests"></div>
-      <p class="gl-count" id="glCount"></p>
-      <button type="button" class="gl-btn is-ghost" id="glAdd" data-i18n="gl_add">+ Añadir invitado</button>
-
-      <label class="gl-check"><input type="checkbox" id="glConsent"><span data-i18n-html="gl_consent">Confirmo que mis invitados me han autorizado a facilitar su nombre y email a ROCE para esta lista y para enviarles su entrada con QR. Más información en la <a href="/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
+      <h2 class="gl-h" data-i18n="gl_join_h">Apúntate a la lista</h2>
+      <label class="gl-field"><span data-i18n="gl_host">Tu nombre</span><input id="glName" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" maxlength="80" required></label>
+      <label class="gl-field"><span data-i18n="gl_email_you">Tu email</span><input id="glEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="none" enterkeyhint="done" maxlength="120" required></label>
+      <p class="gl-hint" data-i18n="gl_join_note">Te enviaremos tu entrada personal con QR a este email cuando la lista se cierre (a la hora indicada).</p>
 
       <p class="gl-error" id="glError" role="alert" hidden></p>
       <p class="gl-ok" id="glOk" role="status" hidden></p>
       <div class="gl-actions">
-        <button type="submit" class="gl-btn" id="glSave" data-i18n="gl_save">Guardar lista</button>
+        <button type="submit" class="gl-btn" id="glSave" data-i18n="gl_join">Apuntarme</button>
       </div>
+      <p class="gl-fine gl-priv" data-i18n-html="gl_privacy">Usaremos tu nombre y tu email solo para esta lista y para enviarte tu entrada. Más información en la <a href="/privacidad.html">política de privacidad</a>.</p>
     </form>
   </div>
 </main>
@@ -138,14 +134,14 @@
   </div>
 </div>
 <script src="/cookies.js?v=6"></script>
-<script src="/i18n.js?v=132"></script>
+<script src="/i18n.js?v=133"></script>
 <script src="/eventos/config.js?v=3"></script>
 <script>
   (function () {
     var cfg = window.ROCE_BACKEND || {};
     var TOKEN = new URLSearchParams(location.search).get('t') || '';
     var TZ = 'Europe/Madrid';
-    var data = null, MAX = 0, guests = [];
+    var data = null, MAX = 0, joined = false;
 
     function $(id) { return document.getElementById(id); }
     function lang() { return window.ROCE_I18N ? window.ROCE_I18N.getLang() : 'es'; }
@@ -159,7 +155,7 @@
         body: JSON.stringify(body)
       }).then(function (r) {
         return r.json().then(function (d) {
-          if (!r.ok) { var m = (d && (d.message || '')) + ''; var code = ['list_closed', 'list_changed', 'too_many', 'sold_out', 'bad_data', 'list_not_found'].filter(function (c) { return m.indexOf(c) !== -1; })[0]; throw new Error(code || 'network'); }
+          if (!r.ok) { var m = (d && (d.message || '')) + ''; var code = ['list_closed', 'too_many', 'sold_out', 'bad_data', 'list_not_found'].filter(function (c) { return m.indexOf(c) !== -1; })[0]; throw new Error(code || 'server'); }
           return d;
         });
       }, function () { throw new Error('network'); });
@@ -169,13 +165,11 @@
       if (!data) return;
       var ev = data.event, l = lang();
       var title = (l === 'en' && ev.title_en) ? ev.title_en : ev.title_es;
-      var place = (l === 'en' && ev.place_en) ? ev.place_en : ev.place_es;
       var end = new Date(new Date(ev.starts_at).getTime() + ev.duration_h * 3600000).toISOString();
       $('glKicker').textContent = (ev.env === 'night' ? 'Restaurant & Cocktails' : 'Coffee, Bakery & Kitchen') + ' · ' + t('gl_title');
       $('glEvent').textContent = title;
-      $('glWhen').textContent = fmt(ev.starts_at, { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' + fmt(ev.starts_at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' – ' + fmt(end, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + (place ? ' · ' + place : '');
+      $('glWhen').textContent = fmt(ev.starts_at, { weekday: 'long', day: 'numeric', month: 'long' }) + ' · ' + fmt(ev.starts_at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' – ' + fmt(end, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
       $('glLabel').textContent = data.label;
-      $('glRule').textContent = t('gl_rule').replace('{n}', MAX);
       var hm = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, info = [
         t('gl_i_date').replace('{v}', fmt(ev.starts_at, { weekday: 'long', day: 'numeric', month: 'long' })),
         t('gl_i_hours').replace('{a}', fmt(ev.starts_at, hm)).replace('{b}', fmt(end, hm))];
@@ -184,117 +178,44 @@
       if (tm) info.push(t('gl_i_door').replace('{v}', tm[2])); else if (data.note) info.push(data.note);
       if (ev.env === 'night') info.push(t('gl_i_age'));
       $('glInfo').innerHTML = info.map(function (x) { return '<li>' + x.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }) + '</li>'; }).join('');
-      paintCount();
-      var save = $('glSave'); if (!save.disabled) save.textContent = t(data.names.length ? 'gl_update' : 'gl_save');
-    }
-    function paintCount() { $('glCount').textContent = t('gl_count').replace('{n}', guests.filter(function (g) { return g.name.trim().length >= 2; }).length).replace('{max}', MAX); $('glAdd').hidden = data.closed || guests.length >= MAX; }
-
-    function field(type, val, label, ph, key, i) {
-      var wrap = document.createElement('label'); wrap.className = 'gl-gf';
-      var sp = document.createElement('span'); sp.textContent = label; wrap.appendChild(sp);
-      var inp = document.createElement('input'); inp.type = type; inp.value = val; inp.autocomplete = 'off'; inp.placeholder = ph; inp.disabled = data.closed;
-      inp.maxLength = type === 'email' ? 120 : 80;
-      if (type === 'email') { inp.inputMode = 'email'; inp.autocapitalize = 'none'; inp.enterKeyHint = 'next'; } else { inp.autocapitalize = 'words'; inp.enterKeyHint = 'next'; }
-      inp.addEventListener('input', function () { guests[i][key] = inp.value; if (key === 'name') paintCount(); });
-      wrap.appendChild(inp);
-      return wrap;
-    }
-    function paintGuests() {
-      var box = $('glGuests'); box.innerHTML = '';
-      guests.forEach(function (g, i) {
-        var row = document.createElement('div'); row.className = 'gl-guest';
-        var head = document.createElement('div'); head.className = 'gl-gh';
-        var gn = document.createElement('span'); gn.className = 'gl-gn'; gn.textContent = t('gl_guest_h').replace('{n}', i + 1); head.appendChild(gn);
-        if (!data.closed) {
-          var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'gl-rm'; rm.setAttribute('aria-label', t('gl_remove_n').replace('{n}', i + 1)); rm.textContent = t('gl_remove');
-          rm.addEventListener('click', function () { guests.splice(i, 1); if (!guests.length) guests.push({ name: '', email: '' }); paintGuests(); });
-          head.appendChild(rm);
-        }
-        row.appendChild(head);
-        row.appendChild(field('text', g.name, t('gl_name_l'), t('gl_guest_n').replace('{n}', i + 1), 'name', i));
-        row.appendChild(field('email', g.email, t('gl_email'), 'nombre@email.com', 'email', i));
-        box.appendChild(row);
-      });
-      paintCount();
-    }
-    function toGuests(d) {
-      var arr = Array.isArray(d.guests) && d.guests.length ? d.guests : (d.names || []).map(function (n) { return { name: n, email: '' }; });
-      arr = arr.map(function (g) { return { name: g.name || '', email: g.email || '' }; });
-      if (!arr.length) arr.push({ name: '', email: '' });
-      return arr;
     }
 
     function show(d) {
-      data = d; MAX = d.max_people; guests = toGuests(d);
+      data = d; MAX = d.max_people;
       document.documentElement.setAttribute('data-env', d.event.env);
       $('glLoading').hidden = true; $('glApp').hidden = false;
-      $('glHost').value = d.host_name; $('glContact').value = d.host_contact;
       if (d.event.image_url) { $('glPoster').src = d.event.image_url; $('glPoster').hidden = false; }
+      var full = !d.closed && d.count >= d.max_people;
       $('glClosed').hidden = !d.closed;
       if (d.validated) { $('glClosed').textContent = t('gl_validated'); }
-      if (d.closed) { $('glForm').hidden = false; $('glSave').hidden = true; $('glAdd').hidden = true; $('glHost').disabled = true; $('glContact').disabled = true; $('glConsent').closest('label').hidden = true; }
-      paintGuests(); paintTexts();
+      $('glFull').hidden = !full;
+      $('glForm').hidden = d.closed || full;
+      paintTexts();
     }
 
     function fail(key) { var e = $('glError'); e.textContent = t(key); e.hidden = false; $('glOk').hidden = true; e.scrollIntoView({ block: 'nearest' }); return null; }
 
-    $('glAdd').addEventListener('click', function () { if (guests.length < MAX) { guests.push({ name: '', email: '' }); paintGuests(); var ins = $('glGuests').querySelectorAll('input'); ins[ins.length - 1].focus(); } });
     var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-    // Valida el formulario y devuelve los invitados listos para enviar, o null (con el error ya mostrado).
-    function collect() {
-      $('glError').hidden = true; $('glOk').hidden = true;
-      var rows = guests.filter(function (g) { return g.name.trim() || g.email.trim(); });
-      if ($('glHost').value.trim().length < 2) return fail('gl_err_host');
-      if ($('glContact').value.trim().length < 5) return fail('gl_err_contact');
-      if (!rows.length) return fail('gl_err_none');
-      for (var i = 0; i < rows.length; i++) {
-        if (rows[i].name.trim().length < 2 || !EMAIL.test(rows[i].email.trim())) return fail('gl_err_guest');
-      }
-      if (!$('glConsent').checked) return fail('gl_err_consent');
-      return rows.map(function (g) { return { name: g.name.trim(), email: g.email.trim() }; });
-    }
-    function refreshAfterSave(r) {
-      // Se vuelve a leer lo guardado (el servidor quita repetidos y recorta espacios).
-      return rpc('guest_list_get', { p_token: TOKEN }).then(function (d) {
-        data.rev = d.rev; data.names = d.names; data.guests = d.guests; data.host_name = d.host_name; data.host_contact = d.host_contact;
-        guests = toGuests(d); paintGuests();
-        return r;
-      });
-    }
-    function saveList(rows) {
-      return rpc('guest_list_save', { p_token: TOKEN, p_host_name: $('glHost').value, p_host_contact: $('glContact').value, p_guests: rows, p_rev: data.rev == null ? null : data.rev }).then(refreshAfterSave);
-    }
-    // Otra persona cambió la lista mientras esta página estaba abierta: se carga lo último y se añaden encima los invitados
-    // que esta persona acababa de escribir (nunca se pierde nada de nadie). Hay que revisar y guardar otra vez.
-    function mergeLatest() {
-      var mine = guests.filter(function (g) { return g.name.trim().length >= 2; });
-      return rpc('guest_list_get', { p_token: TOKEN }).then(function (d) {
-        if (d.closed) return location.reload();
-        data.rev = d.rev; data.names = d.names; data.guests = d.guests;
-        var theirs = toGuests(d), have = {};
-        if (d.names.length) theirs.forEach(function (g) { have[g.name.trim().toLowerCase()] = 1; }); else theirs = [];
-        mine.forEach(function (g) { var k = g.name.trim().toLowerCase(); if (!have[k]) { have[k] = 1; theirs.push({ name: g.name, email: g.email }); } });
-        guests = theirs.length ? theirs : [{ name: '', email: '' }];
-        $('glHost').value = d.host_name || $('glHost').value; $('glContact').value = d.host_contact || $('glContact').value;
-        paintGuests();
-        fail('gl_err_changed');
-      });
-    }
-    function saveError(x) {
-      var key = { list_closed: 'gl_closed', too_many: 'gl_err_many', sold_out: 'gl_err_sold', bad_data: 'gl_err_data' }[x.message] || 'gl_err_net';
-      if (x.message === 'list_closed') { data.closed = true; return location.reload(); }
-      if (x.message === 'list_changed') return mergeLatest();
-      fail(key);
-    }
     $('glForm').addEventListener('submit', function (e) {
       e.preventDefault();
-      var rows = collect(); if (!rows) return;
+      if (joined) return;
+      $('glError').hidden = true; $('glOk').hidden = true;
+      var name = $('glName').value.replace(/\s+/g, ' ').trim(), email = $('glEmail').value.trim();
+      if (name.length < 2) { fail('gl_err_name'); $('glName').focus(); return; }
+      if (!EMAIL.test(email)) { fail('gl_err_email'); $('glEmail').focus(); return; }
       var btn = $('glSave'); btn.disabled = true; btn.textContent = t('gl_saving');
-      saveList(rows).then(function (r) {
-        $('glOk').textContent = t('gl_saved').replace('{n}', r.count); $('glOk').hidden = false; $('glOk').scrollIntoView({ block: 'nearest' });
-      }).catch(saveError).then(function () { btn.disabled = false; btn.textContent = t(data.names.length ? 'gl_update' : 'gl_save'); });
+      rpc('guest_list_join', { p_token: TOKEN, p_name: name, p_email: email }).then(function (r) {
+        joined = true;
+        $('glName').disabled = true; $('glEmail').disabled = true; btn.hidden = true;
+        $('glOk').textContent = t(r && r.already ? 'gl_already' : 'gl_joined').replace('{name}', name).replace('{email}', email); $('glOk').hidden = false; $('glOk').scrollIntoView({ block: 'nearest' });
+      }).catch(function (x) {
+        if (x.message === 'list_closed') return location.reload();
+        if (x.message === 'too_many') { $('glForm').hidden = true; $('glFull').hidden = false; return; }
+        fail({ sold_out: 'gl_err_sold', bad_data: 'gl_err_data' }[x.message] || 'gl_err_net');
+        btn.disabled = false; btn.textContent = t('gl_join');
+      });
     });
-    document.addEventListener('roce:lang', function () { paintTexts(); if (data) paintGuests(); });
+    document.addEventListener('roce:lang', function () { paintTexts(); });
 
     if (!TOKEN || !cfg.url) { $('glLoading').hidden = true; $('glNotFound').hidden = false; document.documentElement.setAttribute('data-env', 'day'); return; }
     rpc('guest_list_get', { p_token: TOKEN }).then(function (d) {

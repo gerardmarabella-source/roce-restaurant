@@ -114,12 +114,13 @@ window.ROCE_LEARN = {
       ]
     },
     {
-      id: 'listas', g: 'eventos', t: 'Listas de invitados', s: 'Un enlace para que alguien apunte a sus invitados gratis.', at: 'Eventos → Listas', perm: 'lists',
-      lead: 'Una lista es un enlace que compartes con alguien (un RR. PP., un amigo) para que apunte a sus invitados **sin pagar**. Entran gratis, cuentan en el aforo y salen en Asistencia.',
+      id: 'listas', g: 'eventos', t: 'Listas de invitados', s: 'Un enlace para que cada persona se apunte gratis con su nombre y su email.', at: 'Eventos → Listas', perm: 'lists',
+      lead: 'Una lista es un enlace que compartes (por WhatsApp, en un story, con un RR. PP.) para que cada persona se apunte **sin pagar** con su **nombre y su email**. Entran gratis, cuentan en el aforo y salen en Asistencia.',
       parts: [
         ['img', 'listas', 'Listas de un evento.'],
-        ['steps', ['Elige el **evento**.', 'Pulsa [[+ Nueva lista]] y ponle un nombre (el de la persona).', 'Pulsa [[Copiar enlace]] y envíaselo por WhatsApp.', 'La persona apunta los nombres. Tú los ves con [[Ver nombres]].', 'Cuando quieras que ya no se apunte nadie, pulsa [[Cerrar]]. Si te arrepientes, [[Reabrir]].']],
-        ['tip', 'Una lista se cierra sola a la hora que le pongas («cierra el…») y **en ese momento cada invitado recibe su entrada con QR** por email (se envían en menos de 5 minutos). Quien rellena la lista ya no tiene botón de confirmar. Pon la hora de cierre **antes** de que abra el evento para que les dé tiempo a recibirla.'],
+        ['steps', ['Elige el **evento**.', 'Pulsa [[+ Nueva lista]], ponle un nombre (el de la persona o la acción) y el **máximo de personas**.', 'Pulsa [[Copiar enlace]] o [[WhatsApp]] y compártelo.', 'Cada persona abre el enlace, pone su nombre y su email y pulsa **Apuntarme**. Ya está: no tiene que hacer nada más.', 'Tú los ves con [[Ver nombres]]. Cuando quieras que ya no se apunte nadie, pulsa [[Cerrar]]. Si te arrepientes, [[Reabrir]].']],
+        ['tip', 'Una lista se cierra sola a la hora que le pongas («cierra el…») y **en ese momento cada persona recibe su entrada con QR** en su email (se envían en menos de 5 minutos). Pon la hora de cierre **antes** de que abra el evento para que les dé tiempo a recibirla.'],
+        ['list', ['Si alguien se apunta dos veces con el mismo email, no se duplica.', 'Cuando se llega al máximo, la página avisa de que la lista está completa; para dejar más sitio, sube el máximo en [[Editar]].', 'Quien tiene el enlace **no ve** los nombres ni los emails de los demás.']],
         ['warn', '[[Borrar]] una lista **borra también los nombres** que haya dentro.']
       ]
     },
