@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <meta name="format-detection" content="telephone=no, address=no, email=no, date=no">
 <meta name="theme-color" content="#0a0a0a">
 <!-- Portal de la wifi de clientes (Roce_Cliente). Lo abre el controlador Omada como «portal externo» y es la puerta: no hay internet hasta
@@ -34,12 +34,14 @@
   .wf-lead { margin: 0 0 1.6rem; font-size: 1.05rem; line-height: 1.4; color: var(--paper); }
   .wf-label { display: block; margin: 0 0 0.45rem; font-size: 0.74rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); }
 
-  .wf-field input { display: block; width: 100%; height: 3.6rem; padding: 0 1rem; border: 1px solid var(--line); border-radius: 0; background: rgba(236, 231, 221, 0.05); color: var(--paper); font: inherit; font-size: 1.1rem; -webkit-appearance: none; appearance: none; }
+  .wf-field input { display: block; width: 100%; height: 3.6rem; padding: 0 1rem; border: 1px solid var(--line); border-radius: 0; background: rgba(236, 231, 221, 0.05); color: var(--paper); font: inherit; font-size: max(16px, 1.1rem); touch-action: manipulation; -webkit-appearance: none; appearance: none; }
   .wf-field input::placeholder { color: rgba(236, 231, 221, 0.35); }
   .wf-field input:focus { outline: 0; border-color: var(--paper); background: rgba(236, 231, 221, 0.09); }
   .wf-hint { margin: 0.5rem 0 0; font-size: 0.88rem; color: var(--soft); }
   .wf-hint button { padding: 0; border: 0; background: none; color: var(--paper); font: inherit; text-decoration: underline; cursor: pointer; }
   .wf-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .wf-hp input { font-size: 16px; }
+  .wf button, .wf summary, .wf label, .wf a { touch-action: manipulation; }
 
   .wf-btn { display: flex; align-items: center; justify-content: center; gap: 0.6rem; width: 100%; height: 3.6rem; margin-top: 0.8rem; padding: 0 1.2rem; border: 0; background: var(--paper); color: var(--ink); font-family: var(--display); font-size: 1.15rem; letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none; cursor: pointer; }
   .wf-btn svg { width: 1.2rem; height: 1.2rem; }
