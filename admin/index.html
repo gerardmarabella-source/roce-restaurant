@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/admin/hr.css?v=5">
 <link rel="stylesheet" href="/admin/learn.css?v=3">
 <link rel="stylesheet" href="/admin/direccion.css?v=3">
+<link rel="stylesheet" href="/admin/influencers.css?v=1">
 <link rel="stylesheet" href="/admin/pro.css?v=7">
 <link rel="stylesheet" href="/admin/rc.css?v=1">
 </head>
@@ -57,6 +58,7 @@
       <button class="ad-group" data-group="stock" aria-pressed="false" type="button">Trastienda</button>
       <button class="ad-group" data-group="hr" aria-pressed="false" type="button">Personal</button>
       <button class="ad-group" data-group="bp" aria-pressed="false" type="button" hidden>Dirección</button>
+      <button class="ad-group" data-group="infl" aria-pressed="false" type="button" hidden>Influencers</button>
       <button class="ad-tab" data-tab="team" id="teamTab" aria-pressed="false" type="button">Equipo</button>
     </div>
     <div class="ad-subtabs" id="subEvents" role="group" aria-label="Eventos">
@@ -69,6 +71,7 @@
     <button class="ad-tab" data-tab="stock" id="stockTab" aria-pressed="false" type="button" style="display:none !important">Trastienda</button>
     <button class="ad-tab" data-tab="hr" id="hrTab" aria-pressed="false" type="button" style="display:none !important">Personal</button>
     <button class="ad-tab" data-tab="bp" id="bpTab" aria-pressed="false" type="button" style="display:none !important">Dirección</button>
+    <button class="ad-tab" data-tab="infl" id="inflTab" aria-pressed="false" type="button" style="display:none !important">Influencers</button>
     <p class="ad-msg" id="appMsg" hidden></p>
 
     <section id="tabEvents">
@@ -126,6 +129,8 @@
 
     <section id="tabBp" hidden></section>
 
+    <section id="tabInfl" hidden></section>
+
     <section id="tabLearn" hidden></section>
 
     <section id="tabTeam" hidden>
@@ -179,9 +184,9 @@
     <div class="ad-grid">
       <label class="ad-field full"><span>Evento</span><select id="fLsEvent" required></select></label>
       <label class="ad-field full"><span>Nombre de la lista</span><input type="text" id="fLsLabel" maxlength="80" required placeholder="p. ej. Lista de Pedro (RR. PP.)"></label>
-      <label class="ad-field"><span>Máximo de personas</span><input type="number" id="fLsMax" min="1" max="500" step="1" value="10" required></label>
+      <label class="ad-field"><span>Máximo de personas apuntadas</span><input type="number" id="fLsMax" min="1" max="500" step="1" value="10" required></label>
       <label class="ad-field"><span>Se cierra el (Valencia)</span><input type="datetime-local" id="fLsClose" required></label>
-      <label class="ad-field full"><span>Mensaje para quien rellena la lista (opcional)</span><textarea id="fLsNote" maxlength="400" placeholder="p. ej. Entrada hasta las 00:30. Traed DNI."></textarea></label>
+      <label class="ad-field full"><span>Mensaje que sale en la página de la lista (opcional)</span><textarea id="fLsNote" maxlength="400" placeholder="p. ej. Entrada hasta las 00:30. Traed DNI."></textarea></label>
     </div>
     <p class="ad-hint" style="margin-bottom:1rem">Hasta la fecha de cierre, quien tenga el enlace puede añadir y quitar nombres. Después solo tú, desde aquí.</p>
     <div style="display:flex;gap:0.6rem;justify-content:flex-end;flex-wrap:wrap">
@@ -273,7 +278,7 @@
 
 <script src="/eventos/config.js?v=2"></script>
 <script src="/admin/ui.js?v=2"></script>
-<script src="/admin/app.js?v=5"></script>
+<script src="/admin/app.js?v=6"></script>
 <script src="/admin/directo.js?v=1"></script>
 <script src="/admin/mesas.js?v=78"></script>
 <script src="/admin/mesas-stats.js?v=4"></script>
@@ -281,7 +286,8 @@
 <script src="/admin/hr.js?v=13"></script>
 <script src="/admin/crew-panel.js?v=2"></script>
 <script src="/admin/direccion.js?v=3"></script>
-<script src="/admin/learn-content.js?v=55"></script>
+<script src="/admin/influencers.js?v=1"></script>
+<script src="/admin/learn-content.js?v=57"></script>
 <script src="/admin/learn.js?v=2"></script>
 </body>
 </html>

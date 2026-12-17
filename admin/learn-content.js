@@ -10,7 +10,7 @@
    Cada tema: id, g (grupo), t (título), s (frase corta de la tarjeta), at (dónde está), perm (permiso que lo hace visible;
    'admin' = solo administradores; vacío = todos), lead (para qué sirve), parts. */
 window.ROCE_LEARN = {
-  updated: '2026-12-15',
+  updated: '2026-12-17',
   groups: [
     ['inicio', 'Para empezar'],
     ['eventos', 'Eventos'],
@@ -18,6 +18,7 @@ window.ROCE_LEARN = {
     ['stock', 'Trastienda · compras y almacén'],
     ['hr', 'Personal'],
     ['direccion', 'Dirección'],
+    ['influ', 'Influencers'],
     ['equipo', 'Equipo y cuenta'],
     ['ayuda', 'Ayuda']
   ],
@@ -113,12 +114,13 @@ window.ROCE_LEARN = {
       ]
     },
     {
-      id: 'listas', g: 'eventos', t: 'Listas de invitados', s: 'Un enlace para que alguien apunte a sus invitados gratis.', at: 'Eventos → Listas', perm: 'lists',
-      lead: 'Una lista es un enlace que compartes con alguien (un RR. PP., un amigo) para que apunte a sus invitados **sin pagar**. Entran gratis, cuentan en el aforo y salen en Asistencia.',
+      id: 'listas', g: 'eventos', t: 'Listas de invitados', s: 'Un enlace para que cada persona se apunte gratis con su nombre y su email.', at: 'Eventos → Listas', perm: 'lists',
+      lead: 'Una lista es un enlace que compartes (por WhatsApp, en un story, con un RR. PP.) para que cada persona se apunte **sin pagar** con su **nombre y su email**. Entran gratis, cuentan en el aforo y salen en Asistencia.',
       parts: [
         ['img', 'listas', 'Listas de un evento.'],
-        ['steps', ['Elige el **evento**.', 'Pulsa [[+ Nueva lista]] y ponle un nombre (el de la persona).', 'Pulsa [[Copiar enlace]] y envíaselo por WhatsApp.', 'La persona apunta los nombres. Tú los ves con [[Ver nombres]].', 'Cuando quieras que ya no se apunte nadie, pulsa [[Cerrar]]. Si te arrepientes, [[Reabrir]].']],
-        ['tip', 'Una lista se cierra sola a la hora que le pongas («cierra el…») y **en ese momento cada invitado recibe su entrada con QR** por email (se envían en menos de 5 minutos). Quien rellena la lista ya no tiene botón de confirmar. Pon la hora de cierre **antes** de que abra el evento para que les dé tiempo a recibirla.'],
+        ['steps', ['Elige el **evento**.', 'Pulsa [[+ Nueva lista]], ponle un nombre (el de la persona o la acción) y el **máximo de personas**.', 'Pulsa [[Copiar enlace]] o [[WhatsApp]] y compártelo.', 'Cada persona abre el enlace, pone su nombre y su email y pulsa **Apuntarme**. Ya está: no tiene que hacer nada más.', 'Tú los ves con [[Ver nombres]]. Cuando quieras que ya no se apunte nadie, pulsa [[Cerrar]]. Si te arrepientes, [[Reabrir]].']],
+        ['tip', 'Una lista se cierra sola a la hora que le pongas («cierra el…») y **en ese momento cada persona recibe su entrada con QR** en su email (se envían en menos de 5 minutos). Pon la hora de cierre **antes** de que abra el evento para que les dé tiempo a recibirla.'],
+        ['list', ['Si alguien se apunta dos veces con el mismo email, no se duplica.', 'Cuando se llega al máximo, la página avisa de que la lista está completa; para dejar más sitio, sube el máximo en [[Editar]].', 'Quien tiene el enlace **no ve** los nombres ni los emails de los demás.']],
         ['warn', '[[Borrar]] una lista **borra también los nombres** que haya dentro.']
       ]
     },
@@ -535,6 +537,24 @@ window.ROCE_LEARN = {
         ['h', 'Lo que sale solo'],
         ['list', ['**Personal**: de las fichas de la pestaña Personal; si hay nóminas importadas, mandan las nóminas.', '**Mercancía**: el consumo teórico según los escandallos. Mientras falten escandallos y precios sale por debajo de lo real.', '**Compras**, **reservas** y **entradas de eventos**: de las otras pestañas.']],
         ['tip', 'En **Pendiente** puedes apuntarte cosas con fecha y marcarlas como **Hecho**.']
+      ]
+    },
+
+    /* ─────────── INFLUENCERS ─────────── */
+    {
+      id: 'infl', g: 'influ', t: 'Influencers: enlaces y su panel', s: 'Un enlace con UTM por persona, sus visitas y el panel que ve cada influencer.', at: 'Influencers', perm: 'admin',
+      lead: 'Solo los **administradores** ven esta pestaña. Sirve para saber cuánta gente trae cada persona que enseña ROCE en un vídeo, y para que ella misma lo vea.',
+      parts: [
+        ['h', 'Crear el enlace'],
+        ['steps', ['Pulsa [[Nuevo enlace]] y escribe el **nombre** (por ejemplo Borja). El **origen** se rellena solo, en minúsculas y sin tildes (borja).', 'Se abre la ventana **Enlaces** con dos direcciones: la que se **publica** y la del **panel** de la persona.', 'Copia la primera y pásasela para el vídeo. Copia la segunda y mándasela a ella **por privado**.']],
+        ['p', 'El enlace para publicar es de este estilo: roce.es/?utm_source=**borja**&utm_medium=influencer&utm_campaign=**video_diciembre**. Si hace otro vídeo, cambia solo la última parte y el origen sigue siendo el mismo.'],
+        ['h', 'Qué ves'],
+        ['p', 'La tabla enseña, por persona, las visitas de **hoy**, los **7** y **30 días**, el **total** y la última visita. Se cuenta una visita cada vez que alguien abre roce.es, Reservas o Eventos desde el enlace. No usa cookies ni guarda datos personales, así que cuenta también a quien rechaza las cookies.'],
+        ['warn', 'Son **visitas**, no personas ni reservas: quien recarga la página suma otra, y las pruebas desde tu móvil también cuentan.'],
+        ['h', 'El panel del influencer'],
+        ['list', ['Quien tiene su enlace del panel ve **solo sus cifras**: hoy, 7 días, total, una gráfica de 30 días y por qué páginas entra la gente.', 'No ve nombres, emails ni reservas de nadie.', 'Si el enlace del panel se filtra, entra en **Enlaces** y pulsa [[Nueva clave]]: el anterior deja de funcionar.']],
+        ['h', 'Otras cosas'],
+        ['list', ['[[Desactivar]] deja de contar visitas y cierra su panel sin borrar nada; se puede volver a [[Activar]].', '[[Borrar…]] elimina el enlace y todas sus visitas, y pide confirmación.', 'Un origen que no esté dado de alta aquí se ignora: nadie puede rellenar la tabla inventando enlaces.']]
       ]
     },
 
