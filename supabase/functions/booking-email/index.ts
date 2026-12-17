@@ -630,6 +630,7 @@ const TT = {
     growSubject: (w: string) => `Confirma tu ampliación · ROCE · ${w}`, growTitle: "Confirma tu ampliación", growBtn: "Revisar y aceptar",
     growIntro: (p: number, n: number, m: string, h: number) => `Hemos apuntado que seréis ${n}. Para confirmarlo, acepta la nueva garantía de ${m} desde el botón. No se cobra nada ahora: solo si no venís o anuláis con menos de ${h} h de antelación. Mientras no aceptes, la reserva sigue siendo para ${p}.`,
     updSubject: (w: string) => `Reserva actualizada · ROCE · ${w}`, updTitle: "Reserva actualizada",
+    modSubject: (w: string) => `Reserva modificada · ROCE · ${w}`, modTitle: "Reserva modificada", modIntro: (a: string, d: string) => `Hemos modificado tu reserva. Antes: ${a}. Ahora: ${d}. Si no te viene bien, respóndenos a este correo y lo vemos.`,
     depTxt: (m: string, h: number) => `La fianza de ${m} es a cuenta de tu consumición. Si anulas con al menos ${h} h de antelación te la devolvemos; si no, no se devuelve.`,
     age: "Zona solo para mayores de 18 años.", late: "Si vas a llegar tarde o no puedes venir, avísanos en reservas@roce.es o anula desde el enlace.",
     cxSubject: (w: string) => `Reserva anulada · ROCE · ${w}`, cxTitle: "Reserva anulada", cxIntro: "Hemos anulado tu reserva.", cxByUs: "Lo sentimos mucho: hemos tenido que anular tu reserva. No se te cobra nada. Si quieres otro día, respóndenos a este correo.",
@@ -654,6 +655,7 @@ const TT = {
     growSubject: (w: string) => `Confirm your extra guests · ROCE · ${w}`, growTitle: "Confirm your extra guests", growBtn: "Review and accept",
     growIntro: (p: number, n: number, m: string, h: number) => `We have noted that there will be ${n} of you. To confirm it, accept the new ${m} guarantee from the button. Nothing is charged now: only if you do not show up or cancel less than ${h} h in advance. Until you accept, the booking stays for ${p}.`,
     updSubject: (w: string) => `Booking updated · ROCE · ${w}`, updTitle: "Booking updated",
+    modSubject: (w: string) => `Booking changed · ROCE · ${w}`, modTitle: "Booking changed", modIntro: (a: string, d: string) => `We have changed your booking. Before: ${a}. Now: ${d}. If this doesn't suit you, just reply to this email and we'll sort it out.`,
     depTxt: (m: string, h: number) => `The ${m} deposit goes towards your bill. If you cancel at least ${h} h in advance we refund it; otherwise it is not refunded.`,
     age: "This area is for guests aged 18 or over.", late: "If you'll be late or can't come, tell us at reservas@roce.es or cancel from the link.",
     cxSubject: (w: string) => `Booking cancelled · ROCE · ${w}`, cxTitle: "Booking cancelled", cxIntro: "We have cancelled your booking.", cxByUs: "We are very sorry: we have had to cancel your booking. Nothing is charged. If you would like another day, just reply to this email.",
@@ -674,7 +676,7 @@ const TT = {
 const btnHtml = (href: string, label: string) =>
   `<tr><td align="center" style="padding:20px 24px 4px"><a href="${href}" style="display:block;background:#fff;color:#0a0a0a;text-decoration:none;font:bold 15px Arial,sans-serif;text-transform:uppercase;letter-spacing:1px;padding:16px 12px">${esc(label)}</a></td></tr>`;
 
-async function sendTableEmail(kind: "ok" | "pay" | "cancel" | "refund" | "charge" | "grow" | "updated", b: any): Promise<Response> {
+async function sendTableEmail(kind: "ok" | "pay" | "cancel" | "refund" | "charge" | "grow" | "updated" | "changed", b: any, old?: any): Promise<Response> {
   if (!b.email) return new Response("no email");
   const l = b.lang === "en" ? "en" : "es";
   const t = TT[l];
@@ -696,12 +698,17 @@ async function sendTableEmail(kind: "ok" | "pay" | "cancel" | "refund" | "charge
   const durMin = Math.round((new Date(b.ends_at).getTime() - starts.getTime()) / 60000);
   const fmtD = (m: number) => { const h = Math.floor(m / 60), r = m % 60; return (h ? `${h} h` : "") + (h && r ? " " : "") + (r ? `${r} min` : ""); };
   let rows: string[][] = [[t.ref, b.ref], [t.date, day], [t.time, hm], [t.party, String(b.party)], ...(zone ? [[t.zone, zone]] : []), ...(dep > 0 ? [card ? [t.guarantee, t.guaranteeVal(money(dep))] : [t.deposit, money(dep)]] : []), ...(durMin > 0 ? [[t.duration, fmtD(durMin)]] : [])];
-  if (card && (kind === "ok" || kind === "pay" || kind === "updated")) rows = rows.filter((r) => r[0] !== t.guarantee);   // la garantía se explica en «Política de cancelación», no como fila de importe
+  if (card && (kind === "ok" || kind === "pay" || kind === "updated" || kind === "changed")) rows = rows.filter((r) => r[0] !== t.guarantee);   // la garantía se explica en «Política de cancelación», no como fila de importe
   let title = t.okTitle, intro: string = t.okIntro, subject = t.okSubject(amb, when), extra = "", button = btnHtml(page, t.manageBtn);
   if (kind === "grow") {
     title = t.growTitle; intro = t.growIntro(Number(b.party), Number(b.grow_party), money(Number(b.grow_deposit_cents ?? 0)), hours); subject = t.growSubject(when); button = btnHtml(page, t.growBtn);
   } else if (kind === "updated") {
     title = t.updTitle; subject = t.updSubject(when);
+  } else if (kind === "changed") {
+    // Día, hora o personas cambiados por el equipo: se dice lo de antes y lo de ahora.
+    const os = new Date(old?.starts_at ?? b.starts_at);
+    const odesc = (d: Date, p: number) => `${new Intl.DateTimeFormat(t.locale, { timeZone: "Europe/Madrid", weekday: "long", day: "numeric", month: "long" }).format(d)} · ${new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d)} · ${p} ${l === "en" ? (p === 1 ? "guest" : "guests") : (p === 1 ? "persona" : "personas")}`;
+    title = t.modTitle; subject = t.modSubject(when); intro = t.modIntro(odesc(os, Number(old?.party ?? b.party)), odesc(starts, Number(b.party)));
   } else if (kind === "pay") {
     title = t.payTitle; intro = card ? t.cardPayIntro(money(dep), until, hours) : t.payIntro(money(dep), until); subject = t.paySubject(amb, when); button = btnHtml(page, card ? t.cardPayBtn : t.payBtn);
   } else if (kind === "cancel") {
@@ -719,7 +726,7 @@ async function sendTableEmail(kind: "ok" | "pay" | "cancel" | "refund" | "charge
     const fee = Number(b.fee_charged_cents || dep);
     rows = rows.flatMap((r) => r[0] !== t.guarantee ? [r] : kind === "charge" ? [[t.charged, money(fee)]] : (b.late_cancel && b.payment_status !== "released" ? [[t.penalty, money(dep)]] : []));
   }
-  if (kind === "ok" || kind === "pay" || kind === "updated") {
+  if (kind === "ok" || kind === "pay" || kind === "updated" || kind === "changed") {
     if (durMin > 0) extra += `<tr><td style="padding:14px 24px 0;color:#ddd;font:13px/1.5 Arial,sans-serif">${esc(t.durTxt(fmtD(durMin), sv?.grace_min ?? 15) + ((l === "en" ? sv?.end_note_en : sv?.end_note_es) ? " " + (l === "en" ? sv?.end_note_en : sv?.end_note_es) : ""))}</td></tr>`;
     if (dep > 0 && card) {
       const unit = Number(z?.deposit_cents ?? 0), party = Number(b.party ?? 1);
@@ -877,6 +884,10 @@ async function handleTableBooking(p: any): Promise<Response> {
     }
     // Ampliación propuesta por el equipo: se le pide al cliente que acepte la nueva garantía.
     if (n.status === "confirmed" && n.grow_party && (n.grow_party !== o.grow_party || n.grow_deposit_cents !== o.grow_deposit_cents)) return await sendTableEmail("grow", n);
+    // Día, hora o personas cambiados desde el panel en una reserva confirmada: el cliente recibe «Reserva modificada» con el antes y el ahora.
+    // (Las notas son internas y no avisan a nadie. Si el cambio es por aceptar una ampliación, ya sale el aviso de «actualizada».)
+    if (n.email && n.status === "confirmed" && o.status === "confirmed" && n.payment_status === o.payment_status && n.deposit_accepted_at === o.deposit_accepted_at
+      && !String(n.notes ?? "").startsWith("Pedido de la app") && (new Date(n.starts_at).getTime() !== new Date(o.starts_at).getTime() || n.party !== o.party) && new Date(n.starts_at).getTime() > Date.now()) return await sendTableEmail("changed", n, o);
     // El cliente ha aceptado una garantía mayor: confirmación con los datos nuevos.
     if (n.status === "confirmed" && n.deposit_accepted_at && n.deposit_accepted_at !== o.deposit_accepted_at) return await sendTableEmail("updated", n);
     if (n.payment_status === "paid" && o.payment_status !== "paid" && n.status === "confirmed") {

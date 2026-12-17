@@ -83,6 +83,7 @@ El cliente paga en la página segura del banco (redirección); ROCE nunca ve los
 3. Redsys avisa a la función `redsys` (URL de notificación). Ella comprueba la **firma**, el **importe**
    y el comercio, y marca la reserva como cobrada.
 4. Eso dispara `booking-email`: sale el **email de reserva**, el **aviso a ROCE** y la **factura** (PDF + Drive).
+   Si el equipo cambia el **día, la hora o las personas** de una reserva confirmada con email, `booking-email` manda «Reserva modificada» con el antes y el ahora (hay que volver a publicar la función). Las notas son internas y no avisan.
 5. El cliente vuelve a la web (`?status=ok`) y ve la confirmación en cuanto el banco ha avisado.
 
 **Puesta en marcha**
