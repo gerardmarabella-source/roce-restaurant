@@ -83,7 +83,17 @@
 .hr-bar-c { display: block; width: 100%; max-width: 3.2rem; min-height: 3px; background: var(--fg); border-radius: 6px 6px 0 0; }
 
 @media (max-width: 560px) { .hr-wk { min-width: 0; flex: 1; } .hr-grid th, .hr-grid td { min-width: 5rem; } }
+/* Día libre (chip en el horario) y estado borrador / enviado */
+.hr-off { display: block; width: 100%; margin: 0.15rem 0; padding: 0.3rem 0.4rem; border: 1px dashed var(--pro-soft); border-radius: 8px; background: rgba(59, 130, 196, 0.1); color: inherit; font: inherit; font-size: 0.8rem; font-weight: 700; text-align: left; cursor: pointer; }
+.hr-off small { display: block; font-weight: 400; opacity: 0.65; font-size: 0.7rem; }
+.hr-off:hover { background: rgba(59, 130, 196, 0.22); }
+.hr-sched { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin: 0.6rem 0; padding: 0.55rem 0.8rem; border: 1px solid var(--pro-line, rgba(0, 0, 0, 0.12)); border-radius: 10px; background: var(--pro-fill); }
+.hr-sendrow { display: flex; align-items: flex-start; gap: 0.6rem; margin: 0.55rem 0; cursor: pointer; }
+.hr-sendrow input { flex-shrink: 0; width: 1.2rem; height: 1.2rem; margin-top: 0.15rem; }
+.hr-sendrow small { display: block; opacity: 0.65; font-size: 0.8rem; }
+.hr-sendrow em { opacity: 0.65; font-style: normal; }
 @media print {
+  .hr-sched { display: none !important; }
   .ad-top, .ad-tabs, .ad-subtabs, .sk-nav, .hr-bar, .hr-note, #appMsg { display: none !important; }
   #tabHr .st-card { box-shadow: none; }
 }

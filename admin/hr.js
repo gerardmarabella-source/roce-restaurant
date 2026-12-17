@@ -15,7 +15,7 @@
   var AUS = { vacaciones: 'Vacaciones', baja: 'Baja médica', permiso: 'Permiso retribuido', asuntos: 'Asuntos propios', otro: 'Otra' };
   var AUC = { vacaciones: '#3b82c4', baja: '#d23b2f', permiso: '#8a63c8', asuntos: '#d98a0b', otro: '#888' };
   var VIEWS = [['hoy', 'Hoy'], ['eq', 'Personas'], ['tur', 'Turnos'], ['aus', 'Vacaciones y ausencias'], ['fic', 'Fichajes'], ['cos', 'Coste de personal'], ['por', 'Portal del equipo']];
-  var H = { view: 'hoy', loaded: false, emp: [], priv: {}, con: [], terms: [], pay: [], ms: [], hol: [], shifts: [], abs: [], punches: [], pins: {}, wh: {}, set: {}, sec: {}, week: null, month: null, pr: null, fq: '', showOff: false, fArea: '', tArea: '', fEmp: '', logged: {}, q: '' };
+  var H = { view: 'hoy', loaded: false, emp: [], priv: {}, con: [], terms: [], pay: [], ms: [], hol: [], shifts: [], off: [], sends: {}, abs: [], punches: [], pins: {}, wh: {}, set: {}, sec: {}, week: null, month: null, pr: null, fq: '', showOff: false, fArea: '', tArea: '', fEmp: '', logged: {}, q: '' };
 
   // ─── Utilidades ─────────────────────────────────────────────────────
   function today() { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date()); }
@@ -78,7 +78,9 @@
       can('hr_pay') ? api('hr_payroll?select=*&order=period_start.desc&limit=800') : none,
       can('hr_pay') ? api('hr_month_sales?select=*&order=month') : none,
       A.isAdmin && A.isAdmin() ? api('hr_secrets?select=*').catch(function () { return []; }) : none,
-      fetchPunches(addDays(t, -45), t)
+      fetchPunches(addDays(t, -45), t),
+      api('hr_days_off?select=*&day=gte.' + addDays(t, -60) + '&day=lte.' + addDays(t, 120) + '&order=day').catch(function () { return null; }),
+      api('hr_schedule_sends?select=*&week=gte.' + addDays(t, -70)).catch(function () { return null; })
     ]).then(function (r) {
       H.emp = r[0] || []; H.shifts = r[1] || []; H.abs = r[2] || []; H.hol = r[3] || [];
       H.set = {}; (r[4] || []).forEach(function (x) { H.set[x.key] = x.value; });
@@ -87,6 +89,9 @@
       H.priv = {}; (r[7] || []).forEach(function (x) { H.priv[x.employee_id] = x; });
       H.con = r[8] || []; H.terms = r[9] || []; H.pay = r[10] || []; H.ms = r[11] || [];
       H.sec = {}; (r[12] || []).forEach(function (x) { H.sec[x.key] = x.value; });
+      // Días libres y envíos: si todavía no se ha ejecutado hr_horarios.sql, no hay borradores ni días libres (todo se ve como siempre).
+      H.hasSched = r[14] !== null && r[15] !== null; H.off = r[14] || [];
+      H.sends = {}; (r[15] || []).forEach(function (x) { H.sends[x.week + '|' + x.area] = x; });
       H.loaded = true; H.wk = null;
     });
   }
@@ -184,6 +189,8 @@
     return { w: w, wm: wm, over: over, part: w < 40, per: ch ? ch.perHour * otFactor() : null, cost: ch ? over / 60 * ch.perHour * otFactor() : null };
   }
   function otWord(o) { return o.part ? 'por encima del contrato (horas complementarias)' : 'de horas extra'; }
+  function offOn(id, d) { return H.off.filter(function (o) { return o.employee_id === id && o.day === d; })[0] || null; }
+  function fmtDT(iso) { var p = new Intl.DateTimeFormat('es-ES', { timeZone: TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)); return p.replace(',', ' ·'); }
   function absOn(id, d) { return H.abs.filter(function (a) { return a.employee_id === id && a.status !== 'rechazada' && a.starts_on <= d && a.ends_on >= d; })[0] || null; }
   function absDaysIn(id, kind, y) { var n = 0; H.abs.forEach(function (a) { if (a.employee_id !== id || a.kind !== kind || a.status !== 'aprobada') return; var s = a.starts_on < y + '-01-01' ? y + '-01-01' : a.starts_on, e = a.ends_on > y + '-12-31' ? y + '-12-31' : a.ends_on; if (e >= s) n += inclusiveDays(s, e); }); return n; }
   function payMonth(m) { return H.pay.filter(function (p) { return monthOf(p.period_start) === m; }); }
@@ -392,17 +399,104 @@
     var ots = E.map(function (e) { var o = otInfo(e.id, wk); return o && o.over > 0 ? { e: e, o: o } : null; }).filter(Boolean), otTot = ots.reduce(function (n, x) { return n + x.o.over; }, 0), otCost = ots.reduce(function (n, x) { return n + (x.o.cost || 0); }, 0);
     var otBox = ots.length ? '<div class="hr-ot"><b>' + hrs(otTot) + ' de horas extra esta semana' + (cost && otCost ? ' · ≈ ' + eur0(Math.round(otCost)) + ' de coste' : '') + '</b><span>' + ots.map(function (x) { return esc(x.e.first_name) + ' +' + hrs(x.o.over) + (cost && x.o.cost ? ' (≈ ' + eur0(Math.round(x.o.cost)) + ')' : ''); }).join(' · ') + '</span>' +
       (cost ? '<small>Se valora a ' + (otFactor() === 1 ? 'lo que cuesta la hora normal' : 'la hora normal × ' + dec(otFactor(), 2).replace(',00', '')) + '.' + (can('hr_edit') ? ' <button type="button" class="ad-btn is-small is-ghost" data-hr="ot-factor">Cambiar recargo</button>' : '') + '</small>' : '') + '</div>' : '';
-    b.innerHTML = head + otBox + '<div class="ad-table-wrap"><table class="ad-table hr-grid"><thead><tr><th>Persona</th>' + days.map(function (d) { return '<th class="' + (d === today() ? 'is-today' : '') + '">' + fmtD(d) + '</th>'; }).join('') + '<th>Total</th></tr></thead><tbody>' +
+    b.innerHTML = head + schedBar(wk, E) + otBox + '<div class="ad-table-wrap"><table class="ad-table hr-grid"><thead><tr><th>Persona</th>' + days.map(function (d) { return '<th class="' + (d === today() ? 'is-today' : '') + '">' + fmtD(d) + '</th>'; }).join('') + '<th>Total</th></tr></thead><tbody>' +
       E.map(function (e) {
         var wm = weekHours(e.id, wk), w = weeklyH(e.id);
         return '<tr><th class="hr-who">' + dot(e) + esc(ename(e)) + '</th>' + days.map(function (d) {
-          var S = H.shifts.filter(function (s) { return s.employee_id === e.id && s.day === d; }), a = absOn(e.id, d);
-          return '<td class="hr-cell' + (a ? ' is-abs' : '') + '"' + (edit ? ' data-hr="shift-add" data-emp="' + e.id + '" data-day="' + d + '"' : '') + '>' + (a ? '<span class="hr-abs" style="background:' + AUC[a.kind] + '">' + esc(AUS[a.kind]) + '</span>' : '') + S.map(function (s) {
+          var S = H.shifts.filter(function (s) { return s.employee_id === e.id && s.day === d; }), a = absOn(e.id, d), of = offOn(e.id, d);
+          return '<td class="hr-cell' + (a ? ' is-abs' : '') + '"' + (edit ? ' data-hr="shift-add" data-emp="' + e.id + '" data-day="' + d + '"' : '') + '>' + (a ? '<span class="hr-abs" style="background:' + AUC[a.kind] + '">' + esc(AUS[a.kind]) + '</span>' : '') + (of ? '<button type="button" class="hr-off" data-hr="off-edit" data-id="' + of.id + '">Libre' + (of.note ? '<small>' + esc(of.note) + '</small>' : '') + '</button>' : '') + S.map(function (s) {
             return '<button type="button" class="hr-shift" data-hr="shift-edit" data-id="' + s.id + '">' + mins(s.start_min) + '–' + mins(s.end_min) + (s.area ? '<small>' + esc(s.area) + '</small>' : '') + '</button>';
           }).join('') + '</td>';
         }).join('') + '<td class="nowrap"><b>' + hrs(wm) + '</b>' + (w ? '<br><small class="' + (wm / 60 > w + 0.01 ? 'hr-over' : '') + '">de ' + dec(w, 1) + ' h' + (wm / 60 > w + 0.01 ? ' · +' + hrs(wm - w * 60) : '') + '</small>' : '') + '</td></tr>';
       }).join('') + '</tbody><tfoot><tr><th>Total</th>' + tot.map(function (x) { return '<td><b>' + hrs(x.m) + '</b><br><small>' + x.n + (x.n === 1 ? ' turno' : ' turnos') + '</small>' + (cost && x.c ? '<br><small>' + eur0(Math.round(x.c)) + '</small>' : '') + '</td>'; }).join('') + '<td><b>' + hrs(tot.reduce(function (n, x) { return n + x.m; }, 0)) + '</b>' + (cost ? '<br><small>' + eur0(Math.round(tot.reduce(function (n, x) { return n + x.c; }, 0))) + '</small>' : '') + '</td></tr></tfoot></table></div>' +
-      '<p class="ad-meta hr-note">' + (edit ? 'Pulsa en un día para añadir un turno, o en un turno para cambiarlo. ' : '') + 'El aviso en rojo marca más horas de las del contrato.' + (cost ? ' Bajo los totales se ve el coste previsto de personal.' : '') + '</p>';
+      '<p class="ad-meta hr-note">' + (edit ? 'Pulsa en un día para añadir un turno o ponerle día libre, o en un turno para cambiarlo. ' : '') + 'El aviso en rojo marca más horas de las del contrato.' + (cost ? ' Bajo los totales se ve el coste previsto de personal.' : '') + '</p>';
+  }
+  // ─── Borrador / enviado ─────────────────────────────────────────────
+  // Un horario (semana + equipo) es borrador hasta que se envía: mientras tanto el equipo no lo ve en su portal. Tras el envío, si se toca algo, avisa de los cambios sin comunicar.
+  function schedStatus(wk, E) {
+    var all = {}, st = { all: all, draft: [], sent: [], changed: [] }, end = addDays(wk, 6);
+    E.forEach(function (e) {
+      if (H.shifts.some(function (s) { return s.employee_id === e.id && s.day >= wk && s.day <= end; }) || H.off.some(function (o) { return o.employee_id === e.id && o.day >= wk && o.day <= end; })) all[e.area] = (all[e.area] || 0) + 1;
+    });
+    Object.keys(all).forEach(function (k) { var x = H.sends[wk + '|' + k]; (!x ? st.draft : x.changed_at ? st.changed : st.sent).push(k); });
+    return st;
+  }
+  function areaNames(l) { return l.map(function (k) { return AREAS[k] || k; }).join(', '); }
+  function schedBar(wk, E) {
+    if (!H.hasSched) return '';
+    var st = schedStatus(wk, E), n = Object.keys(st.all).length, edit = can('hr_edit');
+    if (!n) return '<div class="hr-sched"><span class="hr-tag gry">Sin horario</span><span class="ad-meta">Todavía no hay turnos ni días libres esta semana.</span></div>';
+    var chips = '';
+    if (st.draft.length) chips += tag('Borrador', 'amb') + ' <span class="ad-meta">el equipo aún no lo ve: ' + esc(areaNames(st.draft)) + '</span> ';
+    if (st.changed.length) chips += tag('Cambios sin avisar', 'red') + ' <span class="ad-meta">' + esc(areaNames(st.changed)) + '</span> ';
+    if (st.sent.length) chips += tag('Enviado', 'ok') + ' <span class="ad-meta">' + st.sent.map(function (k) { return esc(AREAS[k] || k) + ' (' + fmtDT(H.sends[wk + '|' + k].sent_at) + ')'; }).join(' · ') + '</span>';
+    var pend = st.draft.length + st.changed.length;
+    return '<div class="hr-sched">' + chips + '<span class="sk-sp"></span>' + (edit ? '<button type="button" class="ad-btn is-small' + (pend ? '' : ' is-ghost') + '" data-hr="sched-send">' + (pend ? 'Enviar horarios…' : 'Reenviar…') + '</button>' : '') + '</div>' +
+      (st.draft.length && edit ? '<p class="ad-meta hr-note">Es un borrador: puedes ir poniendo turnos y días libres con calma. Cuando esté todo bien, pulsa «Enviar horarios» y cada persona recibirá el suyo por email y lo verá en el portal del equipo.</p>' : '');
+  }
+  function callSched(week, area, notify) {
+    return api('hr_settings?select=key&limit=1').catch(function () { /* solo refresca la sesión */ }).then(function () {
+      var ses = A.session() || {};
+      return fetch(A.cfg.url + '/functions/v1/hr-schedule-email', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: A.cfg.anonKey, Authorization: 'Bearer ' + ses.access_token }, body: JSON.stringify({ week: week, area: area, notify: notify }) });
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok && d.ok, d: d }; }); }).catch(function () { return { ok: false, d: {} }; });
+  }
+  function sendSched() {
+    var wk = H.week, E0 = activeEmps(wk), E = H.tArea ? E0.filter(function (e) { return e.area === H.tArea; }) : E0, st = schedStatus(wk, E), keys = Object.keys(st.all);
+    if (!keys.length) { flash('No hay nada que enviar: esta semana no tiene turnos ni días libres.', 'error'); return; }
+    var end = addDays(wk, 6), canMail = can('hr_contracts');
+    function withSched(e) { return H.shifts.some(function (s) { return s.employee_id === e.id && s.day >= wk && s.day <= end; }) || H.off.some(function (o) { return o.employee_id === e.id && o.day >= wk && o.day <= end; }); }
+    var rows = keys.map(function (k) {
+      var P = E.filter(function (e) { return e.area === k && withSched(e); }), pend = st.draft.indexOf(k) >= 0 || st.changed.indexOf(k) >= 0;
+      var miss = canMail ? P.filter(function (e) { return !(e.crew_email || e.panel_email || (H.priv[e.id] || {}).email); }) : [];
+      return '<label class="hr-sendrow"><input type="checkbox" data-area="' + k + '"' + (pend ? ' checked' : '') + '><span><b>' + esc(AREAS[k] || k) + '</b> · ' + P.length + (P.length === 1 ? ' persona' : ' personas') + ' con horario' +
+        (st.changed.indexOf(k) >= 0 ? ' <em>(cambios sin avisar)</em>' : st.sent.indexOf(k) >= 0 ? ' <em>(ya enviado: se vuelve a avisar a todos)</em>' : '') +
+        (miss.length ? '<small>Sin email, no recibirán el aviso: ' + esc(miss.map(function (e) { return e.first_name; }).join(', ')) + '. Lo verán igualmente en el portal.</small>' : '') + '</span></label>';
+    }).join('');
+    modal('<h2 class="ad-sub">Enviar horarios de ' + esc(fmtD(wk)) + ' – ' + esc(fmtD(end)) + '</h2><p class="ad-meta">Cada persona recibe por email solo su semana, y a partir de ahora la ve en el portal del equipo.</p>' + rows +
+      '<label class="hr-sendrow"><input type="checkbox" id="scMail" checked><span><b>Avisar por email</b><small>Si lo quitas, el horario se publica en el portal pero nadie recibe email.</small></span></label>' +
+      '<p class="ad-meta" id="scMsg" role="status"></p><div class="sk-act"><button type="button" class="ad-btn" data-save>Enviar</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button></div>', function (m) {
+      var btn = m.querySelector('[data-save]'), msg = m.querySelector('#scMsg');
+      btn.addEventListener('click', function () {
+        var sel = [].slice.call(m.querySelectorAll('input[data-area]')).filter(function (i) { return i.checked; }).map(function (i) { return i.dataset.area; }), mail = m.querySelector('#scMail').checked;
+        if (!sel.length) { msg.textContent = 'Marca al menos un equipo.'; return; }
+        btn.disabled = true; msg.textContent = 'Enviando…';
+        var sent = 0, noMail = [], bad = [], first = Promise.resolve();
+        sel.forEach(function (k) {
+          first = first.then(function () { return callSched(wk, k, mail); }).then(function (r) {
+            if (r.ok) { sent += r.d.sent || 0; noMail = noMail.concat(r.d.no_email || []); bad = bad.concat(r.d.failed || []); }
+            else bad.push(AREAS[k] || k);
+          });
+        });
+        first.then(function () {
+          m.remove();
+          var t = (mail ? 'Enviado a ' + sent + (sent === 1 ? ' persona' : ' personas') + '. ' : 'Publicado en el portal del equipo. ') + (noMail.length ? 'Sin email: ' + noMail.join(', ') + '. ' : '') + (bad.length ? 'No se ha podido enviar a: ' + bad.join(', ') + '.' : '');
+          return reload().then(function () { flash(t.trim(), bad.length ? 'error' : 'ok'); });
+        }).catch(function (x) { btn.disabled = false; msg.textContent = ''; fail(x); });
+      });
+    });
+  }
+  // Día libre: una persona un día (o varios seguidos) sin turno. No cuenta horas ni coste.
+  function openOff(id, emp, day) {
+    var o = id ? byId(H.off, id) : null, d0 = o ? o.day : day, E = activeEmps(d0 || today());
+    modal('<h2 class="ad-sub">' + (o ? 'Día libre' : 'Poner día libre') + '</h2><div class="ad-grid"><label class="ad-field"><span>Persona</span><select id="ofEmp">' + E.map(function (e) { return '<option value="' + e.id + '"' + (e.id === (o ? o.employee_id : emp) ? ' selected' : '') + '>' + esc(ename(e)) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="ad-field"><span>' + (o ? 'Día' : 'Desde el día') + '</span><input id="ofDay" type="date" value="' + d0 + '"></label>' + (o ? '' : '<label class="ad-field"><span>Hasta el día (opcional)</span><input id="ofTo" type="date" value=""></label>') +
+      '<label class="ad-field"><span>Nota (opcional)</span><input id="ofNote" value="' + esc(o ? o.note : '') + '" placeholder="p. ej. Descanso semanal"></label></div>' +
+      '<p class="ad-meta">Marca que ese día no trabaja. Sale como «Libre» en el horario y en el portal del equipo.</p>' +
+      '<div class="sk-act"><button type="button" class="ad-btn" data-save>Guardar</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button>' + (o ? '<button type="button" class="ad-btn is-danger" data-del>Quitar</button>' : '') + '</div>', function (m) {
+      var g = function (k) { var el = m.querySelector('#' + k); return el ? el.value : ''; };
+      if (o) m.querySelector('[data-del]').addEventListener('click', function () { api('hr_days_off?id=eq.' + o.id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { m.remove(); return reload('Día libre quitado.'); }).catch(fail); });
+      m.querySelector('[data-save]').addEventListener('click', function () {
+        var emp2 = g('ofEmp'), from = g('ofDay'), to = g('ofTo') || from, note = g('ofNote').trim(); if (!emp2 || !from) { flash('Elige la persona y el día.', 'error'); return; }
+        if (to < from) { flash('El último día no puede ser anterior al primero.', 'error'); return; }
+        if (diff(from, to) > 30) { flash('Como mucho 31 días seguidos de una vez.', 'error'); return; }
+        var days = [], i; for (i = 0; i <= diff(from, to); i++) days.push(addDays(from, i));
+        var clash = days.filter(function (d) { return H.shifts.some(function (s) { return s.employee_id === emp2 && s.day === d; }); });
+        if (clash.length) { flash('Ya tiene turno el ' + fmtD(clash[0]) + (clash.length > 1 ? ' y ' + (clash.length - 1) + ' día(s) más' : '') + ': quítalo antes de ponerle día libre.', 'error'); return; }
+        var req = o ? api('hr_days_off?id=eq.' + o.id, { method: 'PATCH', body: { employee_id: emp2, day: from, note: note }, prefer: 'return=minimal' })
+          : api('hr_days_off?on_conflict=employee_id,day', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: days.map(function (d) { return { employee_id: emp2, day: d, note: note, created_by: me() }; }) });
+        req.then(function () { m.remove(); return reload(days.length > 1 && !o ? days.length + ' días libres puestos.' : 'Día libre guardado.'); }).catch(fail);
+      });
+    });
   }
   function shiftWarnings(emp, day, s, e, skipId) {
     var w = [], same = H.shifts.filter(function (x) { return x.employee_id === emp && x.day === day && x.id !== skipId; });
@@ -412,6 +506,7 @@
     var next = H.shifts.filter(function (x) { return x.employee_id === emp && x.day === addDays(day, 1) && x.id !== skipId; }).reduce(function (n, x) { return Math.min(n, x.start_min + 1440); }, 99999);
     if (next < 99999 && next - e < 720) w.push('Descansa menos de 12 horas hasta el turno del día siguiente.');
     var a = absOn(emp, day); if (a) w.push('Está de ' + AUS[a.kind].toLowerCase() + ' ese día.');
+    if (offOn(emp, day)) w.push('Lo tiene marcado como día libre ese día.');
     var dayMin = same.reduce(function (n, x) { return n + shiftMin(x); }, 0) + (e - s);
     if (dayMin > 540) w.push('Trabajaría ' + hrs(dayMin) + ' ese día: el máximo de jornada diaria es de 9 horas (salvo lo que diga el convenio).');
     var o = otInfo(emp, monday(day), e - s, skipId);
@@ -425,7 +520,7 @@
     modal('<h2 class="ad-sub">' + (s ? 'Cambiar turno' : 'Nuevo turno') + '</h2><div class="ad-grid"><label class="ad-field"><span>Persona</span><select id="shEmp">' + E.map(function (e) { return '<option value="' + e.id + '"' + (e.id === (s ? s.employee_id : emp) ? ' selected' : '') + '>' + esc(ename(e)) + '</option>'; }).join('') + '</select></label>' +
       '<label class="ad-field"><span>Día</span><input id="shDay" type="date" value="' + (s ? s.day : day) + '"></label><label class="ad-field"><span>Entrada</span><input id="shS" type="time" value="' + tm(st) + '"></label><label class="ad-field"><span>Salida</span><input id="shE" type="time" value="' + tm(en) + '"></label>' +
       '<label class="ad-field"><span>Zona / función</span><input id="shArea" value="' + esc(s ? s.area : '') + '" placeholder="p. ej. Terraza, Barra"></label><label class="ad-field"><span>Nota</span><input id="shNote" value="' + esc(s ? s.note : '') + '"></label></div><p class="ad-meta">Si la salida es antes que la entrada, el turno acaba al día siguiente.</p><div id="shOt" class="hr-ot" hidden></div>' +
-      '<div class="sk-act"><button type="button" class="ad-btn" data-save>Guardar</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button>' + (s ? '<button type="button" class="ad-btn is-danger" data-del>Quitar turno</button>' : '') + '</div>', function (m) {
+      '<div class="sk-act"><button type="button" class="ad-btn" data-save>Guardar</button><button type="button" class="ad-btn is-ghost" data-close>Cancelar</button>' + (s ? '<button type="button" class="ad-btn is-danger" data-del>Quitar turno</button>' : '<button type="button" class="ad-btn is-ghost" data-off>Poner día libre</button>') + '</div>', function (m) {
       var g = function (k) { return m.querySelector('#' + k).value; }, toM = function (v) { var p = v.split(':'); return +p[0] * 60 + +p[1]; };
       function liveOt() {
         var box = m.querySelector('#shOt'), a = toM(g('shS')), z = toM(g('shE')), d = g('shDay'); if (isNaN(a) || isNaN(z) || !d) { box.hidden = true; return; } if (z <= a) z += 1440;
@@ -434,6 +529,7 @@
         box.innerHTML = o.over > 0 ? '<b>' + hrs(o.over) + ' ' + esc(otWord(o)) + ' esta semana</b><span>Con este turno llegaría a ' + hrs(o.wm) + ' (contrato: ' + dec(o.w, 1) + ' h)' + (o.cost != null ? ' · coste ≈ ' + eur(Math.round(o.cost)) + ' (' + eur(Math.round(o.per)) + ' por hora)' : '') + '.</span>' : '<span>Esta semana: ' + hrs(o.wm) + ' de ' + dec(o.w, 1) + ' h de contrato.</span>';
       }
       ['shEmp', 'shDay', 'shS', 'shE'].forEach(function (k) { m.querySelector('#' + k).addEventListener('input', liveOt); m.querySelector('#' + k).addEventListener('change', liveOt); }); liveOt();
+      if (!s) m.querySelector('[data-off]').addEventListener('click', function () { var e0 = g('shEmp'), d0 = g('shDay'); m.remove(); openOff(null, e0, d0); });
       if (s) m.querySelector('[data-del]').addEventListener('click', function () { api('hr_shifts?id=eq.' + s.id, { method: 'DELETE', prefer: 'return=minimal' }).then(function () { m.remove(); return reload('Turno quitado.'); }).catch(fail); });
       m.querySelector('[data-save]').addEventListener('click', function () {
         var a = toM(g('shS')), z = toM(g('shE')); if (isNaN(a) || isNaN(z) || !g('shDay')) { flash('Revisa las horas.', 'error'); return; } if (z <= a) z += 1440;
@@ -445,17 +541,25 @@
     });
   }
   function copyWeek() {
-    var wk = H.week, from = addDays(wk, -7), made = [];
+    var wk = H.week, from = addDays(wk, -7), made = [], madeOff = [];
     activeEmps(wk).filter(function (e) { return !H.tArea || e.area === H.tArea; }).forEach(function (e) {
-      if (H.shifts.some(function (s) { return s.employee_id === e.id && s.day >= wk && s.day <= addDays(wk, 6); })) return;
+      if (H.shifts.some(function (s) { return s.employee_id === e.id && s.day >= wk && s.day <= addDays(wk, 6); }) || H.off.some(function (o) { return o.employee_id === e.id && o.day >= wk && o.day <= addDays(wk, 6); })) return;
       H.shifts.filter(function (s) { return s.employee_id === e.id && s.day >= from && s.day <= addDays(from, 6); }).forEach(function (s) {
         var d = addDays(wk, diff(from, s.day)); if (absOn(e.id, d)) return;
         made.push({ employee_id: e.id, day: d, start_min: s.start_min, end_min: s.end_min, area: s.area, note: s.note, created_by: me() });
       });
+      H.off.filter(function (o) { return o.employee_id === e.id && o.day >= from && o.day <= addDays(from, 6); }).forEach(function (o) {
+        var d = addDays(wk, diff(from, o.day)); if (absOn(e.id, d)) return;
+        madeOff.push({ employee_id: e.id, day: d, note: o.note, created_by: me() });
+      });
     });
-    if (!made.length) { flash('No hay nada que copiar: o la semana anterior está vacía o las personas ya tienen turnos esta semana.', 'error'); return; }
-    if (!confirm('Se ' + (made.length === 1 ? 'copia 1 turno' : 'copian ' + made.length + ' turnos') + ' de la semana anterior' + (H.tArea ? ' (solo ' + AREAS[H.tArea] + ')' : '') + ' (solo a quien no tiene turnos esta semana y no está ausente). ¿Seguir?')) return;
-    api('hr_shifts', { method: 'POST', body: made, prefer: 'return=minimal' }).then(function () { return reload(made.length + ' turnos copiados.'); }).catch(fail);
+    var n = made.length + madeOff.length;
+    if (!n) { flash('No hay nada que copiar: o la semana anterior está vacía o las personas ya tienen turnos esta semana.', 'error'); return; }
+    var what = made.length + (made.length === 1 ? ' turno' : ' turnos') + (madeOff.length ? ' y ' + madeOff.length + (madeOff.length === 1 ? ' día libre' : ' días libres') : '');
+    if (!confirm('Se copian ' + what + ' de la semana anterior' + (H.tArea ? ' (solo ' + AREAS[H.tArea] + ')' : '') + ' (solo a quien no tiene turnos esta semana y no está ausente). Quedan como borrador hasta que los envíes. ¿Seguir?')) return;
+    (made.length ? api('hr_shifts', { method: 'POST', body: made, prefer: 'return=minimal' }) : Promise.resolve())
+      .then(function () { return madeOff.length ? api('hr_days_off?on_conflict=employee_id,day', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: madeOff }) : null; })
+      .then(function () { return reload(what + ' copiados.'); }).catch(fail);
   }
 
   // ─── Vacaciones y ausencias ─────────────────────────────────────────
@@ -715,6 +819,8 @@
     else if (a === 'ot-factor') editOtFactor();
     else if (a === 'shift-edit') { e.stopPropagation(); openShift(x.dataset.id); }
     else if (a === 'shift-add') openShift(null, x.dataset.emp, x.dataset.day);
+    else if (a === 'off-edit') { e.stopPropagation(); openOff(x.dataset.id); }
+    else if (a === 'sched-send') sendSched();
     else if (a === 'mo') { H.month = monthAdd(H.month, +x.dataset.n); render(); }
     else if (a === 'abs-add') openAbs(null);
     else if (a === 'abs-edit') openAbs(x.dataset.id);

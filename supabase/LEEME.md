@@ -171,6 +171,12 @@ Cada compra tiene un **código secreto** (`bookings.ticket_token`, 32 caracteres
 - Hay que reflejarlo en la **política de privacidad** (encargados del tratamiento:
   Supabase y Brevo) antes de abrir las reservas al público.
 
+## Horarios: días libres y borradores (Personal → Turnos)
+Cada semana de cada equipo es **borrador** hasta que se envía: el equipo no ve esos turnos en roce.es/crew ni recibe email. «Enviar horarios» manda a cada persona su semana por email y la publica; si luego se cambia algo, el panel avisa de «Cambios sin avisar».
+- **Una vez**: ejecuta `supabase/hr_horarios.sql` en el SQL Editor (después de `hr.sql` y `crew.sql`). Crea `hr_days_off` (días libres) y `hr_schedule_sends` (qué semanas están enviadas) y actualiza `crew_shifts`. Lo que ya estaba puesto cuenta como enviado.
+- **Función** (Edge Function): publica `hr-schedule-email`. Usa `BREVO_API_KEY` y, opcional, `STOCK_MAIL_FROM`.
+- El quiosco de fichar (`hr_clock`) sigue mostrando el turno de hoy aunque sea borrador.
+
 ## Portal del equipo (roce.es/crew)
 Cada empleado entra con su email y su contraseña y ve **solo lo suyo**: turnos, vacaciones (y pide ausencias), documentos y nóminas.
 - **Una vez**: ejecuta `supabase/crew.sql` en el SQL Editor (después de `hr.sql` y `hr_ausencias_solicitud.sql`). Crea el almacén privado `crew-docs`, las tablas `hr_documents` y `hr_payslips` y las funciones `crew_*`.
