@@ -26,6 +26,12 @@ import urllib.request
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
+# En Windows se arranca sin ventana (pythonw): lo que iría a la pantalla se guarda en registro.log, que no crece sin límite.
+if sys.stdout is None:
+    _registro = os.path.join(AQUI, 'registro.log')
+    _grande = os.path.exists(_registro) and os.path.getsize(_registro) > 5_000_000
+    sys.stdout = sys.stderr = open(_registro, 'w' if _grande else 'a', buffering=1, encoding='utf-8')
+
 
 def leer_config():
     cfg = {}

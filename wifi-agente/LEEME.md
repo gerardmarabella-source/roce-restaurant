@@ -12,3 +12,12 @@ Debe estar en un ordenador del local **siempre encendido** y en la misma red que
 6. Solo entonces, en Omada: crear el portal «Portal externo» sobre la red `ROCE_Clientes` apuntando a `https://roce.es/wifi/`, con «pre-authentication access» a `roce.es` y `lhwmtknmjmhktpkcngyz.supabase.co`.
 
 Si el programa se para, quien conecte a `ROCE_Clientes` verá la página, pondrá el email y a los 20 s le saldrá un aviso de que tarda (el email sí queda guardado).
+
+## En un ordenador con Windows del local
+
+1. Copia esta carpeta entera (incluido `wifi-agente.env`, que lleva claves: bórrala del USB después) al ordenador.
+2. Si no tiene Python, instálalo desde python.org.
+3. Doble clic en `instalar-windows.bat`. Queda arrancando solo, sin ventana; el registro está en `%LOCALAPPDATA%\roce-wifi\registro.log`.
+4. Para quitarlo: Programador de tareas → «ROCE wifi» → Eliminar.
+
+El ordenador tiene que estar encendido, con la sesión iniciada y en la red del local (no en la de clientes).
