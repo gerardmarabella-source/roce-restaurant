@@ -1,0 +1,30 @@
+{
+  "name": "ROCE",
+  "legalName": "BRUNCH DINNER ETC. SL",
+  "url": "https://roce.es",
+  "street": "Gran Vía Marqués del Túria, 16",
+  "postalCode": "46005",
+  "city": "Valencia",
+  "region": "Valencia",
+  "country": "ES",
+  "district": "L'Eixample",
+  "lat": 39.465606,
+  "lng": -0.3713063,
+  "phone": "+34614073163",
+  "phoneText": "614 07 31 63",
+  "email": "reservas@roce.es",
+  "whatsapp": "34614073163",
+  "instagram": "https://www.instagram.com/somosroce/",
+  "maps": "https://maps.google.com/?cid=4953163419097483043",
+  "directions": "https://www.google.com/maps/dir/?api=1&destination=39.465606%2C-0.3713063",
+  "review": "https://g.page/r/CSPHw_3iK71EECA/review",
+  "app": "https://app.roce.es",
+  "reservas": "https://roce.es/reservas/#restaurant-cocktails",
+  "priceRange": "€€",
+  "hours": {
+    "coffee": {"days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "opens": "09:00", "closes": "20:00"},
+    "dinner": {"days": ["Wednesday", "Thursday", "Friday", "Saturday"], "opens": "20:00", "closes": "02:00"},
+    "lunchArrivals": ["13:00", "15:30"],
+    "dinnerArrivals": ["20:00", "22:30"]
+  }
+}

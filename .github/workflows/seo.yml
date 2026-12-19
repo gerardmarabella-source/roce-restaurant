@@ -1,0 +1,37 @@
+# Regenera las páginas públicas y las cartas en HTML cuando cambia la carta, y una vez al día
+# (precios y platos apagados de la app salen de la base de datos). Si una fuente falla, no se publica nada.
+name: Páginas y cartas (SEO)
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  push:
+    branches: [main]
+    paths: ['carta/carta-data.js', 'tools/seo/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: seo-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Generar
+        run: python3 tools/seo/build.py
+      - name: Publicar si ha cambiado algo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then echo "Sin cambios"; exit 0; fi
+          git config user.name "roce-seo-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Páginas y cartas actualizadas desde la fuente"
+          git push origin HEAD:main
+          # Los commits del bot no lanzan solos la publicación de Pages: se pide aquí.
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds"
