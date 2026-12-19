@@ -92,11 +92,7 @@
     menu_alquiler_link: { es: 'Alquila el espacio', en: 'Rent the space' },
     menu_eventos_title: { es: 'Eventos', en: 'Events' },
     cta_menu: { es: 'Carta', en: 'Menu' },
-    seo_about: { es: 'Brunch, restaurante y cócteles en Gran Vía Marqués del Túria, Valencia.', en: 'Brunch, restaurant and cocktails on Gran Vía Marqués del Túria, Valencia.' },
-    seo_brunch: { es: 'Brunch', en: 'Brunch' },
-    seo_rest: { es: 'Restaurante', en: 'Restaurant' },
-    seo_bar: { es: 'Cócteles y DJ', en: 'Cocktails & DJ' },
-    seo_where: { es: 'Cómo llegar', en: 'Find us' },
+    seo_more: { es: 'Más sobre ROCE', en: 'More about ROCE' },
     cta_reservar_mesa: { es: 'Reservar', en: 'Book' },
 
     // Newsletter (widget compartido, usado en home)

@@ -227,10 +227,6 @@
   .teaser-top::before { content: ""; position: absolute; z-index: -1; left: 50%; top: -1.6rem; width: min(125vw, 36rem); height: calc(100% + 3rem); transform: translateX(-50%); pointer-events: none;
     background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(5, 6, 8, 0.6) 0%, rgba(5, 6, 8, 0.44) 38%, rgba(5, 6, 8, 0.18) 66%, rgba(5, 6, 8, 0) 100%); }
   .teaser-h1 { margin: 0; line-height: 0; font-size: 1rem; }
-  /* Línea descriptiva y enlaces a las secciones, en el pie. */
-  .teaser-about { margin: 0 auto 0.3rem; padding: 0 1rem; max-width: 40rem; font-size: 0.72rem; line-height: 1.4; color: rgba(236, 231, 221, 0.7); }
-  .teaser-sections { margin-bottom: 0.45rem; font-size: 0.8rem; }
-  .teaser-footer .teaser-sections a { color: var(--cream); display: inline-block; padding: 0.15rem 0; }
   .teaser-top .lockup { filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.5)); }
   .teaser-top .lockup {
     width: clamp(220px, 32vw, 380px);
@@ -657,10 +653,8 @@
         <button type="button" data-lang="es">ES</button>
         <button type="button" data-lang="en">EN</button>
       </div>
-      <p class="teaser-about" data-i18n="seo_about">Brunch, restaurante y cócteles en Gran Vía Marqués del Túria, Valencia.</p>
-      <nav class="teaser-sections" aria-label="Secciones"><a href="/brunch-valencia/" data-en="/en/brunch-valencia/" data-i18n="seo_brunch">Brunch</a> · <a href="/restaurante-valencia/" data-en="/en/restaurant-valencia/" data-i18n="seo_rest">Restaurante</a> · <a href="/cocteleria-valencia/" data-en="/en/cocktail-bar-valencia/" data-i18n="seo_bar">Cócteles y DJ</a> · <a href="/contacto/" data-en="/en/contact/" data-i18n="seo_where">Cómo llegar</a></nav>
       <div class="teaser-footer-minor"><a href="/reservas/#alquila-el-espacio" data-i18n="menu_alquiler_link">Alquila el espacio</a></div>
-      <a href="/aviso-legal.html" data-i18n="footer_legal">Aviso legal</a> · <a href="/terminos.html" data-i18n="footer_terms">Términos y condiciones</a> · <a href="/cookies.html" data-i18n="footer_cookies">Cookies</a> · <a href="/privacidad.html" data-i18n="footer_privacy">Política de privacidad</a>
+      <a href="/aviso-legal.html" data-i18n="footer_legal">Aviso legal</a> · <a href="/terminos.html" data-i18n="footer_terms">Términos y condiciones</a> · <a href="/cookies.html" data-i18n="footer_cookies">Cookies</a> · <a href="/privacidad.html" data-i18n="footer_privacy">Política de privacidad</a> · <a href="/sobre-roce/" id="aboutLink" data-i18n="seo_more">Más sobre ROCE</a>
     </div>
   </div>
 </div>
@@ -837,11 +831,10 @@
 </script>
 
 <script>
-  // Los enlaces del pie siguen el idioma elegido: cada sección tiene su página en español y en inglés.
+  // El enlace del pie sigue el idioma elegido: la página existe en español y en inglés.
   (function () {
-    var links = [].slice.call(document.querySelectorAll('.teaser-sections a'));
-    links.forEach(function (a) { a.dataset.es = a.getAttribute('href'); });
-    function paint() { var en = window.ROCE_I18N && window.ROCE_I18N.getLang() === 'en'; links.forEach(function (a) { a.href = en ? a.dataset.en : a.dataset.es; }); }
+    var a = document.getElementById('aboutLink');
+    function paint() { a.href = window.ROCE_I18N && window.ROCE_I18N.getLang() === 'en' ? '/en/about/' : '/sobre-roce/'; }
     document.addEventListener('roce:lang', paint); paint();
   })();
 </script>
