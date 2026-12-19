@@ -1,39 +1,13 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<!-- Pantalla de entrada (solo la primera vez que se abre una página de ROCE en este dispositivo): fondo negro con el logo centrado hasta que carga la web. -->
-<style id="roceSplashCss">html.splash-on,html.splash-on body{background:#0a0a0a!important}html.splash-on::before{content:"";position:fixed;top:-100px;right:-20px;bottom:-100px;left:-20px;z-index:2147483647;background:#0a0a0a url(/assets/logo/roce-horizontal-white.svg) center / min(56vw,280px) auto no-repeat;transition:opacity .5s ease}html.splash-out::before{opacity:0;pointer-events:none}html.splash-on{overflow:hidden}@media (prefers-reduced-motion:reduce){html.splash-on::before{transition:none}}</style>
-<script>(function(){var d=document.documentElement;try{if(localStorage.getItem('roce_splash'))return;localStorage.setItem('roce_splash','1')}catch(e){return}d.classList.add('splash-on');var t0=Date.now(),done=0;function out(){if(done)return;done=1;setTimeout(function(){d.classList.add('splash-out');setTimeout(function(){d.classList.remove('splash-on','splash-out')},550)},Math.max(0,700-(Date.now()-t0)))}if(document.readyState==='complete')out();else addEventListener('load',out);setTimeout(out,3500)})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="format-detection" content="telephone=no, address=no, email=no, date=no">
 <title>Coffee, Bakery &amp; Kitchen — ROCE</title>
-<meta name="description" content="ROCE Coffee, Bakery &amp; Kitchen en Valencia (Marqués del Túria 16). Brunch, café y cocina todos los días de 9:00 a 20:00. Pide desde la app.">
-<link rel="canonical" href="https://roce.es/coffee-bakery-kitchen/">
-<meta property="og:title" content="Coffee, Bakery &amp; Kitchen — ROCE">
-<meta property="og:description" content="ROCE Coffee, Bakery &amp; Kitchen en Valencia (Marqués del Túria 16). Brunch, café y cocina todos los días de 9:00 a 20:00. Pide desde la app.">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="icon" type="image/png" href="/assets/meta/favicon-32.png" sizes="32x32">
-<link rel="apple-touch-icon" href="/assets/meta/apple-touch-icon.png">
-<link rel="stylesheet" href="/styles.css?v=80">
-<script src="/brand.js?v=1" defer></script>
-<link rel="stylesheet" href="/botones.css?v=6">
+<!-- Esta página se ha unido a /brunch-valencia/ (mismo contenido, ampliado). Se mantiene el enlace antiguo. -->
+<link rel="canonical" href="https://roce.es/brunch-valencia/">
+<meta http-equiv="refresh" content="0; url=/brunch-valencia/">
+<script>location.replace('/brunch-valencia/' + location.search);</script>
 </head>
-<body>
-
-<header class="topbar">
-  <a href="/" aria-label="ROCE — inicio"><img class="nav-logo" src="/assets/logo/roce-horizontal-black.svg" alt="ROCE"></a>
-</header>
-
-<main class="legal-wrapper">
-  <h1>Coffee, Bakery &amp; Kitchen</h1>
-  <p>Brunch, café y cocina en la planta baja de ROCE.</p>
-  <h2>Horario</h2>
-  <p>Todos los días, de 9:00 a 20:00.</p>
-  <h2>Dónde estamos</h2>
-  <p>Marqués del Túria 16, Valencia.</p>
-  <p><a class="nav-cta" href="https://app.roce.es">Pide desde la app</a></p>
-  <p><a href="/">Restaurant &amp; Cocktails: reserva tu mesa &rarr;</a></p>
-</main>
-</body>
+<body><p><a href="/brunch-valencia/">Brunch, café y bakery en ROCE</a></p></body>
 </html>

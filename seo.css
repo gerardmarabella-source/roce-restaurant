@@ -1,0 +1,70 @@
+/* Páginas de contenido (generadas por tools/seo): misma letra, mismos colores y botones cuadrados que roce.es.
+   Día = blanco con letras negras; noche = negro con letras crema, como en Reservas. */
+body.seo { margin: 0; font-family: var(--body); -webkit-text-size-adjust: 100%; }
+body.seo.is-day { background: var(--white); color: var(--black); --rule: rgba(10, 10, 10, 0.18); --soft: rgba(10, 10, 10, 0.66); }
+body.seo.is-night { background: var(--black); color: var(--cream); --rule: rgba(236, 231, 221, 0.22); --soft: rgba(236, 231, 221, 0.68); }
+.seo *, .seo *::before, .seo *::after { box-sizing: border-box; }
+.seo a { color: inherit; }
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 1rem; top: 1rem; z-index: 10; background: #fff; color: #0a0a0a; padding: 0.6rem 1rem; }
+
+.sh { display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: 0.9rem; max-width: 1080px; margin: 0 auto; padding: 1.1rem 1.25rem 0.9rem; border-bottom: 1px solid var(--rule); }
+.sh-logo img { display: block; height: 28px; width: auto; }
+.sh-nav { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.2rem 1.15rem; font-family: var(--display); font-size: 0.82rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.sh-nav a { text-decoration: none; padding: 0.35rem 0; border-bottom: 2px solid transparent; }
+.sh-nav a[aria-current="page"], .sh-nav a:hover { border-bottom-color: currentColor; }
+
+.seo main { max-width: 860px; margin: 0 auto; padding: 2.6rem 1.25rem 4rem; }
+.seo h1 { font-family: var(--display); font-weight: 700; font-size: clamp(2.1rem, 7.4vw, 4.2rem); line-height: 0.95; letter-spacing: -0.02em; text-transform: uppercase; margin: 0 0 1.1rem; overflow-wrap: break-word; }
+.seo h2 { font-family: var(--display); font-weight: 700; font-size: clamp(1.25rem, 3.6vw, 1.6rem); text-transform: uppercase; letter-spacing: 0.01em; margin: 3rem 0 0.9rem; padding-top: 1.1rem; border-top: 2px solid currentColor; }
+.seo h3 { font-family: var(--display); font-weight: 700; font-size: 1.02rem; text-transform: uppercase; letter-spacing: 0.04em; margin: 1.8rem 0 0.5rem; }
+.seo p, .seo li, .seo td, .seo th, .seo address { font-size: 1rem; line-height: 1.6; }
+.seo .lead { font-size: clamp(1.08rem, 2.6vw, 1.3rem); line-height: 1.5; max-width: 40em; margin: 0 0 1.6rem; }
+.seo main > ul { padding-left: 1.1rem; }
+.seo address { font-style: normal; margin: 1rem 0; }
+
+.seo .cta { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.6rem 0; }
+.seo .cta.is-col { flex-direction: column; align-items: stretch; max-width: 26rem; }
+.seo .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.9rem; padding: 0.55rem 1.2rem; border: 2px solid currentColor; border-radius: 0; background: var(--fg-btn); font-family: var(--display); font-weight: 700; font-size: 0.86rem; letter-spacing: 0.05em; text-transform: uppercase; text-decoration: none; }
+body.seo.is-day .btn:not(.is-ghost) { background: var(--black); border-color: var(--black); color: var(--white); }
+body.seo.is-night .btn:not(.is-ghost) { background: var(--cream); border-color: var(--cream); color: var(--black); }
+.seo .sh-book { min-height: 2.4rem; padding: 0.3rem 0.95rem; }
+
+.ph { margin: 2rem 0; }
+.ph img { display: block; width: 100%; height: auto; }
+
+.menu-list { list-style: none; margin: 0; padding: 0; }
+.menu-list li { padding: 0.75rem 0; border-bottom: 1px solid var(--rule); }
+.menu-list .mi { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.menu-list h4 { margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.35; }
+.menu-list h4 small { font-weight: 400; color: var(--soft); }
+.menu-list .mp { flex: none; max-width: 48%; text-align: right; font-family: var(--display); font-weight: 700; }
+.menu-list p { margin: 0.2rem 0 0; font-size: 0.93rem; line-height: 1.45; color: var(--soft); }
+.menu-list p.mt { font-size: 0.8rem; }
+.menu-list li.mg { font-family: var(--display); font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); border: 0; padding-bottom: 0; }
+.seo .mnote { font-size: 0.86rem; color: var(--soft); }
+.seo .mset { font-family: var(--display); }
+
+.faq h3 { text-transform: none; letter-spacing: 0; font-size: 1.08rem; }
+.faq p { margin-top: 0; }
+.hours { width: 100%; border-collapse: collapse; }
+.hours th, .hours td { text-align: left; vertical-align: top; padding: 0.65rem 0.6rem 0.65rem 0; border-bottom: 1px solid var(--rule); }
+.map iframe { width: 100%; height: 340px; border: 0; filter: grayscale(1); }
+.events { list-style: none; padding: 0; }
+.events li { padding: 0.8rem 0; border-bottom: 1px solid var(--rule); }
+
+.sf { max-width: 1080px; margin: 0 auto; padding: 2rem 1.25rem 7rem; border-top: 1px solid var(--rule); }
+.sf nav { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; font-family: var(--display); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.sf nav a { text-decoration: none; padding: 0.3rem 0; }
+.sf address, .sf p { font-size: 0.86rem; color: var(--soft); }
+
+@media (min-width: 900px) {
+  .sh { grid-template-columns: auto 1fr auto; column-gap: 2rem; }
+  .sh-nav { grid-column: 2; grid-row: 1; justify-content: center; }
+  .sh-book { grid-column: 3; grid-row: 1; }
+}
+@media (max-width: 560px) {
+  .hours tr { display: block; padding: 0.6rem 0; border-bottom: 1px solid var(--rule); }
+  .hours th, .hours td { display: block; border: 0; padding: 0; }
+  .seo .cta .btn { flex: 1 1 100%; }
+}
