@@ -71,7 +71,6 @@
   .wf-menu { margin: 1.1rem 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
   .wf-menu a { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0.8rem 0; border-bottom: 1px solid var(--line); color: var(--paper); text-decoration: none; }
   .wf-menu b { font-family: var(--display); font-weight: 400; font-size: clamp(1.7rem, 8.5vw, 2.3rem); line-height: 1; letter-spacing: -0.01em; text-transform: uppercase; }
-  .wf-menu small { flex-shrink: 1; font-size: 0.78rem; text-align: right; color: var(--soft); }
   .wf-menu a:active { background: rgba(236, 231, 221, 0.08); }
   .wf-skip { display: block; margin-top: 1rem; text-align: center; font-size: 0.85rem; color: var(--soft); }
   [hidden] { display: none !important; }
@@ -125,11 +124,11 @@
       <h1 class="wf-title" data-i="done_title"></h1>
       <p class="wf-lead" data-i="done_t" style="margin-bottom: 0"></p>
       <ul class="wf-menu">
-        <li><a href="https://app.roce.es/"><b data-i="m_app"></b><small data-i="m_app_t"></small></a></li>
-        <li><a href="https://roce.es/#carta"><b data-i="m_carta"></b><small data-i="m_carta_t"></small></a></li>
-        <li><a href="https://roce.es/#carta-cocteles"><b data-i="m_cock"></b><small data-i="m_cock_t"></small></a></li>
-        <li><a href="https://roce.es/reservas/#restaurant-cocktails"><b data-i="m_res"></b><small data-i="m_res_t"></small></a></li>
-        <li><a href="https://roce.es/eventos/"><b data-i="m_ev"></b><small data-i="m_ev_t"></small></a></li>
+        <li><a href="https://app.roce.es/"><b data-i="m_app"></b></a></li>
+        <li><a href="https://roce.es/#carta"><b data-i="m_carta"></b></a></li>
+        <li><a href="https://roce.es/#carta-cocteles"><b data-i="m_cock"></b></a></li>
+        <li><a href="https://roce.es/reservas/#restaurant-cocktails"><b data-i="m_res"></b></a></li>
+        <li><a href="https://roce.es/eventos/"><b data-i="m_ev"></b></a></li>
       </ul>
       <a class="wf-skip" id="wfContinue" href="https://roce.es/" data-i="done_go"></a>
     </div>
@@ -161,9 +160,9 @@
       rules_4: 'Eres responsable del uso que hagas de la conexión.',
       legal: 'Responsable: BRUNCH DINNER ETC. SL. Finalidad: darte acceso a la wifi y, solo si lo marcas, enviarte novedades. Derechos: <a href="mailto:reservas@roce.es">reservas@roce.es</a>. Más información en la ' + PRIV + 'política de privacidad</a>.',
       done_title: '¡Dentro!', done_b: 'Conectado', done_t: 'Gracias y que lo disfrutes. Ya que estás aquí:', done_go: 'Seguir navegando',
-      m_app: 'Pedir', m_app_t: 'Brunch, bakery y coffee desde tu mesa', m_carta: 'Carta', m_carta_t: 'Restaurant & Cocktails', m_cock: 'Cócteles', m_cock_t: 'Lo que se bebe en ROCE', m_res: 'Reservar', m_res_t: 'Mesa para cenar', m_ev: 'Eventos', m_ev_t: 'Fiestas y noches',
+      m_app: 'Pedir', m_carta: 'Carta', m_cock: 'Cócteles', m_res: 'Reservar', m_ev: 'Eventos',
       e_email: 'Escribe un email válido.',
-      e_net: 'No hemos podido conectarte. Inténtalo de nuevo o pídele ayuda al equipo.', e_busy: 'Conectando…', e_slow: 'Tu email está guardado, pero el acceso tarda más de lo normal. Desconecta y vuelve a conectar la wifi Roce_Cliente, o pídele ayuda al equipo.',
+      e_net: 'No hemos podido conectarte. Inténtalo de nuevo o pídele ayuda al equipo.', e_busy: 'Conectando…', e_slow: 'No hemos podido darte acceso todavía. Vuelve a pulsar «Conectarme» o pídele ayuda al equipo.',
       typo: '¿Querías decir <button type="button" id="wfFix">{x}</button>?'
     },
     en: {
@@ -177,9 +176,9 @@
       rules_4: 'You are responsible for how you use the connection.',
       legal: 'Controller: BRUNCH DINNER ETC. SL. Purpose: giving you Wi-Fi access and, only if you tick it, sending you news. Rights: <a href="mailto:reservas@roce.es">reservas@roce.es</a>. More information in the ' + PRIV + 'privacy policy</a>.',
       done_title: "You're in!", done_b: 'Connected', done_t: 'Thank you and enjoy. While you are here:', done_go: 'Keep browsing',
-      m_app: 'Order', m_app_t: 'Brunch, bakery and coffee from your table', m_carta: 'Menu', m_carta_t: 'Restaurant & Cocktails', m_cock: 'Cocktails', m_cock_t: 'What we are drinking at ROCE', m_res: 'Book', m_res_t: 'A table for dinner', m_ev: 'Events', m_ev_t: 'Parties and nights',
+      m_app: 'Order', m_carta: 'Menu', m_cock: 'Cocktails', m_res: 'Book', m_ev: 'Events',
       e_email: 'Please enter a valid email.',
-      e_net: 'We could not connect you. Please try again or ask our team for help.', e_busy: 'Connecting…', e_slow: 'Your email is saved, but access is taking longer than usual. Turn Wi-Fi off and on again on Roce_Cliente, or ask our team for help.',
+      e_net: 'We could not connect you. Please try again or ask our team for help.', e_busy: 'Connecting…', e_slow: 'We could not get you online yet. Tap “Connect” again or ask our team for help.',
       typo: 'Did you mean <button type="button" id="wfFix">{x}</button>?'
     }
   };
@@ -259,19 +258,23 @@
     var btn = $('wfGo'), lbl = btn.querySelector('span'); btn.disabled = true; lbl.textContent = d.e_busy;
     function back() { btn.disabled = false; lbl.textContent = T[lang].go; }
     if (DEMO) { setTimeout(done, 400); return; }
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 12000);
     // Las condiciones se aceptan al pulsar «Conectarme» (el texto está justo debajo del botón): la función exige terms:true.
     fetch(cfg.url + '/functions/v1/wifi-portal', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey },
-      body: JSON.stringify({ email: email, lang: lang, terms: true, news: $('wfNews').checked, website: $('wfWeb').value, ctx: CTX })
+      body: JSON.stringify({ email: email, lang: lang, terms: true, news: $('wfNews').checked, website: $('wfWeb').value, ctx: CTX }),
+      signal: ctl ? ctl.signal : undefined
     }).then(function (r) {
+      clearTimeout(timer);
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (!r.ok || j.error) { back(); fail(j && j.error === 'email' ? T[lang].e_email : T[lang].e_net); return; }
         // Sin datos del controlador (p. ej. abierta desde un ordenador) no hay nada que esperar.
         if (!j.rid) { done(); return; }
         waitAccess(j.rid, back);
       });
-    }, function () { back(); fail(T[lang].e_net); });
+    }, function () { clearTimeout(timer); back(); fail(T[lang].e_net); });
   });
 
   paint();
