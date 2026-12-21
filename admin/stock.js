@@ -1983,6 +1983,16 @@
   // Abre la cámara o el selector de fotos. Con un pedido concreto lo precarga; sin él, busca el pedido pendiente que encaje.
   // Si la lectura falla se dice con una ventana (antes solo salía un aviso breve y parecía que el escáner «se cerraba sin más»).
   function scanFail(msg) { modal('<h2>No se ha podido leer el albarán</h2><p class="ad-msg is-error">' + esc(msg) + '</p><div class="ad-actions" style="display:flex;gap:0.5rem;margin-top:1rem"><button type="button" class="ad-btn" data-close>Entendido</button></div>'); }
+  // ¿Ese albarán o factura ya está registrado? Mismo número y mismo proveedor en una entrada que no esté anulada.
+  function dupEntry(res, selfId) {
+    var no = res && res.number ? String(res.number).trim().toLowerCase() : ''; if (!no) return null;
+    var sup = resolveSupplier(res);
+    return S.orders.filter(function (x) { return x.id !== selfId && x.status !== 'cancelado' && x.albaran_ref && String(x.albaran_ref).trim().toLowerCase() === no && (!sup || x.supplier_id === sup.id); })[0] || null;
+  }
+  function alreadyUploaded(res, d) {
+    var s = byId(S.sup, d.supplier_id);
+    modal('<h2>Ya está subido</h2><p class="ad-msg is-error"><b>La factura o albarán que intentas subir ya ha sido subido previamente.</b></p><p class="ad-meta">Nº ' + esc(res.number) + (s ? ' · ' + esc(s.name) : '') + ' · entrada del ' + fmtD(entDay(d)) + (d.albaran_cents != null ? ' · ' + eur(d.albaran_cents) : '') + '. No se ha registrado otra vez para no duplicar el stock. Si es otra entrega distinta con el mismo número, créala a mano con «Entrada sin pedido».</p><div class="ad-actions" style="display:flex;gap:0.5rem;margin-top:1rem"><button type="button" class="ad-btn" data-close>Entendido</button></div>');
+  }
   function scanAlbaran(order, fromModal, noOrder) {
     gatherPhotos(function (f) {
       var open = noOrder ? [] : S.orders.filter(function (o) { return o.status === 'aprobado' || o.status === 'enviado'; });
@@ -2011,6 +2021,8 @@
             if (w) w.remove();
             if (rr.err) { scanFail((N > 1 ? 'Albarán ' + (i + 1) + ' de ' + N + ': ' : '') + rr.err.message); step(i + 1); return; }
             var res = rr.res, o = order;
+            var dupO = dupEntry(res, order && order.id);
+            if (dupO) { alreadyUploaded(res, dupO); step(i + 1); return; }
             if (!o) {
               var best = null, bs = 0, open = noOrder ? [] : S.orders.filter(function (x) { return (x.status === 'aprobado' || x.status === 'enviado') && !used[x.id]; });
               open.forEach(function (x) { var sc = orderScore(res, x); if (sc > bs) { bs = sc; best = x; } }); o = best;
