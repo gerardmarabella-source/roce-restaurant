@@ -469,13 +469,14 @@
     if (c.o_payment_mode === 'card' && c.o_deposit_cents > 0 && !st.f_cardok) return show('e_card');
     st.busy = true; st.error = ''; render();
     // Si el pago falló después de crear la reserva, se reintenta el pago de esa misma reserva (no se crea otra).
+    if (window.roceTrack && !st.pending) window.roceTrack('start_reservation');
     var go = st.pending ? Promise.resolve({ o_status: 'pending', o_token: st.pending }) : rpc('book_table', {
       p_service: c.o_service, p_starts: c.o_starts_at, p_zone: c.o_zone, p_party: st.party,
       p_name: st.f_name.trim(), p_email: st.f_email.trim(), p_phone: st.f_phone.trim(), p_notes: (st.f_notes || '').trim(),
       p_lang: lang(), p_marketing: !!st.f_marketing, p_prescriber: st.pr || '', p_allergies: st.f_alyes ? (st.f_al || []) : []
     }).then(function (d) { return Array.isArray(d) ? d[0] : d; });
     go.then(function (row) {
-      if (row.o_status === 'confirmed') { location.href = '/reserva/?t=' + encodeURIComponent(row.o_token) + '&new=1'; return; }
+      if (row.o_status === 'confirmed') { if (window.roceTrack) window.roceTrack('reservation_completed'); location.href = '/reserva/?t=' + encodeURIComponent(row.o_token) + '&new=1'; return; }
       st.pending = row.o_token;
       return fn({ action: 'pay_table', token: row.o_token, lang: lang(), return_base: location.origin }).then(function (p) {
         var f = document.createElement('form');

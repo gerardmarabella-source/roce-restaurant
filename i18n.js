@@ -92,6 +92,7 @@
     menu_alquiler_link: { es: 'Alquila el espacio', en: 'Rent the space' },
     menu_eventos_title: { es: 'Eventos', en: 'Events' },
     cta_menu: { es: 'Carta', en: 'Menu' },
+    seo_more: { es: 'Más sobre ROCE', en: 'More about ROCE' },
     cta_reservar_mesa: { es: 'Reservar', en: 'Book' },
 
     // Newsletter (widget compartido, usado en home)
