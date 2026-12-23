@@ -75,9 +75,14 @@ class Omada:
         ctx = ssl.create_default_context()
         ctx.check_hostname = False          # el controlador usa un certificado propio; solo hablamos con la dirección del archivo de configuración
         ctx.verify_mode = ssl.CERT_NONE
-        self.op = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx),
-                                              urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        self.ctx = ctx
+        self._sesion_nueva()
         self.id = cfg['OMADA_ID']
+
+    def _sesion_nueva(self):
+        """Olvida las cookies y el token: la siguiente petición entra desde cero."""
+        self.op = urllib.request.build_opener(urllib.request.HTTPSHandler(context=self.ctx),
+                                              urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
         self.csrf = None
 
     def _pedir(self, metodo, ruta, cuerpo=None, cabeceras=None):
@@ -89,6 +94,7 @@ class Omada:
             return json.loads(r.read().decode() or '{}')
 
     def entrar(self):
+        self._sesion_nueva()
         if not self.id:
             self.id = self._pedir('GET', '/api/info')['result']['omadacId']
         r = self._pedir('POST', '/%s/api/v2/hotspot/login' % self.id,
@@ -108,6 +114,8 @@ class Omada:
                 r = self._pedir('POST', '/%s/api/v2/hotspot/extPortal/auth' % self.id, cuerpo, {'Csrf-Token': self.csrf})
             except urllib.error.HTTPError as e:
                 r = {'errorCode': -e.code, 'msg': 'HTTP %s' % e.code}
+            except ValueError:   # sesión caducada: el controlador contesta con una página en vez de datos
+                r = {'errorCode': -1, 'msg': 'el controlador no ha devuelto datos (sesión caducada)'}
             if r.get('errorCode') == 0:
                 return
             if intento == 1:
