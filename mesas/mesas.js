@@ -226,6 +226,23 @@
   function nightParty(date) { return evs.some(function (e) { return e.env === 'night' && e.date === date; }); }
   function zoneLabel(z) { return z === 'baja' ? t(nightParty(st.date) ? 'zone_baja_party' : 'zone_baja') : z === 'alta' ? t('zone_alta') : z; }
   function perkHas(pk, time) { return !!pk && (!pk.times || pk.times.indexOf(halfHour(time)) !== -1); }
+  // Nochevieja 2026: qué incluye cada modalidad, encima de las horas del 31.
+  var NYE = '2026-12-31';
+  function nyeHtml() {
+    if (st.date !== NYE) return '';
+    var en = lang() === 'en';
+    var card = function (name, price, lines) {
+      return '<div class="mz-nye-c"><div class="mz-nye-h"><b>' + esc(name) + '</b><span>' + esc(price) + '</span></div><ul>' + lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul></div>';
+    };
+    var menu = en ? 'Full-course menu: oyster, blue cheese bite, three starters, main course to choose (beef cheek or turbot), pre-dessert and dessert' : 'Menú completo: ostra, bomba de queso azul, tres entrantes, principal a elegir (carrillera o rodaballo), prepostre y postre';
+    var party = en ? 'Party until 3:30 included' : 'Fiesta hasta las 03:30 incluida';
+    return '<div class="mz-nye"><p class="mz-zone-h">' + (en ? 'New Year’s Eve at ROCE · prices per person' : 'Nochevieja en ROCE · precios por persona') + '</p>' +
+      card(en ? 'Dinner' : 'Cena', '90 €', [menu, en ? 'Open bar not included' : 'Sin barra libre', party]) +
+      card(en ? 'Dinner with open bar' : 'Cena con barra libre', '120 €', [en ? 'The same menu' : 'El mismo menú', en ? 'Open bar' : 'Con barra libre', party]) +
+      card(en ? 'Party only' : 'Solo fiesta', '25 €', [en ? 'No dinner. From 23:30, one drink included' : 'Sin cena. Desde las 23:30, con una copa']) +
+      '<p class="mz-nye-f"><a class="mz-wa" href="/eventos/">' + (en ? 'Party only: get your ticket' : 'Solo fiesta: consigue tu entrada') + '</a></p>' +
+      '<p class="mz-nye-f">' + (en ? 'To have dinner, choose a time below and tell us in the comments whether you want the open bar.' : 'Para cenar, elige hora aquí abajo y dinos en comentarios si quieres barra libre.') + '</p></div>';
+  }
   function firstNoteHtml() {
     if (!st.firstNote || st.firstNote !== st.date) return '';
     return '<p class="mz-first">' + ICON_CLOCK + '<span>' + esc(t('first_avail', { d: dateLabel(st.date) })) + '</span></p>';
@@ -325,6 +342,7 @@
   function fmtDur(m) { var h = Math.floor(m / 60), r = m % 60; return (h ? h + ' h' : '') + (h && r ? ' ' : '') + (r ? r + ' min' : ''); }
   function infoHtml(c) {
     if (!c.o_duration) return '';
+    if (st.date === NYE && c.o_service === 'night') return '<p class="mz-info">' + esc(t('info_grace', { g: c.o_grace || 15 })) + '</p>';
     var end = lang() === 'en' ? c.o_end_en : c.o_end_es;
     return '<p class="mz-info">' + esc(t('info_dur', { d: fmtDur(c.o_duration) })) + ' ' + esc(t('info_grace', { g: c.o_grace || 15 })) + (end ? ' ' + esc(end) : '') + '</p>';
   }
@@ -386,7 +404,7 @@
       '<button type="button" class="mz-pm' + (st.party >= MAX_PARTY ? ' is-max' : '') + '" data-party="1" aria-label="+">+</button></div><div class="mz-party-note"></div></section>';
     var date = '<section class="mz-step" id="mzStepDate"><div class="mz-sh"><span class="mz-label">' + esc(t('date')) + '</span>' + (st.date ? '<span class="mz-val">' + esc(shortDate(st.date).replace(/,/g, '')) + '</span>' : '') + '</div>' + calendarHtml() + '</section>';
     var time = '<section class="mz-step" id="mzStepTime"><div class="mz-sh"><span class="mz-label">' + esc(t('time')) + '</span>' + (st.chosen ? '<span class="mz-val">' + esc(st.chosen.o_time) + '</span>' : '') + '</div>' +
-      (st.date ? firstNoteHtml() + noticeHtml() : '') + slotsHtml() + '</section>';
+      (st.date ? nyeHtml() + firstNoteHtml() + noticeHtml() : '') + slotsHtml() + '</section>';
     var keepScroll = window.scrollY;
     root.innerHTML = barHtml() + '<div class="mz-cols"><div class="mz-col mz-col-a">' + party + date + '</div><div class="mz-col mz-col-b">' + time + formHtml() + '</div></div>';
     var slot = root.querySelector('.mz-party-note'); if (slot && gnEl) slot.appendChild(gnEl);

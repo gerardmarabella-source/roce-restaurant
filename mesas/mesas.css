@@ -201,3 +201,10 @@
 .mz-zone:hover { border-color: var(--mz-ink); background: var(--mz-fill2); }
 .mz-zone.is-on { background: var(--mz-ink); color: #0a0a0a; border-color: var(--mz-ink); font-weight: 700; }
 @media (max-width: 420px) { .mz-zones { grid-template-columns: 1fr; } }
+.mz-nye { margin: 0 0 1.4rem; }
+.mz-nye-c { border: 1px solid var(--mz-line2); padding: 0.85rem 0.95rem; margin-bottom: 0.5rem; }
+.mz-nye-h { display: flex; align-items: baseline; justify-content: space-between; gap: 0.8rem; text-transform: uppercase; }
+.mz-nye-h b { font-size: 0.92rem; letter-spacing: 0.04em; }
+.mz-nye-h span { font-size: 1.5rem; font-weight: 700; white-space: nowrap; }
+.mz-nye-c ul { margin: 0.45rem 0 0; padding: 0 0 0 1rem; font-size: 0.85rem; line-height: 1.45; color: var(--mz-soft); }
+.mz-nye-f { margin: 0.6rem 0 0; font-size: 0.85rem; line-height: 1.45; color: var(--mz-soft); }
