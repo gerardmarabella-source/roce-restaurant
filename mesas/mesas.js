@@ -244,10 +244,10 @@
       return '<button type="button" class="mz-nye-o' + (st.nye === k ? ' is-on' : '') + '" data-nye="' + k + '" aria-pressed="' + (st.nye === k) + '"><span><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></span><em>' + esc(price) + '</em></button>';
     };
     return '<div class="mz-nye"><p class="mz-zone-h">' + (en ? 'New Year’s Eve · choose your option' : 'Nochevieja · elige tu opción') + '</p>' +
-      opt('90', en ? 'Dinner' : 'Cena', '90 €', en ? 'Full menu, open bar not included' : 'Menú completo, sin barra libre') +
-      opt('120', en ? 'Dinner with open bar' : 'Cena con barra libre', '120 €', en ? 'Full menu with open bar' : 'Menú completo con barra libre') +
+      opt('90', en ? 'Dinner' : 'Cena', '90 €', en ? 'Full dinner, midnight grapes, party favours and party. No open bar' : 'Cena gastronómica, uvas, cotillón y fiesta. Sin barra libre') +
+      opt('120', en ? 'Dinner with open bar' : 'Cena con barra libre', '120 €', en ? 'Everything in the €90 option, plus open bar' : 'Todo lo de 90 € y además barra libre') +
       '<a class="mz-nye-party" href="/eventos/">' + (en ? 'Party only, no dinner · €25 with one drink, from 23:30' : 'Solo fiesta, sin cena · 25 € con una copa, desde las 23:30') + '</a>' +
-      '<p class="mz-nye-f">' + (en ? 'The party is included with your dinner, from 23:30.' : 'La fiesta va incluida con tu cena, desde las 23:30.') + '</p>' +
+      '<p class="mz-nye-f">' + (en ? 'Both options include midnight grapes, party favours and the party until 3:30 am.' : 'Las dos opciones incluyen uvas, cotillón y acceso a la fiesta hasta las 03:30.') + '</p>' +
       '<details class="mz-nye-menu"' + (nyeMenuOpen ? ' open' : '') + '><summary>' + (en ? 'See the menu' : 'Ver el menú') + '</summary><img src="/assets/nochevieja/menu.jpg" width="1080" height="1350" loading="lazy" alt="' + (en ? 'New Year’s Eve menu' : 'Menú de Nochevieja') + '"></details></div>';
   }
   document.addEventListener('click', function (e) {
@@ -375,7 +375,7 @@
     return '<div class="mz-stub" role="group" aria-label="' + esc(t('stub_h')) + '">' +
       '<div class="mz-stub-top"><button type="button" class="mz-stub-change" data-goto="mzStepDate">' + esc(t('change')) + '</button></div>' +
       '<p class="mz-stub-h">' + esc(t('stub_h')) + '</p><span class="mz-stub-sep"></span>' +
-      row(t('stub_day'), dateLabel(st.date).replace(/^./, function (ch) { return ch.toUpperCase(); })) + row(t('stub_time'), c.o_time) + row(t('stub_party'), partyLabel(st.party)) + (nyeNote(c) ? row(lang() === 'en' ? 'Menu' : 'Menú', nyeLabel(st.nye)) : '') + row(t('stub_where'), c.o_zone === 'baja' && c.o_service !== 'night-lunch' ? t('stub_where_baja') : t('stub_where_v')) + perkRow(c, row) + '</div>';
+      row(t('stub_day'), dateLabel(st.date).replace(/^./, function (ch) { return ch.toUpperCase(); })) + row(t('stub_time'), c.o_time) + row(t('stub_party'), partyLabel(st.party)) + (nyeNote(c) ? row(lang() === 'en' ? 'Menu' : 'Menú', nyeLabel(st.nye)) : '') + (st.date === NYE && c.o_service !== 'night-lunch' ? row(lang() === 'en' ? 'Included' : 'Incluye', lang() === 'en' ? 'Grapes, party favours and party until 3:30 am' : 'Uvas, cotillón y fiesta hasta las 03:30') : '') + row(t('stub_where'), c.o_zone === 'baja' && c.o_service !== 'night-lunch' ? t('stub_where_baja') : t('stub_where_v')) + perkRow(c, row) + '</div>';
   }
   function formHtml() {
     var c = st.chosen; if (!c) return '';
