@@ -146,6 +146,8 @@
       .then(function (rows) {
         if (my !== seq) return;
         st.grid = rows || []; st.slots = st.grid.filter(function (r) { return r.o_free; }); st.loading = false; render();
+        // Enlace de Nochevieja: aterriza directamente en las opciones de la cena.
+        if (st.land) { st.land = false; setTimeout(function () { var el = root.querySelector('.mz-nye'); if (el) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 80, behavior: 'smooth' }); }, 600); }
         if (!st.slots.length) { if (st.auto) { st.auto = false; goFirst(addDays(st.date, 0)).then(function (ok) { if (!ok) loadAlt(my); }); } else loadAlt(my); }
       })
       .catch(function () { if (my !== seq) return; st.grid = []; st.slots = []; st.loading = false; st.loadErr = true; render(); });
@@ -272,7 +274,10 @@
     var groups = {}, order = [];
     (st.grid || []).forEach(function (s) { if (!groups[s.o_ambience]) { groups[s.o_ambience] = []; order.push(s.o_ambience); } groups[s.o_ambience].push(s); });
     order.forEach(function (a) {
-      var rows = groups[a], dep = rows[0].o_deposit_cents, hrs = rows[0].o_free_hours, mode = rows[0].o_payment_mode;
+      var rows = groups[a];
+      // Quien llega por el enlace de Nochevieja viene a cenar: el 31 no se le enseñan las horas de comida.
+      if (st.direct && st.date === NYE) { var din = rows.filter(function (r) { return r.o_service !== 'night-lunch'; }); if (din.length) rows = din; }
+      var dep = rows[0].o_deposit_cents, hrs = rows[0].o_free_hours, mode = rows[0].o_payment_mode;
       if (!rows.some(function (r) { return r.o_free; }) && st.slots.length === 0 && order.length > 1) { /* se muestra igualmente para poder apuntarse */ }
       // Con un solo espacio (Restaurant & Cocktails) no se repite su nombre bajo el calendario: ya se dice arriba dónde se reserva.
       var gnote = (dep > 0 && mode === 'card' ? '' : dep > 0 ? esc(t('deposit_h', { m: money(dep) })) : esc(t('free_h'))), gname = order.length > 1 ? esc(t(a)) : '';
@@ -550,6 +555,7 @@
     if (qn >= 1 && qn <= MAX_PARTY) st.party = qn;
     if (/^\d{4}-\d{2}-\d{2}$/.test(qd || '') && qd >= todayStr() && qd <= addDays(todayStr(), DAYS_AHEAD)) {
       st.date = qd; var qdd = new Date(qd + 'T12:00:00Z'); st.month = { y: qdd.getUTCFullYear(), m: qdd.getUTCMonth() };
+      if (qd === NYE) st.direct = st.land = true;
       setTimeout(loadSlots, 0);
     }
   } catch (x) {}
