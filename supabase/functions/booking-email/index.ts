@@ -695,7 +695,9 @@ async function sendTableEmail(kind: "ok" | "pay" | "cancel" | "refund" | "charge
   const dep = Number(b.deposit_cents ?? 0);
   const until = b.hold_until ? new Intl.DateTimeFormat(t.locale, { timeZone: "Europe/Madrid", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(b.hold_until)) : "";
 
-  const durMin = Math.round((new Date(b.ends_at).getTime() - starts.getTime()) / 60000);
+  // Cena de Nochevieja 2026: no se anuncia duración de la mesa ni el cambio de planta.
+  const nye = b.ambience === "night" && new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(starts) === "2026-12-31" && Number(hm.slice(0, 2)) >= 18;
+  const durMin = nye ? 0 : Math.round((new Date(b.ends_at).getTime() - starts.getTime()) / 60000);
   const fmtD = (m: number) => { const h = Math.floor(m / 60), r = m % 60; return (h ? `${h} h` : "") + (h && r ? " " : "") + (r ? `${r} min` : ""); };
   let rows: string[][] = [[t.ref, b.ref], [t.date, day], [t.time, hm], [t.party, String(b.party)], ...(zone ? [[t.zone, zone]] : []), ...(dep > 0 ? [card ? [t.guarantee, t.guaranteeVal(money(dep))] : [t.deposit, money(dep)]] : []), ...(durMin > 0 ? [[t.duration, fmtD(durMin)]] : [])];
   if (card && (kind === "ok" || kind === "pay" || kind === "updated" || kind === "changed")) rows = rows.filter((r) => r[0] !== t.guarantee);   // la garantía se explica en «Política de cancelación», no como fila de importe
