@@ -226,6 +226,36 @@
   function nightParty(date) { return evs.some(function (e) { return e.env === 'night' && e.date === date; }); }
   function zoneLabel(z) { return z === 'baja' ? t(nightParty(st.date) ? 'zone_baja_party' : 'zone_baja') : z === 'alta' ? t('zone_alta') : z; }
   function perkHas(pk, time) { return !!pk && (!pk.times || pk.times.indexOf(halfHour(time)) !== -1); }
+  // Nochevieja 2026: qué incluye cada modalidad, encima de las horas del 31.
+  var NYE = '2026-12-31';
+  var nyeMenuOpen = false;
+  function nyeLabel(k) {
+    var en = lang() === 'en';
+    return k === '120' ? (en ? 'Dinner with open bar · €120' : 'Cena con barra libre · 120 €') : (en ? 'Dinner without open bar · €90' : 'Cena sin barra libre · 90 €');
+  }
+  // La opción elegida viaja en los comentarios de la reserva para que sala la vea.
+  function nyeNote(c) { return st.date === NYE && c.o_service !== 'night-lunch' && st.nye ? 'Nochevieja: ' + nyeLabel(st.nye) : ''; }
+  function nyeHtml() {
+    if (st.date !== NYE) return '';
+    var en = lang() === 'en';
+    var opt = function (k, name, price, sub) {
+      return '<button type="button" class="mz-nye-o' + (st.nye === k ? ' is-on' : '') + '" data-nye="' + k + '" aria-pressed="' + (st.nye === k) + '"><span><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></span><em>' + esc(price) + '</em></button>';
+    };
+    return '<div class="mz-nye"><p class="mz-zone-h">' + (en ? 'New Year’s Eve · choose your option' : 'Nochevieja · elige tu opción') + '</p>' +
+      opt('90', en ? 'Dinner' : 'Cena', '90 €', en ? 'Full menu, open bar not included' : 'Menú completo, sin barra libre') +
+      opt('120', en ? 'Dinner with open bar' : 'Cena con barra libre', '120 €', en ? 'Full menu with open bar' : 'Menú completo con barra libre') +
+      '<a class="mz-nye-party" href="/eventos/">' + (en ? 'Party only, no dinner · €25 with one drink, from 23:30' : 'Solo fiesta, sin cena · 25 € con una copa, desde las 23:30') + '</a>' +
+      '<p class="mz-nye-f">' + (en ? 'The party is included with your dinner, from 23:30.' : 'La fiesta va incluida con tu cena, desde las 23:30.') + '</p>' +
+      '<details class="mz-nye-menu"' + (nyeMenuOpen ? ' open' : '') + '><summary>' + (en ? 'See the menu' : 'Ver el menú') + '</summary><img src="/assets/nochevieja/menu.jpg" width="1080" height="1350" loading="lazy" alt="' + (en ? 'New Year’s Eve menu' : 'Menú de Nochevieja') + '"></details></div>';
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    if (e.target.closest('.mz-nye-menu summary')) { nyeMenuOpen = !e.target.closest('details').open; return; }
+    var o = e.target.closest('[data-nye]'); if (!o) return;
+    keepForm(); st.nye = o.getAttribute('data-nye'); render();
+    var m = root.querySelectorAll('.mz-meal'); var el = m[m.length - 1];
+    if (el && !st.chosen) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 80, behavior: 'smooth' });
+  });
   function firstNoteHtml() {
     if (!st.firstNote || st.firstNote !== st.date) return '';
     return '<p class="mz-first">' + ICON_CLOCK + '<span>' + esc(t('first_avail', { d: dateLabel(st.date) })) + '</span></p>';
@@ -272,7 +302,7 @@
         }
         rows.filter(function (r) { return r.o_service === sv && (sv === 'night-lunch' || !st.zone || r.o_zone === st.zone || rows.filter(function (q) { return q.o_service === sv && q.o_zone === st.zone; }).length === 0); }).forEach(function (s) {
           if (s.o_free) h += '<button type="button" class="mz-slot' + (pkStar && perkHas(pk, s.o_time) ? ' is-perk' : '') + (st.chosen && st.chosen.o_starts_at === s.o_starts_at && st.chosen.o_zone === s.o_zone ? ' is-on' : '') + '" data-start="' + esc(s.o_starts_at) + '" data-zone="' + esc(s.o_zone) + '" aria-pressed="' + (st.chosen && st.chosen.o_starts_at === s.o_starts_at && st.chosen.o_zone === s.o_zone ? 'true' : 'false') + '"><span>' + esc(s.o_time) + '</span>' + (st.chosen && st.chosen.o_starts_at === s.o_starts_at && st.chosen.o_zone === s.o_zone ? ICON_CHECK : '') + (pkStar && perkHas(pk, s.o_time) ? ICON_STAR : '') + '</button>';
-          else h += '<button type="button" class="mz-slot is-full" data-wl="' + esc(s.o_time) + '" data-amb="' + esc(s.o_ambience) + '" title="' + esc(t('wl_cta')) + '"><span>' + esc(s.o_time) + '</span><small>' + esc(t('full')) + '</small></button>';
+          else h += '<button type="button" class="mz-slot is-full" data-wl="' + esc(s.o_time) + '" data-amb="' + esc(s.o_ambience) + '" title="' + esc(t('wl_cta')) + '"><span>' + esc(s.o_time) + '</span><small>' + esc(st.date === NYE ? (lang() === 'en' ? 'No room for ' : 'Sin hueco para ') + st.party : t('full')) + '</small></button>';
         });
       });
       h += '</div>' + (dep > 0 && mode === 'card' ? '' : dep > 0 ? '<p class="mz-note">' + esc(t('deposit_free_until', { h: hrs })) + '</p>' : '') + '</div>';
@@ -325,6 +355,7 @@
   function fmtDur(m) { var h = Math.floor(m / 60), r = m % 60; return (h ? h + ' h' : '') + (h && r ? ' ' : '') + (r ? r + ' min' : ''); }
   function infoHtml(c) {
     if (!c.o_duration) return '';
+    if (st.date === NYE && c.o_service === 'night') return '<p class="mz-info">' + esc(t('info_grace', { g: c.o_grace || 15 })) + '</p>';
     var end = lang() === 'en' ? c.o_end_en : c.o_end_es;
     return '<p class="mz-info">' + esc(t('info_dur', { d: fmtDur(c.o_duration) })) + ' ' + esc(t('info_grace', { g: c.o_grace || 15 })) + (end ? ' ' + esc(end) : '') + '</p>';
   }
@@ -339,7 +370,7 @@
     return '<div class="mz-stub" role="group" aria-label="' + esc(t('stub_h')) + '">' +
       '<div class="mz-stub-top"><button type="button" class="mz-stub-change" data-goto="mzStepDate">' + esc(t('change')) + '</button></div>' +
       '<p class="mz-stub-h">' + esc(t('stub_h')) + '</p><span class="mz-stub-sep"></span>' +
-      row(t('stub_day'), dateLabel(st.date).replace(/^./, function (ch) { return ch.toUpperCase(); })) + row(t('stub_time'), c.o_time) + row(t('stub_party'), partyLabel(st.party)) + row(t('stub_where'), c.o_zone === 'baja' && c.o_service !== 'night-lunch' ? t('stub_where_baja') : t('stub_where_v')) + perkRow(c, row) + '</div>';
+      row(t('stub_day'), dateLabel(st.date).replace(/^./, function (ch) { return ch.toUpperCase(); })) + row(t('stub_time'), c.o_time) + row(t('stub_party'), partyLabel(st.party)) + (nyeNote(c) ? row(lang() === 'en' ? 'Menu' : 'Menú', nyeLabel(st.nye)) : '') + row(t('stub_where'), c.o_zone === 'baja' && c.o_service !== 'night-lunch' ? t('stub_where_baja') : t('stub_where_v')) + perkRow(c, row) + '</div>';
   }
   function formHtml() {
     var c = st.chosen; if (!c) return '';
@@ -386,7 +417,7 @@
       '<button type="button" class="mz-pm' + (st.party >= MAX_PARTY ? ' is-max' : '') + '" data-party="1" aria-label="+">+</button></div><div class="mz-party-note"></div></section>';
     var date = '<section class="mz-step" id="mzStepDate"><div class="mz-sh"><span class="mz-label">' + esc(t('date')) + '</span>' + (st.date ? '<span class="mz-val">' + esc(shortDate(st.date).replace(/,/g, '')) + '</span>' : '') + '</div>' + calendarHtml() + '</section>';
     var time = '<section class="mz-step" id="mzStepTime"><div class="mz-sh"><span class="mz-label">' + esc(t('time')) + '</span>' + (st.chosen ? '<span class="mz-val">' + esc(st.chosen.o_time) + '</span>' : '') + '</div>' +
-      (st.date ? firstNoteHtml() + noticeHtml() : '') + slotsHtml() + '</section>';
+      (st.date ? nyeHtml() + firstNoteHtml() + noticeHtml() : '') + slotsHtml() + '</section>';
     var keepScroll = window.scrollY;
     root.innerHTML = barHtml() + '<div class="mz-cols"><div class="mz-col mz-col-a">' + party + date + '</div><div class="mz-col mz-col-b">' + time + formHtml() + '</div></div>';
     var slot = root.querySelector('.mz-party-note'); if (slot && gnEl) slot.appendChild(gnEl);
@@ -471,7 +502,7 @@
     // Si el pago falló después de crear la reserva, se reintenta el pago de esa misma reserva (no se crea otra).
     var go = st.pending ? Promise.resolve({ o_status: 'pending', o_token: st.pending }) : rpc('book_table', {
       p_service: c.o_service, p_starts: c.o_starts_at, p_zone: c.o_zone, p_party: st.party,
-      p_name: st.f_name.trim(), p_email: st.f_email.trim(), p_phone: st.f_phone.trim(), p_notes: (st.f_notes || '').trim(),
+      p_name: st.f_name.trim(), p_email: st.f_email.trim(), p_phone: st.f_phone.trim(), p_notes: [nyeNote(c), (st.f_notes || '').trim()].filter(Boolean).join(' · '),
       p_lang: lang(), p_marketing: !!st.f_marketing, p_prescriber: st.pr || '', p_allergies: st.f_alyes ? (st.f_al || []) : []
     }).then(function (d) { return Array.isArray(d) ? d[0] : d; });
     go.then(function (row) {
