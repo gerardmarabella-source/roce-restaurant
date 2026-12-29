@@ -103,7 +103,7 @@ window.ROCE_CARTA = (function () {
     /* Menú de Nochevieja 2026 (PDF «MENU NOCHEVIEJA A5»). La pestaña se oculta sola a partir de «until». Sin alérgenos: el PDF no los trae. */
     { id: 'nochevieja', title: 't-nochevieja', tone: 'nochevieja', until: '2027-01-01', label: { es: 'Nochevieja', en: 'New Year’s Eve' },
       prices: [ { n: '90', es: 'Sin bebida', en: 'Without drinks' }, { n: '120', es: 'Con barra libre', en: 'With open bar' } ],
-      note: { es: 'Consulta los alérgenos con nuestro equipo.', en: 'Please ask our team about allergens.' },
+      note: { es: 'Las dos opciones incluyen uvas, cotillón y fiesta hasta las 03:30. Consulta los alérgenos con nuestro equipo.', en: 'Both options include midnight grapes, party favours and the party until 3:30 am. Please ask our team about allergens.' },
       wa: { es: 'Hola, quiero reservar mesa para la cena de Nochevieja.', en: 'Hi, I would like to book a table for the New Year’s Eve dinner.' },
       sections: [
       { h: 'nv-bienvenida', t: 'Bienvenida', items: [

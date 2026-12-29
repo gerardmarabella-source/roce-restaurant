@@ -700,6 +700,7 @@ async function sendTableEmail(kind: "ok" | "pay" | "cancel" | "refund" | "charge
   const durMin = nye ? 0 : Math.round((new Date(b.ends_at).getTime() - starts.getTime()) / 60000);
   const fmtD = (m: number) => { const h = Math.floor(m / 60), r = m % 60; return (h ? `${h} h` : "") + (h && r ? " " : "") + (r ? `${r} min` : ""); };
   let rows: string[][] = [[t.ref, b.ref], [t.date, day], [t.time, hm], [t.party, String(b.party)], ...(zone ? [[t.zone, zone]] : []), ...(dep > 0 ? [card ? [t.guarantee, t.guaranteeVal(money(dep))] : [t.deposit, money(dep)]] : []), ...(durMin > 0 ? [[t.duration, fmtD(durMin)]] : [])];
+  if (nye && (kind === "ok" || kind === "pay" || kind === "updated" || kind === "changed")) rows.push(t.locale === "en-GB" ? ["Included", "Midnight grapes, party favours and party until 3:30 am"] : ["Incluye", "Uvas, cotillón y fiesta hasta las 03:30"]);
   if (card && (kind === "ok" || kind === "pay" || kind === "updated" || kind === "changed")) rows = rows.filter((r) => r[0] !== t.guarantee);   // la garantía se explica en «Política de cancelación», no como fila de importe
   let title = t.okTitle, intro: string = t.okIntro, subject = t.okSubject(amb, when), extra = "", button = btnHtml(page, t.manageBtn);
   if (kind === "grow") {
