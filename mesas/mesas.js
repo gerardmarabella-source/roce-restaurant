@@ -245,7 +245,7 @@
       opt('90', en ? 'Dinner' : 'Cena', '90 €', en ? 'Full menu, open bar not included' : 'Menú completo, sin barra libre') +
       opt('120', en ? 'Dinner with open bar' : 'Cena con barra libre', '120 €', en ? 'Full menu with open bar' : 'Menú completo con barra libre') +
       '<a class="mz-nye-party" href="/eventos/">' + (en ? 'Party only, no dinner · €25 with one drink, from 23:30' : 'Solo fiesta, sin cena · 25 € con una copa, desde las 23:30') + '</a>' +
-      '<p class="mz-nye-f mz-nye-pend">' + (en ? 'To be confirmed: party until 3:30 AM included with dinner' : 'Por confirmar: fiesta hasta las 03:30 incluida con la cena') + '</p>' +
+      '<p class="mz-nye-f">' + (en ? 'The party is included with your dinner, from 23:30.' : 'La fiesta va incluida con tu cena, desde las 23:30.') + '</p>' +
       '<details class="mz-nye-menu"' + (nyeMenuOpen ? ' open' : '') + '><summary>' + (en ? 'See the menu' : 'Ver el menú') + '</summary><img src="/assets/nochevieja/menu.jpg" width="1080" height="1350" loading="lazy" alt="' + (en ? 'New Year’s Eve menu' : 'Menú de Nochevieja') + '"></details></div>';
   }
   document.addEventListener('click', function (e) {
