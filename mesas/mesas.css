@@ -202,10 +202,14 @@
 .mz-zone.is-on { background: var(--mz-ink); color: #0a0a0a; border-color: var(--mz-ink); font-weight: 700; }
 @media (max-width: 420px) { .mz-zones { grid-template-columns: 1fr; } }
 .mz-nye { margin: 0 0 1.4rem; }
-.mz-nye-c { border: 1px solid var(--mz-line2); padding: 0.8rem 0.95rem; }
-.mz-nye-h { display: flex; align-items: baseline; justify-content: space-between; gap: 0.8rem; text-transform: uppercase; margin-bottom: 0.25rem; }
-.mz-nye-h b { font-size: 0.92rem; letter-spacing: 0.04em; }
-.mz-nye-h span { font-size: 1.5rem; font-weight: 700; white-space: nowrap; }
+.mz-nye-o { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.8rem; margin-bottom: 0.5rem; padding: 0.9rem 0.95rem; border: 1px solid var(--mz-line2); border-radius: 0; background: var(--mz-fill); color: var(--mz-ink); font-family: var(--display); text-align: left; cursor: pointer; }
+.mz-nye-o b { display: block; font-size: 0.92rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.mz-nye-o small { display: block; margin-top: 0.2rem; font-size: 0.8rem; opacity: 0.7; }
+.mz-nye-o em { font-style: normal; font-weight: 700; font-size: 1.5rem; white-space: nowrap; }
+.mz-nye-o.is-on { background: var(--mz-ink); border-color: var(--mz-ink); color: #0a0a0a; }
+.mz-nye-party { display: block; margin: 0.2rem 0 0; padding: 0.6rem 0.95rem; border: 1px dashed var(--mz-line); color: var(--mz-soft); font-size: 0.8rem; line-height: 1.4; text-decoration: none; }
 .mz-nye-f { margin: 0.6rem 0 0; font-size: 0.85rem; line-height: 1.45; color: var(--mz-soft); }
 .mz-nye-pend { color: #ffd2c8; }
-.mz-nye-go { display: block; width: 100%; margin-top: 0.6rem; padding: 1rem; border: 0; border-radius: 0; background: var(--mz-ink); color: #0a0a0a; font: 700 0.95rem var(--display); text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+.mz-nye-menu { margin-top: 0.7rem; }
+.mz-nye-menu summary { cursor: pointer; text-decoration: underline; font-size: 0.9rem; }
+.mz-nye-menu img { display: block; width: 100%; height: auto; margin-top: 0.7rem; }

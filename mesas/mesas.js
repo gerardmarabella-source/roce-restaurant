@@ -228,21 +228,33 @@
   function perkHas(pk, time) { return !!pk && (!pk.times || pk.times.indexOf(halfHour(time)) !== -1); }
   // Nochevieja 2026: qué incluye cada modalidad, encima de las horas del 31.
   var NYE = '2026-12-31';
+  var nyeMenuOpen = false;
+  function nyeLabel(k) {
+    var en = lang() === 'en';
+    return k === '120' ? (en ? 'Dinner with open bar · €120' : 'Cena con barra libre · 120 €') : (en ? 'Dinner without open bar · €90' : 'Cena sin barra libre · 90 €');
+  }
+  // La opción elegida viaja en los comentarios de la reserva para que sala la vea.
+  function nyeNote(c) { return st.date === NYE && c.o_service !== 'night-lunch' && st.nye ? 'Nochevieja: ' + nyeLabel(st.nye) : ''; }
   function nyeHtml() {
     if (st.date !== NYE) return '';
     var en = lang() === 'en';
-    var row = function (name, price) { return '<div class="mz-nye-h"><b>' + esc(name) + '</b><span>' + esc(price) + '</span></div>'; };
-    return '<div class="mz-nye"><p class="mz-zone-h">' + (en ? 'New Year’s Eve dinner · per person' : 'Cena de Nochevieja · por persona') + '</p>' +
-      '<div class="mz-nye-c">' + row(en ? 'Dinner' : 'Cena', '90 €') + row(en ? 'Dinner with open bar' : 'Cena con barra libre', '120 €') +
-      '<p class="mz-nye-f mz-nye-pend">' + (en ? 'To be confirmed: party until 3:30 AM included' : 'Por confirmar: fiesta hasta las 03:30 incluida') + '</p></div>' +
-      '<button type="button" class="mz-nye-go" data-nye-go>' + (en ? 'Choose dinner time ↓' : 'Elegir hora de cena ↓') + '</button>' +
-      '<p class="mz-nye-f"><a class="mz-wa" href="/nochevieja/#menu">' + (en ? 'Menu and conditions' : 'Ver menú y condiciones') + '</a></p>' +
-      '<p class="mz-nye-f">' + (en ? 'Tell us in the comments if you want the open bar.' : 'Dinos en comentarios si queréis barra libre.') + '</p></div>';
+    var opt = function (k, name, price, sub) {
+      return '<button type="button" class="mz-nye-o' + (st.nye === k ? ' is-on' : '') + '" data-nye="' + k + '" aria-pressed="' + (st.nye === k) + '"><span><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></span><em>' + esc(price) + '</em></button>';
+    };
+    return '<div class="mz-nye"><p class="mz-zone-h">' + (en ? 'New Year’s Eve · choose your option' : 'Nochevieja · elige tu opción') + '</p>' +
+      opt('90', en ? 'Dinner' : 'Cena', '90 €', en ? 'Full menu, open bar not included' : 'Menú completo, sin barra libre') +
+      opt('120', en ? 'Dinner with open bar' : 'Cena con barra libre', '120 €', en ? 'Full menu with open bar' : 'Menú completo con barra libre') +
+      '<a class="mz-nye-party" href="/eventos/">' + (en ? 'Party only, no dinner · €25 with one drink, from 23:30' : 'Solo fiesta, sin cena · 25 € con una copa, desde las 23:30') + '</a>' +
+      '<p class="mz-nye-f mz-nye-pend">' + (en ? 'To be confirmed: party until 3:30 AM included with dinner' : 'Por confirmar: fiesta hasta las 03:30 incluida con la cena') + '</p>' +
+      '<details class="mz-nye-menu"' + (nyeMenuOpen ? ' open' : '') + '><summary>' + (en ? 'See the menu' : 'Ver el menú') + '</summary><img src="/assets/nochevieja/menu.jpg" width="1080" height="1350" loading="lazy" alt="' + (en ? 'New Year’s Eve menu' : 'Menú de Nochevieja') + '"></details></div>';
   }
   document.addEventListener('click', function (e) {
-    if (!e.target.closest || !e.target.closest('[data-nye-go]')) return;
+    if (!e.target.closest) return;
+    if (e.target.closest('.mz-nye-menu summary')) { nyeMenuOpen = !e.target.closest('details').open; return; }
+    var o = e.target.closest('[data-nye]'); if (!o) return;
+    keepForm(); st.nye = o.getAttribute('data-nye'); render();
     var m = root.querySelectorAll('.mz-meal'); var el = m[m.length - 1];
-    if (el) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 80, behavior: 'smooth' });
+    if (el && !st.chosen) window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - 80, behavior: 'smooth' });
   });
   function firstNoteHtml() {
     if (!st.firstNote || st.firstNote !== st.date) return '';
@@ -358,7 +370,7 @@
     return '<div class="mz-stub" role="group" aria-label="' + esc(t('stub_h')) + '">' +
       '<div class="mz-stub-top"><button type="button" class="mz-stub-change" data-goto="mzStepDate">' + esc(t('change')) + '</button></div>' +
       '<p class="mz-stub-h">' + esc(t('stub_h')) + '</p><span class="mz-stub-sep"></span>' +
-      row(t('stub_day'), dateLabel(st.date).replace(/^./, function (ch) { return ch.toUpperCase(); })) + row(t('stub_time'), c.o_time) + row(t('stub_party'), partyLabel(st.party)) + row(t('stub_where'), c.o_zone === 'baja' && c.o_service !== 'night-lunch' ? t('stub_where_baja') : t('stub_where_v')) + perkRow(c, row) + '</div>';
+      row(t('stub_day'), dateLabel(st.date).replace(/^./, function (ch) { return ch.toUpperCase(); })) + row(t('stub_time'), c.o_time) + row(t('stub_party'), partyLabel(st.party)) + (nyeNote(c) ? row(lang() === 'en' ? 'Menu' : 'Menú', nyeLabel(st.nye)) : '') + row(t('stub_where'), c.o_zone === 'baja' && c.o_service !== 'night-lunch' ? t('stub_where_baja') : t('stub_where_v')) + perkRow(c, row) + '</div>';
   }
   function formHtml() {
     var c = st.chosen; if (!c) return '';
@@ -490,7 +502,7 @@
     // Si el pago falló después de crear la reserva, se reintenta el pago de esa misma reserva (no se crea otra).
     var go = st.pending ? Promise.resolve({ o_status: 'pending', o_token: st.pending }) : rpc('book_table', {
       p_service: c.o_service, p_starts: c.o_starts_at, p_zone: c.o_zone, p_party: st.party,
-      p_name: st.f_name.trim(), p_email: st.f_email.trim(), p_phone: st.f_phone.trim(), p_notes: (st.f_notes || '').trim(),
+      p_name: st.f_name.trim(), p_email: st.f_email.trim(), p_phone: st.f_phone.trim(), p_notes: [nyeNote(c), (st.f_notes || '').trim()].filter(Boolean).join(' · '),
       p_lang: lang(), p_marketing: !!st.f_marketing, p_prescriber: st.pr || '', p_allergies: st.f_alyes ? (st.f_al || []) : []
     }).then(function (d) { return Array.isArray(d) ? d[0] : d; });
     go.then(function (row) {

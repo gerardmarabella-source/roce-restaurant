@@ -4,9 +4,9 @@
   var en = false;
   try { en = localStorage.getItem('roce_lang') === 'en'; } catch (e) {}
   var a = document.createElement('a');
-  a.href = '/nochevieja/';
+  a.href = '/reservas/?d=2026-12-31#restaurant-cocktails';
   a.textContent = en ? 'New Year’s Eve dinner · from €90 · Book →' : 'Cena de Nochevieja · desde 90 € · Reservar →';
-  a.style.cssText = 'display:block;position:relative;z-index:80;background:#f1f91e;color:#122c28;text-align:center;font:700 0.95rem/1.25 var(--display);text-transform:uppercase;letter-spacing:0.04em;padding:0.85rem 0.75rem;text-decoration:none';
+  a.style.cssText = 'display:block;position:relative;z-index:80;background:#ece7dd;color:#0a0a0a;text-align:center;font:700 0.95rem/1.25 var(--display);text-transform:uppercase;letter-spacing:0.04em;padding:0.85rem 0.75rem;text-decoration:none';
   document.body.insertBefore(a, document.body.firstChild);
   document.addEventListener('roce:lang', function () {
     try { en = localStorage.getItem('roce_lang') === 'en'; } catch (e) {}
