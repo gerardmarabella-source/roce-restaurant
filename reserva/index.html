@@ -99,13 +99,25 @@
     <button class="cookie-accept" id="cookieAccept" data-i18n="cookie_accept">Aceptar</button>
   </div>
 </div>
-<script src="/cookies.js?v=6"></script>
+<script>
+// El código de la reserva permite verla y anularla: se quita de la dirección antes de cargar la medición
+// (Meta, Google) y se guarda solo en esta pestaña para poder recargar.
+(function () {
+  var s = location.search, t = new URLSearchParams(s).get('t');
+  try {
+    if (t) { sessionStorage.setItem('roce_rv', 't=' + encodeURIComponent(t)); history.replaceState(null, '', location.pathname); }
+    else s = sessionStorage.getItem('roce_rv') || '';
+  } catch (e) { /* sin almacenamiento: la dirección se queda como está */ }
+  window.ROCE_RV_SEARCH = s;
+})();
+</script>
+<script src="/cookies.js?v=7"></script>
 <script src="/i18n.js?v=130"></script>
 <script src="/eventos/config.js?v=3"></script>
 <script>
 (function () {
   var B = window.ROCE_BACKEND || {};
-  var params = new URLSearchParams(location.search);
+  var params = new URLSearchParams(window.ROCE_RV_SEARCH);
   var token = (params.get('t') || '').toLowerCase();
   var STR = {
     es: {
@@ -193,7 +205,18 @@
     var hm = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
     return day + ' · ' + hm;
   }
+  // Reserva recién hecha en este navegador y ya confirmada: se cuenta una vez.
+  function countBooking() {
+    if (!data || data.status !== 'confirmed' || !window.roceTrack) return;
+    try {
+      var key = 'roce_rv_new_' + token.slice(0, 16), mark = JSON.parse(localStorage.getItem(key) || 'null');
+      if (!mark) return;
+      localStorage.removeItem(key);
+      window.roceTrack('done', { party_size: mark.party }, mark.id);
+    } catch (e) { /* sin almacenamiento */ }
+  }
   function paint() {
+    countBooking();
     if (!data) return;
     document.documentElement.setAttribute('data-env', data.ambience === 'night' ? 'night' : 'day');
     $('rvKicker').textContent = t('kicker') + ' · ' + t(data.ambience);
@@ -357,7 +380,6 @@
   // "ok" solo significa que el cliente ha vuelto: el cobro real lo confirma el banco al servidor.
   function afterBank() {
     var status = params.get('status');
-    history.replaceState(null, '', location.pathname + '?t=' + token);
     if (status === 'ko') { $('rvErr').textContent = t('ko'); $('rvErr').hidden = false; return; }
     waiting = true; paint();
     var tries = 0;
