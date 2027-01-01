@@ -1765,10 +1765,12 @@
         var ofZone = svc.filter(function (x) { return !x.zone_ids || x.zone_ids.indexOf(zid) !== -1; }).sort(function (a, b) { return a.start_min - b.start_min; });
         var s = !ofZone.length ? svc[0] : mn < 17 * 60 ? ofZone[0] : ofZone[ofZone.length - 1];
         q('nwSvc').value = s ? s.id : ''; q('nwSvcName').textContent = s ? s.name_es : '—';
-        if (!durTouched) q('nwDur').value = s ? s.duration_min : 90;
+        if (!durTouched) q('nwDur').value = defDur(s);
         durHint();
       }
       var durTouched = false;
+      // Duración por defecto: la del turno, más el tiempo extra de los grupos grandes (Configuración → Turnos) si hay tantas personas o más.
+      function defDur(s) { var n = +q('nwParty').value || 0; return s ? s.duration_min + (s.big_party_from > 0 && n >= s.big_party_from ? (s.big_party_extra_min || 0) : 0) : 90; }
       function durHint() { q('nwDurHint').textContent = durText(q('nwTime').value, +q('nwDur').value); }
       function depRow() {
         var z = S.zones.filter(function (x) { return x.id === q('nwZone').value; })[0] || {};
@@ -1809,7 +1811,7 @@
       var slotsNow = webSlots(q('nwZone').value);
       timeField(m, 'nwTime', q('nwZone').value, toSlot(slotsNow, want), false);
       pickSvc(); depRow(); refreshPicks();
-      if (pre.prefill) { q('nwName').value = pre.prefill.name || ''; q('nwEmail').value = pre.prefill.email || ''; q('nwPhone').value = pre.prefill.phone || ''; q('nwParty').value = pre.prefill.party || 2; defType(); typeUi(); defAmt(); }
+      if (pre.prefill) { q('nwName').value = pre.prefill.name || ''; q('nwEmail').value = pre.prefill.email || ''; q('nwPhone').value = pre.prefill.phone || ''; q('nwParty').value = pre.prefill.party || 2; pickSvc(); defType(); typeUi(); defAmt(); refreshPicks(); }
       attachSuggest(m, 'nw');
       m.addEventListener('change', function (e) { if (e.target.id === 'nwTime' || e.target.id === 'nwDate') { pickSvc(); refreshPicks(); } });
       q('nwFree').addEventListener('change', function () { var v = q('nwTime').value; timeField(m, 'nwTime', q('nwZone').value, q('nwFree').checked ? v : toSlot(webSlots(q('nwZone').value), v), q('nwFree').checked); pickSvc(); refreshPicks(); });
@@ -1818,7 +1820,7 @@
       q('nwType').addEventListener('change', typeUi); q('nwTrSt').addEventListener('change', typeUi);
       q('nwAmt').addEventListener('input', function () { amtTouched = true; });
       q('nwType').addEventListener('change', function () { typeTouched = true; });
-      q('nwParty').addEventListener('input', function () { if (!typeTouched) { defType(); typeUi(); } if (!amtTouched) defAmt(); });   // al cambiar las personas se recalcula, salvo que ya hayas escrito tú el importe
+      q('nwParty').addEventListener('input', function () { if (!durTouched) { q('nwDur').value = defDur(S.services.filter(function (x) { return x.id === q('nwSvc').value; })[0]); durHint(); refreshPicks(); } if (!typeTouched) { defType(); typeUi(); } if (!amtTouched) defAmt(); });   // al cambiar las personas se recalcula, salvo que ya hayas escrito tú el importe
       q('nwKind').addEventListener('change', function () { if (q('nwKind').value === 'walkin') q('nwSeated').checked = true; depRow(); });
       q('nwSeated').addEventListener('change', depRow);
       [].forEach.call(m.querySelectorAll('input[name="nwAuto"]'), function (r) { r.addEventListener('change', refreshPicks); });
