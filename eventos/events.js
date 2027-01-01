@@ -30,6 +30,8 @@
       return { es: money(r.price_cents, 'es') + ' por persona', en: money(r.price_cents, 'en') + ' per person' };
     }
     return {
+      // "Solo con enlace" en el texto del precio: no sale en la web; solo lo abre quien recibe el enlace.
+      unlisted: /solo con enlace/i.test(r.price_label_es || ''),
       id: r.id, env: r.env, starts_at: r.starts_at, image: r.image_url || '',
       date: parts.year + '-' + parts.month + '-' + parts.day, time: parts.hour + ':' + parts.minute,
       duration_h: Number(r.duration_h), price_cents: r.price_cents, left: r.spots_left, low: !!r.low_stock, max_per_order: r.max_per_order,
@@ -49,19 +51,21 @@
 
   var list = [];
   var ready;
+  // Lo que ven los listados (portada, agenda, reservas). find() sigue buscando en la lista completa.
+  function listed(l) { return l.filter(function (e) { return !e.unlisted; }); }
   // Última lista recibida (hasta 7 días): la portada pinta ya la franja del próximo evento sin esperar a la red y luego se refresca.
   var CK = 'roce_events_cache', cached = [];
   try {
     var c = JSON.parse(localStorage.getItem(CK) || 'null');
     if (c && Array.isArray(c.rows) && Date.now() - c.t < 7 * 864e5) cached = c.rows.map(fromRow);
   } catch (e) {}
-  window.ROCE_EVENTS_CACHED = cached;
+  window.ROCE_EVENTS_CACHED = listed(cached);
   if (backend) {
     ready = fetch(cfg.url + '/rest/v1/events_public?select=*&order=starts_at.asc', {
       headers: { apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey }
     }).then(function (r) { if (!r.ok) throw new Error('events ' + r.status); return r.json(); })
-      .then(function (rows) { list = rows.map(fromRow); try { localStorage.setItem(CK, JSON.stringify({ t: Date.now(), rows: rows })); } catch (e) {} return list; })
-      .catch(function () { list = cached.slice(); window.ROCE_EVENTS_ERROR = true; return list; });
+      .then(function (rows) { list = rows.map(fromRow); try { localStorage.setItem(CK, JSON.stringify({ t: Date.now(), rows: rows })); } catch (e) {} return listed(list); })
+      .catch(function () { list = cached.slice(); window.ROCE_EVENTS_ERROR = true; return listed(list); });
   } else {
     list = [];
     ready = Promise.resolve(list);
