@@ -32,6 +32,38 @@
     fbq('track', 'PageView');
   }
 
+  // Medición de las reservas. Solo sale algo si se han aceptado las cookies: lo que ocurre antes de
+  // contestar al aviso espera en memoria y se descarta si se rechazan. Sin datos personales.
+  var EVENTS = {
+    view: ['track', 'ViewContent', 'reservation_view'],
+    date: ['trackCustom', 'ReservationDate', 'reservation_date'],
+    time: ['trackCustom', 'ReservationTime', 'reservation_time'],
+    form: ['track', 'InitiateCheckout', 'reservation_form_start'],
+    done: ['track', 'Schedule', 'reservation_completed']
+  };
+  var queue = [], sent = {}, accepted = false;
+
+  function send(q) {
+    var ev = EVENTS[q.name], data = q.data || {};
+    fbq(ev[0], ev[1], data, q.id ? { eventID: q.id } : {});
+    var row = { event: ev[2], event_id: q.id || undefined, party_size: data.party_size };
+    (window.dataLayer = window.dataLayer || []).push(row);
+  }
+
+  // Cada paso cuenta una vez por página.
+  window.roceTrack = function (name, data, id) {
+    if (!EVENTS[name] || sent[name]) return;
+    sent[name] = true;
+    if (accepted) send({ name: name, data: data, id: id });
+    else queue.push({ name: name, data: data, id: id });
+  };
+
+  function startMeasuring() {
+    loadMetaPixel(); loadGoogleTagManager();
+    accepted = true;
+    queue.splice(0).forEach(send);
+  }
+
   var banner = document.getElementById('cookieBanner');
   if (!banner) return;
 
@@ -40,7 +72,7 @@
   var saved = localStorage.getItem(KEY);
   if (saved) {
     banner.classList.add('is-hidden');
-    if (saved === 'accepted') { loadMetaPixel(); loadGoogleTagManager(); }
+    if (saved === 'accepted') startMeasuring();
     return;
   }
 
@@ -67,7 +99,8 @@
     localStorage.setItem(KEY, value);
     banner.classList.add('is-hidden');
     document.documentElement.classList.remove('cookie-open');
-    if (value === 'accepted') { loadMetaPixel(); loadGoogleTagManager(); }
+    if (value === 'accepted') startMeasuring();
+    else queue = [];
   }
 
   acceptBtn.addEventListener('click', function () { setConsent('accepted'); });

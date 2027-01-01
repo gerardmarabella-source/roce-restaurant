@@ -455,12 +455,12 @@
     } else if (b.dataset.nav) {
       var m = st.month, n = new Date(Date.UTC(m.y, m.m + (+b.dataset.nav), 1)); st.month = { y: n.getUTCFullYear(), m: n.getUTCMonth() }; render();
     } else if (b.dataset.date) {
-      keepForm(); st.date = b.dataset.date; st.firstNote = ''; st.auto = false; loadSlots();
+      keepForm(); st.date = b.dataset.date; st.firstNote = ''; st.auto = false; track('date'); loadSlots();
     } else if (b.dataset.wl != null && b.dataset.wl !== undefined && (b.hasAttribute('data-wl'))) {
       keepForm(); st.wait = { time: b.dataset.wl || '', amb: b.dataset.amb || (st.ambience === 'all' ? '' : st.ambience) }; st.waitDone = false; st.error = ''; st.chosen = null; render();
       var wf = document.getElementById('mzWait'); if (wf) wf.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else if (b.dataset.altdate) {
-      keepForm(); st.date = b.dataset.altdate; st.firstNote = ''; var dd = new Date(st.date + 'T12:00:00Z'); st.month = { y: dd.getUTCFullYear(), m: dd.getUTCMonth() }; loadSlots();
+      keepForm(); track('date'); st.date = b.dataset.altdate; st.firstNote = ''; var dd = new Date(st.date + 'T12:00:00Z'); st.month = { y: dd.getUTCFullYear(), m: dd.getUTCMonth() }; loadSlots();
     } else if (b.dataset.altamb) {
       document.dispatchEvent(new CustomEvent('mesas:ambience', { detail: b.dataset.altamb }));
     } else if (b.dataset.mzzone) {
@@ -469,7 +469,7 @@
       keepForm(); st.pending = '';
       var row = (st.slots || []).filter(function (s) { return s.o_starts_at === b.dataset.start && (!b.dataset.zone || s.o_zone === b.dataset.zone); })[0]; if (!row) return;
       var choose = function () {
-        st.chosen = row; st.error = ''; render();
+        st.chosen = row; st.error = ''; track('time'); render();
         var f = document.getElementById('mzForm'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
       };
       // La restricción +18 es nocturna: solo salta la alerta al elegir una hora de cena (desde las 20:00), no la comida.
@@ -511,6 +511,7 @@
       p_lang: lang(), p_marketing: !!st.f_marketing, p_prescriber: st.pr || '', p_allergies: st.f_alyes ? (st.f_al || []) : []
     }).then(function (d) { return Array.isArray(d) ? d[0] : d; });
     go.then(function (row) {
+      markBooked(row.o_token);
       if (row.o_status === 'confirmed') { location.href = '/reserva/?t=' + encodeURIComponent(row.o_token) + '&new=1'; return; }
       st.pending = row.o_token;
       return fn({ action: 'pay_table', token: row.o_token, lang: lang(), return_base: location.origin }).then(function (p) {
@@ -530,6 +531,18 @@
       st.error = t(key); render();
     });
   });
+
+  // ─── Medición ───────────────────────────────────────────────────────
+  function track(name) { if (window.roceTrack) window.roceTrack(name); }
+  // La reserva ya está grabada: se deja apuntado en este navegador para que /reserva/ la cuente
+  // una sola vez, cuando esté confirmada (también si antes hay que pasar por el banco).
+  function markBooked(token) {
+    try {
+      var key = 'roce_rv_new_' + String(token).slice(0, 16);
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ id: Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10), party: st.party }));
+    } catch (e) { /* sin almacenamiento: no se cuenta */ }
+  }
+  root.addEventListener('focusin', function (e) { if (e.target.closest && e.target.closest('#mzForm')) track('form'); });
 
   function nudgeGroups() {
     var el = document.getElementById('groupNotice'); if (!el) return;
@@ -561,6 +574,7 @@
   } catch (x) {}
   document.addEventListener('roce:lang', function () { keepForm(); render(); });
   render();
+  track('view');
   if (!st.date) goFirst();
   // Grupo máximo que admite la cena por la web (si la base de datos aún no tiene la función, no se avisa).
   rpc('dining_web_limits', {}).then(function (rows) { st.dinnerLimit = (rows || []).filter(function (r) { return r.o_service === 'night'; })[0] || null; if (st.dinnerLimit && st.party > st.dinnerLimit.o_max_party) { keepForm(); render(); } }).catch(function () {});
