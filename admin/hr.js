@@ -331,7 +331,9 @@
         var body = { first_name: v('fFirst').trim(), last_name: v('fLast').trim(), job_title: v('fJob').trim(), area: v('fArea'), started_on: v('fStart') || null, ended_on: v('fEnd') || null, color: v('fColor'), active: v('fActive') === '1', manager_id: v('fMgr') || null };
         if (v('fPanel') != null) body.panel_email = v('fPanel').trim().toLowerCase() || null;
         var btn = m.querySelector('[data-save]'); btn.disabled = true;
-        var p0 = can('hr_edit') ? (e ? api('hr_employees?id=eq.' + e.id, { method: 'PATCH', body: body, prefer: 'return=minimal' }).then(function () { return e.id; }) : api('hr_employees', { method: 'POST', body: body, prefer: 'return=representation' }).then(function (r) { return r[0].id; })) : Promise.resolve(e.id);
+        // El id de un alta se genera aquí y no se pide la fila de vuelta: al insertarla un manager todavía no la «ve» (hr_scope_ids no incluye filas de la misma consulta) y la base rechazaba el alta.
+        var nid = e ? null : crypto.randomUUID();
+        var p0 = can('hr_edit') ? (e ? api('hr_employees?id=eq.' + e.id, { method: 'PATCH', body: body, prefer: 'return=minimal' }).then(function () { return e.id; }) : api('hr_employees', { method: 'POST', body: Object.assign({ id: nid }, body), prefer: 'return=minimal' }).then(function () { return nid; })) : Promise.resolve(e.id);
         p0.then(function (eid) {
           var job = [];
           if (can('hr_contracts')) {
