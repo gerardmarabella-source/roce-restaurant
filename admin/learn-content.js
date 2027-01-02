@@ -10,7 +10,7 @@
    Cada tema: id, g (grupo), t (título), s (frase corta de la tarjeta), at (dónde está), perm (permiso que lo hace visible;
    'admin' = solo administradores; vacío = todos), lead (para qué sirve), parts. */
 window.ROCE_LEARN = {
-  updated: '2026-12-17',
+  updated: '2027-01-02',
   groups: [
     ['inicio', 'Para empezar'],
     ['eventos', 'Eventos'],
@@ -446,6 +446,7 @@ window.ROCE_LEARN = {
       parts: [
         ['img', 'hr-pers', 'Personas en forma de organigrama.'],
         ['steps', ['Pulsa [[+ Añadir persona]] y rellena nombre, puesto, área y **jefe directo** (de quién depende).', 'Pulsa en una persona para abrir su ficha y cambiar lo que haga falta.', 'En su ficha, **Poner PIN** genera un número de 5 cifras para fichar. Solo se ve en ese momento: díselo en persona o pulsa [[Enviar por email]] (sale con el email de la persona y lo puedes cambiar). La persona lo recibe en su correo; que lo memorice y lo borre.']],
+        ['p', 'Un **manager** con permiso de editar puede dar de alta a gente de **su equipo**: en **Reporta a** sale su propia ficha y la puede cambiar por la de alguien que dependa de él o ella.'],
         ['p', 'Arriba tienes un buscador, un filtro **Todos los equipos** y la casilla **Ver bajas** (personas que ya no trabajan aquí).'],
         ['list', ['La **sangría** muestra el nivel: dirección, luego managers, luego sus equipos. Debajo de cada nombre pone «reporta a…».', 'La etiqueta **cuenta** significa que esa persona también tiene acceso al panel. Para eso hay que ponerle su **email del panel** en la ficha.', '**Sin PIN** (en ámbar) = todavía no puede fichar.', 'Contratos, sueldos y datos personales **solo** los ve quien tiene permiso para eso, y solo de su equipo.']],
         ['warn', 'Datos como el NIF, el IBAN o el sueldo son **muy sensibles**. No los copies en WhatsApp ni los saques en capturas.']
